@@ -129,13 +129,8 @@ export default async function HomePage() {
                 {t("home.hero.sub", lang)}
               </p>
               <div className="flex flex-wrap gap-3">
-                {/* No self-serve trial yet: the trial starts with the team. */}
                 <Link href="/contact" className={pill.primary}>
-                  {t("nav.startTrial", lang)} <span aria-hidden>→</span>
-                </Link>
-                {/* No demo video yet: this shows the product section below. */}
-                <Link href="/#platform" className={`${pill.secondary} border-transparent bg-white/95`}>
-                  <span aria-hidden className="text-brand text-xs">▶</span> {t("home.hero.demo", lang)}
+                  {t("nav.contact", lang)} <span aria-hidden>→</span>
                 </Link>
               </div>
             </div>

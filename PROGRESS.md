@@ -99,6 +99,11 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Hero beranda: satu tombol "Contact Us"** (28 Nov, branch
+  `claude/sharp-bohr-s4ibk7`, permintaan owner). "Start Free Trial" diganti
+  "Contact Us"/"Kontak Kami" (`nav.contact`, tetap ke `/contact`); tombol
+  "Watch Demo" dihapus. String `nav.startTrial` dan `home.hero.demo` ikut
+  dihapus karena tak dipakai lagi. CTA penutup ("Let's Talk") tidak diubah.
 - **Favicon sendiri** (28 Nov, branch `claude/affectionate-noether-iakdxr`).
   Favicon Vercel bawaan template diganti **titik oranye** dari wordmark
   (usulan E, dipilih owner dari enam varian; sempat terpasang C — "c." di

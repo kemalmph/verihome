@@ -90,8 +90,8 @@ export function NavbarClient({ user }: NavbarClientProps) {
              Two code paths for one job is what let the mislabelled modal
              live this long. */
           // The header's one account action is signing in (owner's call,
-          // 28 Nov 2026). "Start Free Trial" stays in the hero and the
-          // closing CTA, where it is the page's main action.
+          // 28 Nov 2026). "Contact Us" is the hero's main action, and the
+          // closing CTA repeats it.
           <Link href="/auth/login" className={`${pill.primarySm} text-xs sm:text-sm`}>
             {t("nav.signIn")}
           </Link>
