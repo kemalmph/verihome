@@ -7,12 +7,15 @@ import { pill } from "@/components/brand/styles";
 import { signOut } from "@/lib/supabase/auth-actions";
 import { useT } from "@/lib/i18n/LocaleProvider";
 import type { StringKey } from "@/lib/i18n/strings";
+import type { AccountArea } from "@/lib/nav/menu";
 
 interface NavbarClientProps {
   user: { name: string; email: string } | null;
+  /** Work areas this person may open (Admin, Site, Property, Survey), already filtered. */
+  areas?: AccountArea[];
 }
 
-export function NavbarClient({ user }: NavbarClientProps) {
+export function NavbarClient({ user, areas = [] }: NavbarClientProps) {
   const t = useT();
   const [showUserMenu, setShowUserMenu] = useState(false);
 
@@ -44,6 +47,21 @@ export function NavbarClient({ user }: NavbarClientProps) {
                     <p className="text-sm font-semibold text-ink">{user.name}</p>
                     <p className="text-xs text-ink-3 truncate">{user.email}</p>
                   </div>
+                  {areas.length > 0 && (
+                    <div className="border-b border-line">
+                      {areas.map((item) => (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setShowUserMenu(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-ink hover:bg-cream transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-[18px] text-ink-3">{item.icon}</span>
+                          {t(item.labelKey)}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                   {[
                     { href: "/account", icon: "dashboard", label: "nav.account" as StringKey },
                     { href: "/account/saved", icon: "favorite", label: "nav.saved" as StringKey },

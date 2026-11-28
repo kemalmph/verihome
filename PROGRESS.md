@@ -99,6 +99,17 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Menu akun di navbar publik: area kerja per izin** (28 Nov, branch
+  `claude/sharp-bohr-s4ibk7`, permintaan owner). Di atas "My Account" kini
+  muncul Admin (`/admin`), Site (`/site`), Property (`/owner`), Survey
+  (`/survey`) — hanya yang boleh dibuka user itu. Aturannya
+  `accountAreas()` di `src/lib/nav/menu.ts`, memakai `getNavContext()` yang
+  sama dengan sidebar: Admin = `DASHBOARD_PERMISSIONS`; Site =
+  `SITE_REQUIRES` atau ≥1 site terjangkau; Property = owner aktif yang punya
+  properti (`isOwner`); Survey = `surveys.input`. Matriks per peran dicek
+  dengan skrip lokal (superadmin/admin_general: Admin·Site·Survey;
+  admin_listings: Admin·Survey; admin_finance: Admin·Site; surveyor: Survey;
+  tamu: kosong). `scripts/test-admin-nav.js` belum diperluas ke menu ini.
 - **Hero beranda: satu tombol "Contact Us"** (28 Nov, branch
   `claude/sharp-bohr-s4ibk7`, permintaan owner). "Start Free Trial" diganti
   "Contact Us"/"Kontak Kami" (`nav.contact`, tetap ke `/contact`); tombol

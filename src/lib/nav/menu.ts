@@ -233,6 +233,41 @@ export function flattenMenu(sections: readonly NavSection[]): NavItem[] {
   return sections.flatMap((s) => s.groups.flatMap((g) => g.items));
 }
 
+/** One work area in the header's account menu. */
+export interface AccountArea {
+  href: string;
+  icon: string;
+  labelKey: StringKey;
+}
+
+/**
+ * The work areas offered in the public header's account menu, above
+ * "My Account". Same rule as the sidebar: an area is listed only when its
+ * entry page would accept the viewer, using the same lists the sidebar uses.
+ * Showing it grants nothing; each page still enforces its own gate.
+ *
+ *  - Admin    → /admin   : any Dashboard widget (DASHBOARD_PERMISSIONS)
+ *  - Site     → /site    : global site staff, or at least one reachable site
+ *  - Property → /owner   : an active owner with a property (isOwner)
+ *  - Survey   → /survey  : surveys.input
+ */
+export function accountAreas(input: MenuInput): AccountArea[] {
+  const areas: AccountArea[] = [];
+  if (hasAnyPermission(input.permissions, DASHBOARD_PERMISSIONS)) {
+    areas.push({ href: "/admin", icon: "admin_panel_settings", labelKey: "nav.area.admin" });
+  }
+  if (hasAnyPermission(input.permissions, SITE_REQUIRES) || input.sites.length > 0) {
+    areas.push({ href: "/site", icon: "desk", labelKey: "nav.area.site" });
+  }
+  if (input.isOwner) {
+    areas.push({ href: "/owner", icon: "apartment", labelKey: "nav.area.property" });
+  }
+  if (input.permissions.includes("surveys.input")) {
+    areas.push({ href: "/survey", icon: "fact_check", labelKey: "nav.area.survey" });
+  }
+  return areas;
+}
+
 /**
  * Where someone lands after signing in with no destination of their own.
  * Staff: the first item they have (a surveyor therefore lands on /survey,
