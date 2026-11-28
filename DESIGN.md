@@ -23,6 +23,7 @@ kode yang benar dan dokumen ini yang perlu diperbarui:
 | `src/lib/design-tokens.ts` | Salinan token untuk SVG, canvas, style inline |
 | `src/components/brand/styles.ts` | Resep tombol pil dan `kicker` |
 | `src/components/brand/Logo.tsx` | Logo (varian `dark` / `light`) |
+| `src/app/icon.svg`, `favicon.ico`, `apple-icon.png` | Favicon: "c." dari wordmark — `c` putih + titik `brand` di tile `panel`. `icon.svg` sumbernya (path dijiplak dari `cosystem-logo.png`); `.ico` (16/32/48) dan `apple-icon.png` (180, tanpa sudut bulat — iOS memotong sendiri) dirender dari situ |
 | `src/components/checkout/` | Kartu, field, indikator langkah untuk alur multi-langkah |
 
 ---
