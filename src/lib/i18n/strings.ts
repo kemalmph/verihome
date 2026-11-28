@@ -256,7 +256,6 @@ export const STRINGS = {
   "nav.solutions":       { id: "Solusi",           en: "Solutions" },
   "nav.pricing":         { id: "Harga",            en: "Pricing" },
   "nav.resources":       { id: "Sumber Daya",      en: "Resources" },
-  "nav.startTrial":      { id: "Coba Gratis",      en: "Start Free Trial" },
   "nav.p.features":      { id: "Fitur",            en: "Features" },
   "nav.p.featuresBlurb": { id: "Booking, member, event, pembayaran, dan lainnya", en: "Bookings, members, events, payments and more" },
   "nav.p.platform":      { id: "Platform",         en: "Platform" },
@@ -283,7 +282,6 @@ export const STRINGS = {
   "home.hero.eyebrow":   { id: "Dibuat untuk ruang modern", en: "Built for modern spaces" },
   "home.hero.title":     { id: "Run Your Space.",  en: "Run Your Space." },
   "home.hero.sub":       { id: "Platform all-in-one untuk mengelola workspace, member, booking, fasilitas, dan bisnis Anda.", en: "The all-in-one platform to manage your workspace, members, bookings, facilities, and business." },
-  "home.hero.demo":      { id: "Lihat Demo",       en: "Watch Demo" },
 
   "home.feat.book.t":    { id: "Booking & Reservasi", en: "Bookings & Reservations" },
   "home.feat.book.d":    { id: "Kelola ruang rapat, meja, dan fasilitas dalam satu platform.", en: "Manage rooms, desks, and facilities in one platform." },
