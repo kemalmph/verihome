@@ -249,6 +249,13 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   Dicatat di Reference atas permintaan owner: **§19.20** baru + rujukan dari
   §11 (versi 26). Tamu yang terdampak tidak ditindaklanjuti (keputusan owner).
 
+- **Navbar "Masuk" + bahasa bawaan EN** (28 Nov, PR #12, merge `448637f`,
+  deploy dikonfirmasi owner). Pil kanan bar kini "Masuk" → `/auth/login` di
+  semua lebar; "Coba Gratis" hanya di hero/CTA. `getLocale()`: cookie →
+  `id` bila tag pertama Accept-Language `id` → `en`. Catatan untuk yang
+  mengecek di iPhone: Safari **Page Zoom** per situs (mis. 50%) membuat
+  halaman berlebar ~860px sehingga tampil 3 kolom — bukan bug layout.
+
 - **Listing V7 — daftar & detail** (28 Nov, PR #6, merge `e175932`;
   tanpa migration). `/listings`: header krem + filter
   mengambang, kartu V7 (seluruh kartu tautan, tombol simpan z-10 di atasnya),
@@ -468,10 +475,12 @@ Co&co Lokalima sengaja **tidak** diisi dan belum ada undangan di produksi —
 menunggu instruksi owner. Cek deploy Vercel untuk merge commit PR #9. Berikutnya
 **Fase 3b (`/account`)** — instruksi dari owner menyusul.
 
-Redesign V7 sudah di `main` (PR #5). Cek di Vercel bahwa `630ee4c` Ready ·
-Current. Yang belum: halaman lain (listing, detail, login, contact, form) baru ikut
-berganti **warna** lewat token — tata letaknya masih gaya lama (tombol
-`rounded-lg`, bukan pil). Owner mau mengubahnya bertahap. Mockup dashboard
+Redesign V7 di `main` sampai PR #12 (`448637f`, deploy dikonfirmasi owner
+28 Nov): homepage, navbar/footer, shell dashboard, `/listings`, detail,
+`/book`, `/viewing`. Navbar kanan = satu pil "Masuk"; bahasa: cookie → `id`
+bila browser Indonesia → `en`. Yang belum: halaman lain (login, contact, form,
+`/account`, admin) baru ikut berganti **warna** lewat token — tata letaknya
+masih gaya lama (tombol `rounded-lg`, bukan pil). Owner mau mengubahnya bertahap. Mockup dashboard
 juga punya top bar (pemilih site, lonceng, avatar) yang belum dibuat karena
 notifikasi dan pemilih site belum ada sebagai fitur.
 
