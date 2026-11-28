@@ -4,6 +4,8 @@ import { NavbarClient } from "./NavbarClient";
 import { NavDropdown } from "./NavDropdown";
 import { NavMobileMenu } from "./NavMobileMenu";
 import { PUBLIC_NAV } from "./nav-items";
+import { getNavContext } from "@/lib/nav/server";
+import { accountAreas } from "@/lib/nav/menu";
 import { Logo } from "@/components/brand/Logo";
 import { getLocale } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/strings";
@@ -25,6 +27,10 @@ export async function Navbar() {
         email: user.email ?? "",
       }
     : null;
+
+  // Work areas for the account menu, from the same context the sidebar uses,
+  // so the two never disagree. Only looked up for a signed-in visitor.
+  const areas = user ? accountAreas(await getNavContext()) : [];
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-black/5">
@@ -50,7 +56,7 @@ export async function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <NavbarClient user={profile} />
+          <NavbarClient user={profile} areas={areas} />
           <NavMobileMenu lang={lang} />
         </div>
       </nav>
