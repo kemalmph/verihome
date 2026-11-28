@@ -110,6 +110,9 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   dengan skrip lokal (superadmin/admin_general: Admin·Site·Survey;
   admin_listings: Admin·Survey; admin_finance: Admin·Site; surveyor: Survey;
   tamu: kosong). `scripts/test-admin-nav.js` belum diperluas ke menu ini.
+  Di-merge lewat PR #15 (`512931e`). **System Reference versi 32**
+  (atas permintaan owner): §3 subbagian baru *The header's account menu*,
+  plus catatan revisi di footer (PR #14 disebut sebagai perubahan tampilan).
 - **Hero beranda: satu tombol "Contact Us"** (28 Nov, branch
   `claude/sharp-bohr-s4ibk7`, permintaan owner). "Start Free Trial" diganti
   "Contact Us"/"Kontak Kami" (`nav.contact`, tetap ke `/contact`); tombol
