@@ -99,6 +99,15 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Favicon sendiri** (28 Nov, branch `claude/affectionate-noether-iakdxr`).
+  Favicon Vercel bawaan template diganti **titik oranye** dari wordmark
+  (usulan E, dipilih owner dari enam varian; sempat terpasang C — "c." di
+  tile gelap — lalu diganti). Lingkaran `#F36B21` polos, latar transparan.
+  File: `src/app/icon.svg` (sumber), `favicon.ico` (16/32/48),
+  `apple-icon.png` (180, alas putih karena iOS mengisi transparan dengan
+  hitam). Terverifikasi lewat `next dev`: ketiga `<link>` muncul di
+  `<head>`. Belum di-merge/deploy.
+
 - **Undangan pemilik terikat ke email yang dikonfirmasi** (28 Nov, branch
   `claude/owner-invite-email`, PR #11 di-merge atas persetujuan owner).
   **Migration `20261128150000_owner_invite_email.sql` diterapkan ke produksi
