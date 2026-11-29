@@ -98,11 +98,15 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
   // The two busiest buttons, by name, go where the brief says.
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
-  // V7: no self-serve trial and no pricing page yet, so both go to the team.
-  const trial = await page.locator('main a:has-text("Coba Gratis")').first().getAttribute("href");
+  // No self-serve trial and no pricing page yet, so both go to the team. The
+  // hero's one button is "Kontak Kami" since 28 Nov 2026 (was "Coba Gratis",
+  // beside a "Lihat Demo" that is gone).
+  const trial = await page.locator('main a:has-text("Kontak Kami")').first().getAttribute("href");
+  const demo = await page.locator('main a:has-text("Lihat Demo")').count();
   const talk = await page.locator('a:has-text("Hubungi Kami")').first().getAttribute("href");
   const listing = await page.locator('a:has-text("Marketplace")').first().getAttribute("href");
-  check(trial === "/contact", `"Coba Gratis" → ${trial}`);
+  check(trial === "/contact", `"Kontak Kami" (hero) → ${trial}`);
+  check(demo === 0, `tombol "Lihat Demo" sudah tidak ada (${demo})`);
   check(talk === "/contact", `"Hubungi Kami" → ${talk}`);
   // The marketplace left the homepage body; it must stay reachable from the
   // header (Sumber Daya → Marketplace).
