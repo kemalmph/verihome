@@ -248,6 +248,7 @@ export const STRINGS = {
   "nav.contact":         { id: "Kontak Kami",      en: "Contact Us" },
   "nav.signIn":          { id: "Masuk",            en: "Sign In" },
   "nav.signUp":          { id: "Daftar",           en: "Sign Up" },
+  "nav.home":            { id: "Beranda",          en: "Home" },
   "nav.area.admin":      { id: "Admin",            en: "Admin" },
   "nav.area.site":       { id: "Site",             en: "Site" },
   "nav.area.property":   { id: "Properti",         en: "Property" },
