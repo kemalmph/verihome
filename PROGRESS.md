@@ -99,6 +99,27 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Tombol user di kanan atas semua dashboard** (29 Nov, branch
+  `claude/sharp-bohr-s4ibk7`, permintaan owner). Tombol avatar dari navbar
+  publik (area kerja Admin/Site/Property/Survey + My Account + Sign Out)
+  kini juga ada di `/admin`, `/site`, `/survey`, `/owner` (lewat
+  `AppSidebar`) dan `/account` (layout baru `src/app/account/layout.tsx`).
+  Komponennya satu: `src/components/layout/UserMenu.tsx` (dipakai juga oleh
+  `NavbarClient`), dibungkus `DashboardUserMenu.tsx` (fixed kanan atas; di
+  ponsel di bar gelap, dari md mengambang di atas header halaman;
+  `print:hidden`). Menu kini `<details>` (jalan tanpa JS, §19.14) dan
+  panahnya SVG — ikon font sempat melebar jadi teks "expand_more" sebelum
+  font termuat dan menutupi tombol drawer ponsel (tertangkap
+  `test-admin-nav.js`). `DashboardUserMenu` dirender **setelah**
+  `SidebarShell` agar `details` pertama di halaman tetap drawer sidebar.
+  Diuji di stack Supabase lokal: test-admin-nav 941/0, test-admin-drawer 20,
+  test-homepage-links 23 (diperbarui untuk tombol hero "Kontak Kami"),
+  test-language-switch 108, test-login-no-js 22. `test-sidebar-collapse`
+  gagal di kasus *pemilik* karena mengharapkan label Indonesia ("Ciutkan
+  sidebar") padahal browser tes ber-locale Inggris sejak `37e5dc4` — sudah
+  gagal sebelum perubahan ini, belum diperbaiki.
+  **System Reference versi 33** (atas permintaan owner): §3 *The header's
+  account menu* kini mencakup dashboard, plus catatan revisi di footer.
 - **Menu akun di navbar publik: area kerja per izin** (28 Nov, branch
   `claude/sharp-bohr-s4ibk7`, permintaan owner). Di atas "My Account" kini
   muncul Admin (`/admin`), Site (`/site`), Property (`/owner`), Survey

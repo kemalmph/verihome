@@ -1,4 +1,5 @@
 import { SidebarShell, type ShellSection } from "./SidebarShell";
+import { DashboardUserMenu } from "./DashboardUserMenu";
 import { getNavContext } from "@/lib/nav/server";
 import { activeItemHref, buildMenu, flattenMenu } from "@/lib/nav/menu";
 import { getLocale } from "@/lib/i18n/server";
@@ -48,6 +49,7 @@ export async function AppSidebar({ activeHref }: { activeHref: string }) {
     : ctx.isOwner ? t("owner.portal", lang) : "Site Management";
 
   return (
+    <>
     <SidebarShell
       sections={shellSections}
       subtitle={subtitle}
@@ -59,5 +61,9 @@ export async function AppSidebar({ activeHref }: { activeHref: string }) {
         home: t("owner.access.home", chrome),
       }}
     />
+    {/* After the shell, not before: the sidebar's own <details> drawer stays
+        the first one on the page, which scripts select by. */}
+    <DashboardUserMenu ctx={ctx} />
+    </>
   );
 }
