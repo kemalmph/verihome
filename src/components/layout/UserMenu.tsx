@@ -93,6 +93,13 @@ export function UserMenu({ user, areas = [], tone = "header" }: UserMenuProps) {
           <p className="text-sm font-semibold text-ink">{user.name}</p>
           <p className="text-xs text-ink-3 truncate">{user.email}</p>
         </div>
+        {/* Home first: for now it goes back to the homepage. */}
+        <div className="border-b border-line">
+          <Link href="/" onClick={close} role="menuitem" className={itemClass}>
+            <span aria-hidden className="material-symbols-outlined text-[18px] text-ink-3">home</span>
+            {t("nav.home")}
+          </Link>
+        </div>
         {areas.length > 0 && (
           <div className="border-b border-line">
             {areas.map((item) => (

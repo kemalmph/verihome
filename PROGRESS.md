@@ -99,6 +99,12 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Link Home di menu user** (29 Nov, branch `claude/sharp-bohr-s4ibk7`,
+  permintaan owner). Paling atas di `UserMenu` (navbar publik dan semua
+  dashboard): "Home"/"Beranda" (`nav.home`) ke `/`. Untuk sementara memang
+  hanya kembali ke beranda. Dicek di stack lokal: link pertama menu = `/` di
+  `/admin` dan `/account`, desktop dan ponsel (JS mati di ponsel);
+  test-admin-nav 941/0.
 - **Tombol user di kanan atas semua dashboard** (29 Nov, branch
   `claude/sharp-bohr-s4ibk7`, permintaan owner). Tombol avatar dari navbar
   publik (area kerja Admin/Site/Property/Survey + My Account + Sign Out)
