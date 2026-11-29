@@ -118,6 +118,8 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   gagal di kasus *pemilik* karena mengharapkan label Indonesia ("Ciutkan
   sidebar") padahal browser tes ber-locale Inggris sejak `37e5dc4` — sudah
   gagal sebelum perubahan ini, belum diperbaiki.
+  **System Reference versi 33** (atas permintaan owner): §3 *The header's
+  account menu* kini mencakup dashboard, plus catatan revisi di footer.
 - **Menu akun di navbar publik: area kerja per izin** (28 Nov, branch
   `claude/sharp-bohr-s4ibk7`, permintaan owner). Di atas "My Account" kini
   muncul Admin (`/admin`), Site (`/site`), Property (`/owner`), Survey
