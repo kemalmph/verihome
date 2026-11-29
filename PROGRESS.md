@@ -105,6 +105,8 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   hanya kembali ke beranda. Dicek di stack lokal: link pertama menu = `/` di
   `/admin` dan `/account`, desktop dan ponsel (JS mati di ponsel);
   test-admin-nav 941/0.
+  Di-merge lewat PR #18 (`d331ba9`). **System Reference versi 34** (atas
+  permintaan owner): §3 menyebut link Home, plus catatan revisi di footer.
 - **Tombol user di kanan atas semua dashboard** (29 Nov, branch
   `claude/sharp-bohr-s4ibk7`, permintaan owner). Tombol avatar dari navbar
   publik (area kerja Admin/Site/Property/Survey + My Account + Sign Out)
