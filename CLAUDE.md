@@ -5,6 +5,12 @@
 - Di awal session: baca `PROGRESS.md` dan `git log -15 --oneline` sebelum
   mengerjakan apa pun, lalu ringkas posisi terakhir.
 - Di akhir session: update `PROGRESS.md`, lalu commit & push.
+- **Sebelum merge ke `main`, pastikan `PROGRESS.md` sudah diupdate di PR
+  yang sama** (permintaan owner, 29 Nov 2026). Catatannya ditulis sebelum PR
+  dibuat, termasuk hal yang baru terjadi saat itu — mis. versi System
+  Reference yang baru terbit. Jangan merge dulu lalu menyusul dengan PR
+  dokumentasi terpisah. Hash merge commit memang belum ada sebelum merge;
+  cukup tulis nomor PR-nya.
 - Skema Supabase hanya diubah lewat file migration di `supabase/migrations/`.
   Jangan edit manual di dashboard. Jangan pernah menjalankan
   `supabase db push` (lihat `HANDOFF.md`); terapkan migration lewat tool

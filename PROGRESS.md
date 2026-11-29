@@ -99,6 +99,9 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Aturan baru di `CLAUDE.md`** (29 Nov, permintaan owner): sebelum merge
+  ke `main`, `PROGRESS.md` harus sudah diupdate di PR yang sama — bukan
+  disusulkan lewat PR dokumentasi terpisah seperti #16 dan #19.
 - **Link Home di menu user** (29 Nov, branch `claude/sharp-bohr-s4ibk7`,
   permintaan owner). Paling atas di `UserMenu` (navbar publik dan semua
   dashboard): "Home"/"Beranda" (`nav.home`) ke `/`. Untuk sementara memang
