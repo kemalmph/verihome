@@ -163,7 +163,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   404 di produksi, padahal Safari/iOS memintanya langsung di root.
   **PR #21**, di-merge 30 Nov.
 - **`CLAUDE.md`: catatan `PROGRESS.md` wajib menyebut nomor PR** (30 Nov,
-  permintaan owner). **PR #NOMOR**.
+  permintaan owner). **PR #22**.
 
 - **Undangan pemilik terikat ke email yang dikonfirmasi** (28 Nov, branch
   `claude/owner-invite-email`, PR #11 di-merge atas persetujuan owner).
