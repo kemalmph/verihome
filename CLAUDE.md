@@ -11,6 +11,10 @@
   Reference yang baru terbit. Jangan merge dulu lalu menyusul dengan PR
   dokumentasi terpisah. Hash merge commit memang belum ada sebelum merge;
   cukup tulis nomor PR-nya.
+- **Catatan `PROGRESS.md` untuk sebuah PR wajib menyebut nomor PR itu**
+  (mis. "PR #21"), termasuk PR susulan yang kecil. Nomornya baru ada
+  setelah PR dibuat: buat PR, tambahkan nomornya lewat commit di branch yang
+  sama, push, baru merge.
 - Skema Supabase hanya diubah lewat file migration di `supabase/migrations/`.
   Jangan edit manual di dashboard. Jangan pernah menjalankan
   `supabase db push` (lihat `HANDOFF.md`); terapkan migration lewat tool
