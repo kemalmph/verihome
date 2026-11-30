@@ -101,7 +101,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 - **Hapus SVG template Vercel di `public/`** (30 Nov, permintaan owner):
   `vercel.svg`, `next.svg`, `file.svg`, `globe.svg`, `window.svg` — sisa
-  `create-next-app`, tidak dirujuk di mana pun. **PR #NOMOR**.
+  `create-next-app`, tidak dirujuk di mana pun. **PR #23**.
 
 - **Aturan baru di `CLAUDE.md`** (29 Nov, permintaan owner): sebelum merge
   ke `main`, `PROGRESS.md` harus sudah diupdate di PR yang sama — bukan
