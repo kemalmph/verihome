@@ -23,7 +23,7 @@ kode yang benar dan dokumen ini yang perlu diperbarui:
 | `src/lib/design-tokens.ts` | Salinan token untuk SVG, canvas, style inline |
 | `src/components/brand/styles.ts` | Resep tombol pil dan `kicker` |
 | `src/components/brand/Logo.tsx` | Logo (varian `dark` / `light`) |
-| `src/app/icon.svg`, `favicon.ico`, `apple-icon.png` | Favicon: titik oranye dari wordmark — lingkaran `brand` polos, latar transparan. `icon.svg` sumbernya; `.ico` (16/32/48) dirender dari situ. `apple-icon.png` (180) beralas putih, karena iOS mengisi area transparan dengan hitam |
+| `src/app/icon.svg`, `favicon.ico`, `apple-icon.png` | Favicon: titik oranye dari wordmark — lingkaran `brand` polos, latar transparan. `icon.svg` sumbernya; `.ico` (16/32/48) dirender dari situ. `apple-icon.png` (180) beralas putih, karena iOS mengisi area transparan dengan hitam. Salinannya di `public/apple-touch-icon.png` dan `apple-touch-icon-precomposed.png`: Safari/iOS meminta alamat root itu langsung tanpa membaca `<link>`. Ganti ketiganya bersamaan |
 | `src/components/checkout/` | Kartu, field, indikator langkah untuk alur multi-langkah |
 
 ---
