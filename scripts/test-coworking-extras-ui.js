@@ -61,7 +61,7 @@ const RUN = Date.now().toString(36);
   await page.waitForTimeout(2500);
 
   // ── amenities ─────────────────────────────────────────────────────────────
-  const sitePage = `${BASE}/site/${site.id}`;
+  const sitePage = `${BASE}/site/${site.id}/facilities`;
   await page.goto(sitePage, { waitUntil: "domcontentloaded" });
   check(await page.getByRole("heading", { name: "Fasilitas" }).isVisible(), "amenity section renders");
 

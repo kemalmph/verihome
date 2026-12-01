@@ -201,9 +201,13 @@ function Th({ children, className = "" }: { children: React.ReactNode; className
 
 // ─── Add / edit a member ────────────────────────────────────────────────────
 
-export function AddMemberForm({ siteId, siteSlug }: { siteId: string; siteSlug: string }) {
+export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
+  siteId: string; siteSlug: string;
+  /** Open at once: the front office's "Tambah member" link lands here (?tambah=1). */
+  defaultOpen?: boolean;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -349,8 +353,14 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: 
 
 // ─── Memberships ────────────────────────────────────────────────────────────
 
-export function NewMembershipForm({ siteId, siteMemberId, plans, defaultCompany }: {
-  siteId: string; siteMemberId: string; plans: PlanRow[]; defaultCompany?: string | null;
+export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership" }: {
+  siteId: string;
+  /** The member it is for (the member's page). */
+  siteMemberId?: string;
+  /** Or a choice of members (the front office, where it is sold at the desk). */
+  members?: { id: string; label: string }[];
+  plans: PlanRow[]; defaultCompany?: string | null;
+  label?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -376,7 +386,7 @@ export function NewMembershipForm({ siteId, siteMemberId, plans, defaultCompany 
       <div>
         <WarnNote text={warning} />
         <button type="button" onClick={() => setOpen(true)} className={pill.primarySm}>
-          Buat membership
+          {label}
         </button>
       </div>
     );
@@ -384,7 +394,7 @@ export function NewMembershipForm({ siteId, siteMemberId, plans, defaultCompany 
 
   return (
     <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
-      <input type="hidden" name="site_member_id" value={siteMemberId} />
+      {siteMemberId && <input type="hidden" name="site_member_id" value={siteMemberId} />}
       <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Membership baru</h3>
       <p className="text-sm text-ink-3 mb-5">
         Hak member disalin dari paket saat disimpan, dan tidak ikut berubah kalau paketnya nanti diubah.
@@ -392,6 +402,14 @@ export function NewMembershipForm({ siteId, siteMemberId, plans, defaultCompany 
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {!siteMemberId && (
+          <Field label="Member" className="sm:col-span-2" hint="Belum terdaftar? Tambahkan dulu sebagai member">
+            <select name="site_member_id" required defaultValue="" className={inputCls}>
+              <option value="" disabled>— pilih member —</option>
+              {(members ?? []).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Paket" className="sm:col-span-2">
           <select name="plan_id" defaultValue={sellable[0]?.id ?? ""} className={inputCls}>
             <option value="">— tanpa paket —</option>

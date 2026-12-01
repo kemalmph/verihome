@@ -163,6 +163,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.shortRes = (await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
       values ($1,$2,'Tamu ${tag}', '2031-01-01T09:00:00+07', '2031-01-01T10:00:00+07', 'hourly', 150000, 150000, true, 'pending', 'unpaid') returning id`, [`CW-ISOH${tag}-${RUN}`.toUpperCase(), S.room])).id;
     S.item = (await one("insert into items(site_id, name, cost_price, sell_price) values ($1,$2,1000,5000) returning id", [S.id, `Air ${tag}`])).id;
+    // A walk-in sale (20261201230000), unpaid, with one line.
+    S.sale = (await one("insert into site_sales(site_id, sale_code, buyer_name, total) values ($1,$2,$3,10000) returning id", [S.id, `PJ-ISO${tag}-${RUN}`, `Pembeli ${tag}`])).id;
+    await q("insert into site_sale_items(sale_id, item_id, name, qty, sell_price, cost_price) values ($1,$2,'Air',2,5000,1000)", [S.sale, S.item]);
     S.resItem = (await one("insert into reservation_items(reservation_id, item_id, name, qty, cost_price, sell_price) values ($1,$2,'Air',3,1000,5000) returning id", [S.res, S.item])).id;
     await q("insert into reservation_instalments(reservation_id, seq, due_date, amount, status) values ($1,1,current_date - 3, 777000,'due')", [S.res]);
     S.plan = (await one("insert into membership_plans(site_id, name, price) values ($1,$2,300000) returning id", [S.id, `Paket ${tag}`])).id;
@@ -270,6 +273,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from site_staff_invites where site_id=$1 order by id", [B.id]),
       q("select * from reservation_instalments where reservation_id=$1 order by id", [B.res]),
       q("select p.* from reservation_payments p join unit_reservations r on r.id=p.reservation_id join lettable_units u on u.id=r.unit_id where u.site_id=$1 order by p.id", [B.id]),
+      q("select * from site_sales where site_id=$1 order by id", [B.id]),
+      q("select i.* from site_sale_items i join site_sales s on s.id=i.sale_id where s.site_id=$1 order by i.id", [B.id]),
+      q("select * from ledger_entries where site_sale_id=$1 order by id", [B.sale]),
     ]);
     return JSON.stringify(parts);
   }
@@ -354,6 +360,12 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["recordReservationPayment(contractB)", "recordReservationPayment", [B.res, F({ amount: "1000" })]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
     ["setEventStatus(B, eB)", "setEventStatus", [B.id, B.event, "cancelled"]],
+    ["listSiteSales(B)", "listSiteSales", [B.id]],
+    ["createSiteSale(B)", "createSiteSale", [B.id, F({ lines: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
+    ["createSiteSale(A, item B)", "createSiteSale", [A.id, F({ lines: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
+    ["createSiteSale(A, member B)", "createSiteSale", [A.id, F({ site_member_id: B.sm, lines: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
+    ["settleSiteSale(saleB)", "settleSiteSale", [B.sale]],
+    ["voidSiteSale(saleB)", "voidSiteSale", [B.sale, F({ reason: "HACK" })]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
     ["revokeSiteStaffRoleForm(B)", "revokeSiteStaffRoleForm", [null, F({ site_id: B.id, user_id: users.staffB.id, role: "front_office" })]],
     ["revokeSiteStaffInviteForm(B)", "revokeSiteStaffInviteForm", [null, F({ invite_id: B.invite })]],
@@ -386,7 +398,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // A's reservation claiming site B — the record wins, so an A person with documents still gets 404.
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
-  const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`];
+  const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
+    `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -464,6 +477,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       values ($1,$2,'Tmp', $3, $4, 'hourly', 150000, 150000, true, 'pending', 'unpaid') returning id`,
       [`CW-TMP-${crypto.randomUUID().slice(0, 8)}`.toUpperCase(), A.room, ...(() => { const h = Math.floor(Math.random() * 1e6); const t = Date.UTC(2032, 0, 1) + h * 3600000; return [new Date(t).toISOString(), new Date(t + 3600000).toISOString()]; })()])).id], ["site.reservations"]],
     ["removeDocument", async () => [A.res, await freshDoc()], ["site.documents"]],
+    // Walk-in sales. Empty lines: validation after the guard, nothing written.
+    ["listSiteSales", [A.id], ["site.reservations", "site.billing"]],
+    ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],
+    // Site A has an owner: allowed callers get the revenue-share refusal.
+    ["settleSiteSale", [A.sale], ["site.billing"]],
+    // A fresh unpaid sale each time, so each allowed caller really voids one.
+    ["voidSiteSale", async () => [(await one("insert into site_sales(site_id, sale_code) values ($1,$2) returning id", [A.id, `PJ-TMP-${crypto.randomUUID().slice(0, 8)}`])).id, F()], ["site.reservations", "site.billing"]],
     ["inviteSiteStaffForm", [null, F({ site_id: A.id, role: "finance", email: "not-an-email" })], ["site.staff"]],
     ["revokeSiteStaffInviteForm", async () => [null, F({ invite_id: await freshInvite() })], ["site.staff"]],
     ["revokeSiteStaffRoleForm", async () => [null, F({ site_id: A.id, user_id: await freshFo2(), role: "front_office" })], ["site.staff"]],
@@ -497,10 +517,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   }
   const PAGES = [
     [`/site/${A.slug}`, ["site.view"]],
-    [`/site/${A.slug}/dashboard`, ["site.view"]],
+    [`/site/${A.slug}/front-office`, ["site.reservations", "site.members"]],
     [`/site/${A.slug}/members`, ["site.members.view"]],
+    [`/site/${A.slug}/facilities`, ["site.view"]],
     [`/site/${A.slug}/calendar`, ["site.reservations.view"]],
+    [`/site/${A.slug}/finance`, ["site.billing"]],
     [`/site/${A.slug}/staff`, ["site.staff"]],
+    [`/site/${A.slug}/prices`, ["site.units", "site.catalog"]],
     [`/site/booking/${A.code}`, ["site.reservations.view"]],
   ];
   for (const [p, need] of PAGES) {
@@ -514,10 +537,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // ── 4. money visibility ────────────────────────────────────────────────
   for (const who of [...A_SIDE, "superadmin", "admin_general", "admin_finance"]) {
     const perms = permsOnA(who);
-    const dash = await page(`/site/${A.slug}/dashboard`, who);
+    const dash = await page(`/site/${A.slug}`, who);
     check(dash.text.includes("Sewa terikat") === perms.includes("site.revenue"), `dashboard "Sewa terikat": ${who} ${perms.includes("site.revenue") ? "sees" : "does not see"} it`);
     check(dash.text.includes("Tagihan belum dibayar") === perms.includes("site.billing"), `dashboard billing tiles: ${who} ${perms.includes("site.billing") ? "sees" : "does not see"} them`);
-    check(dash.text.includes("777.000") === perms.includes("site.billing"), `dashboard instalment amount: ${who} ${perms.includes("site.billing") ? "sees" : "does not see"} it`);
+    // The schedule moved to Finance (1 Dec 2026); that page is site.billing.
+    const fin = await page(`/site/${A.slug}/finance`, who);
+    check(fin.text.includes("777.000") === perms.includes("site.billing"), `finance instalment amount: ${who} ${perms.includes("site.billing") ? "sees" : "does not see"} it`);
+    check(!fin.text.includes("Sewa terikat"), `finance page shows no committed rent to ${who}`);
     const bk = await page(`/site/booking/${A.code}`, who);
     for (const label of ["HPP konsumsi", "Margin", "Barang terjual"]) {
       check(bk.text.includes(label) === perms.includes("site.revenue"), `booking "${label}": ${who} ${perms.includes("site.revenue") ? "sees" : "does not see"} it`);
@@ -716,14 +742,37 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     const chunk = html.slice(i, html.indexOf("</aside>", i));
     return [...chunk.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h.startsWith("/site"));
   };
-  const SITE_PAGES = [["", ["site.view"]], ["/dashboard", ["site.view"]], ["/members", ["site.members.view"]], ["/calendar", ["site.reservations.view"]], ["/staff", ["site.staff"]]];
+  // Owner's order (1 Dec 2026): site names on top (switcher), then the
+  // active site's pages. The switcher entry for A is /site/A, the same href
+  // as A's dashboard.
+  const SITE_PAGES = [
+    ["", ["site.view"]], ["/front-office", ["site.reservations", "site.members"]],
+    ["/members", ["site.members.view"]], ["/facilities", ["site.view"]],
+    ["/calendar", ["site.reservations.view"]], ["/finance", ["site.billing"]],
+    ["/staff", ["site.staff"]], ["/prices", ["site.units", "site.catalog"]],
+  ];
   for (const who of A_SIDE) {
-    const r = await page(`/site/${A.slug}/dashboard`, who);
+    const r = await page(`/site/${A.slug}`, who);
     const hrefs = sidebarHrefs(r.text);
     const expected = SITE_PAGES.filter(([, need]) => canOnA(who, need)).map(([p]) => `/site/${A.slug}${p}`);
     check(sameSet([...new Set(hrefs)], expected), `sidebar for ${who}: exactly ${expected.map((h) => h.replace(`/site/${A.slug}`, "") || "/").join(" ")} (got ${[...new Set(hrefs)].map((h) => h.replace(`/site/${A.slug}`, "") || "/").join(" ")})`);
     check(!hrefs.some((h) => h.includes(B.slug)), `sidebar for ${who}: no link into site B`);
+    check(/data-selected/.test(r.text.slice(r.text.indexOf("data-app-sidebar"))), `sidebar for ${who}: the site is marked active`);
     for (const h of expected) check((await page(h, who)).status === 200, `sidebar link ${h.replace(RUN, "…")} opens for ${who}`);
+    // And the other way: a page left out of the menu is refused by the page.
+    for (const [p, need] of SITE_PAGES) {
+      if (canOnA(who, need)) continue;
+      const st = (await page(`/site/${A.slug}${p}`, who)).status;
+      check(st === 404, `${p} hidden from ${who} is refused when typed (HTTP ${st})`);
+    }
+  }
+  {
+    const old = await page(`/site/${A.slug}/dashboard`, "ownerA");
+    check(old.status === 307 || old.status === 308, `old /dashboard address redirects to the site page (HTTP ${old.status})`);
+    const onB = await page(`/site/${B.slug}`, "superadmin");
+    const hb = sidebarHrefs(onB.text);
+    check(hb.includes(`/site/${B.slug}/staff`) && !hb.includes(`/site/${A.slug}/staff`) && hb.includes(`/site/${A.slug}`),
+      "superadmin on site B: B's pages in the menu, A only as a name in the switcher");
   }
   {
     const r = await page(`/site/${A.slug}`, "superadmin");

@@ -5,9 +5,10 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
-`claude/laughing-thompson-8722qg` (Grup member — membership dikelola massal;
-PR #34; migration `20261201220000_site_member_groups.sql` **sudah di
-produksi**; System Reference versi 38). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+`claude/serene-cannon-7hs4hh` (Sidebar site disusun ulang + halaman Front
+office, Facilities, Finance, Prices; penjualan lepas — migration
+`20261201230000_site_sales.sql` **sudah di produksi**; **PR #35**;
+System Reference versi 39). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -98,6 +99,98 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Penjualan lepas (barang & jasa tanpa booking)** (1 Des, permintaan
+  owner). **PR #35** (di-merge atas permintaan owner); branch
+  `claude/serene-cannon-7hs4hh`.
+  - **Migration `20261201230000_site_sales.sql` — sudah di produksi**
+    (`apply_migration`, versi tercatat `20261201145417`; sebelum diterapkan,
+    CHECK akun/event dan isi `post_ledger_entries` di produksi dicocokkan
+    persis dengan yang ditulis ulang; sesudahnya diverifikasi: RLS on, tanpa
+    grant anon/authenticated, fungsi hanya service_role). Tabel
+    `site_sales` (kode `PJ-YYYYMMDD-XXXX`, pembeli bebas atau `site_member_id`
+    dengan FK komposit ke site yang sama, `status` unpaid/paid/void dengan
+    CHECK `paid_at`/`voided_at`) dan `site_sale_items` (salinan nama, satuan,
+    harga jual, HPP dari katalog saat dijual). Akun buku besar baru
+    **`revenue_sales`**, event **`site_sale_payment_received`**, kolom
+    `ledger_entries.site_sale_id` + indeks sekali-saja.
+    `settle_site_sale_payment` menghitung ulang total dari baris, lalu kas
+    Dr / `revenue_sales` Cr dalam satu transaksi. Pendapatan diakui saat
+    bayar (barang diserahkan di meja). HPP hanya disimpan di baris, tidak
+    diposting (sama seperti item di booking; belum ada akun persediaan).
+  - **Alur**: front office (`site.reservations`) mencatat penjualan di
+    Front office → belum lunas, tanpa jurnal; batal hanya selama belum lunas
+    (front office atau finance). Finance (`site.billing`) menandai lunas di
+    halaman Finance (bagian baru "Penjualan lepas belum lunas" + kartu
+    angka). Site ber-`owner_id` ditolak pembayarannya (§20.7), sama seperti
+    booking. Harga selalu dibaca dari katalog di database; item/member site
+    lain dijawab "Not found.". Refund penjualan yang sudah lunas **belum
+    ada** (ditolak, bukan setengah jadi).
+  - Kode: `src/lib/actions/site-sale-actions.ts` (`createSiteSale`,
+    `listSiteSales`, `settleSiteSale`, `voidSiteSale`), jenis record
+    `sale` di `siteIdOf`, `front-office/SaleForms.tsx` (form kasir multi-
+    baris, pembeli umum/member, daftar penjualan hari ini).
+  - **Tes**: `test-walk-in-sales` 29/0 (baru: harga dari katalog, jurnal
+    tepat sekali, batal, site pihak ketiga, tak terbaca anon/authenticated),
+    `test-site-isolation` 1605/0 (+6 aksi lintas site, +4 matriks, halaman
+    baru lintas site), lalu di DB bersih: `test-coworking-admin` 43,
+    `test-membership-ledger` 38, `test-unit-reservations` 120,
+    `test-memberships-and-events` 46, `test-front-office-booking` 72,
+    `test-members-ui` 62, `test-coworking-extras-ui` 25,
+    `test-member-groups` 31, `test-staff-permissions` 612, `test-admin-nav`
+    1623 — 0 gagal. `check-migration-completeness --baseline` OK.
+  - **System Reference versi 39** (atas permintaan owner, bersama sidebar di
+    bawah): §2 (`site_sales`, `site_sale_items`, baris RLS), §3 (pemilih
+    site), §13 (`revenue_sales`, `site_sale_payment_received`, fungsi
+    settle), §16 (alamat dashboard operator), §20 lede dan §20.7, §21
+    (*The site menu* menggantikan *One sidebar group per site*, *Walk-in
+    sales*, tiga baris tabel front desk, paragraf halaman Member), masthead
+    (24 migration), footer (baris skema + catatan revisi PR #35).
+
+- **Sidebar site disusun ulang + empat halaman baru** (1 Des, permintaan
+  owner). **PR #35** (sama dengan penjualan lepas di atas); branch
+  `claude/serene-cannon-7hs4hh`. Tanpa migration. Artifact Design System
+  diperbarui (kartu SidebarNav, versi 8).
+  - **Urutan owner**: di atas daftar semua site yang dikelola user (pemilih
+    site, tepat satu aktif), lalu menu site aktif: Dashboard, Front office,
+    Member, Facilities, Bookings & Calendar, Finance, lalu grup Back office
+    (Staff, Prices). Site lain hanya tampil sebagai nama. Di halaman `/site`
+    seksi Site Management digambar paling atas (staf global juga).
+  - **Site aktif**: dari path halaman; di luar halaman site (`/site`,
+    `/admin`) dari cookie `cosystem_site` (slug terakhir, di-set `src/proxy.ts`
+    — hanya preferensi tampilan, tidak memberi akses); kalau tidak ada, site
+    pertama menurut nama. `buildMenu` menerima `activeSite`; entri pemilih
+    (`switcher`) tidak ikut perebutan "halaman aktif".
+  - **Halaman** (izin = daftar `SITE_PAGES` di `menu.ts`):
+    `/site/[id]` kini **Dashboard** (angka, pintasan ke semua fitur, perlu
+    tindakan, unit); `/site/[id]/dashboard` redirect ke sana.
+    `/facilities` (`site.view`) — data site + unit + amenity (dulu halaman
+    utama site). `/front-office` (`site.reservations` atau `site.members`) —
+    "Meja hari ini" (booking per jam/harian + event hari ini), tombol Tambah
+    member (`/members?tambah=1` membuka formnya), Transaksi: jual membership
+    (form yang sama dengan halaman member, kini bisa memilih member), sewa
+    ruangan (form booking yang sama dengan kalender), barang & jasa (tautan
+    ke booking berjalan, `#barang`). `/finance` (`site.billing`) — termin
+    kontrak (pindah dari dashboard), membership belum lunas, booking belum
+    lunas (`listUnpaidBookings`, sisa = total − kas masuk di buku besar);
+    hanya membaca. `/prices` (`site.units` atau `site.catalog`) — harga unit,
+    paket membership (pindah dari tab Paket; `?tab=paket` redirect), katalog
+    barang & jasa + Tambah item.
+  - **Belum**: penjualan barang/jasa tanpa booking (pembeli lewat) — perlu
+    jenis transaksi dan jurnal baru; harga unit masih diubah di Facilities.
+  - **Tes** (setelah `db reset`): `test-site-isolation` 1507/0 (matriks
+    halaman baru, menu per peran, halaman tersembunyi 404, redirect
+    `/dashboard`), `test-admin-nav` 1095/0 (`sidebarFor`: pemilih + satu
+    site aktif), `test-coworking-admin` 43 (+ Finance), `test-front-office-booking`
+    72 (+ halaman Front office), `test-members-ui` 62 (Paket → Prices),
+    `test-coworking-extras-ui` 25, `test-member-groups` 31,
+    `test-staff-permissions` 612, `test-memberships-and-events` 46,
+    `test-membership-ledger` 38, `test-unit-reservations` 120,
+    `test-account-redirect` 45, `test-admin-drawer` 20 — 0 gagal.
+    `test-admin-nav` gagal 2 di run pertama setelah reset (cek listing di
+    `/admin` bergantung `default_commission_pct`, lama). `test-sidebar-collapse`
+    masih gagal di kasus *pemilik* (locale, lama — lihat catatan di bawah).
+  - System Reference: lihat versi 39 di entri penjualan lepas.
 
 - **Grup member — membership dikelola per grup** (1 Des, permintaan owner).
   **PR #34** (di-merge atas permintaan owner); branch

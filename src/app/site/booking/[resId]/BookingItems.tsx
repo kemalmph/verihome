@@ -63,7 +63,7 @@ export function BookingItems({
   }
 
   return (
-    <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden">
+    <section id="barang" className="bg-white border border-line rounded-2xl shadow-card overflow-hidden scroll-mt-20">
       <h2 className="px-5 py-3 bg-[#efeae8] text-sm font-semibold text-ink">
         Konsumsi &amp; barang
       </h2>

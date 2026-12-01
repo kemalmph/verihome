@@ -110,7 +110,7 @@ const RUN_ID = Date.now().toString(36);
   check((await q("select 1 from sites where name='Jam Timpang'")).length === 0, "...and no row written");
 
   // ── add units ─────────────────────────────────────────────────────────────
-  await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/site/${site.id}/facilities`, { waitUntil: "domcontentloaded" });
   const addUnit = async (name, type, mode, capacity, price) => {
     await page.getByRole("button", { name: "Tambah unit" }).click();
     // Scope to the unit form: the site form on this page also has an
@@ -147,7 +147,7 @@ const RUN_ID = Date.now().toString(36);
   const beforeRetire = await page.locator("tbody tr").first().innerText();
   check(/\b40\b/.test(beforeRetire), `capacity 1+8+1+30 = 40 shown (row: ${beforeRetire.replace(/\s+/g, " ").trim()})`);
 
-  await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/site/${site.id}/facilities`, { waitUntil: "domcontentloaded" });
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Nonaktifkan" }).first().click();
   await page.waitForTimeout(1500);
@@ -160,7 +160,7 @@ const RUN_ID = Date.now().toString(36);
   const afterRetire = await page.locator("tbody tr").first().innerText();
   check(!/\b40\b/.test(afterRetire), `capacity dropped after retiring (row: ${afterRetire.replace(/\s+/g, " ").trim()})`);
 
-  await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/site/${site.id}/facilities`, { waitUntil: "domcontentloaded" });
   await page.screenshot({ path: `${OUT}/coworking-site.png`, fullPage: true });
 
   // ── site_type ─────────────────────────────────────────────────────────────
@@ -252,7 +252,7 @@ const RUN_ID = Date.now().toString(36);
   ))[0];
   check(!!deskUnit, "a lettable unit exists to test occupancy with");
 
-  await page.goto(`${BASE}/site/${site.id}/dashboard`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
   check(await page.getByRole("heading", { name: "Cosystem Kemang" }).isVisible(), "dashboard renders");
   const beforeLet = await page.locator("tbody tr").allInnerTexts();
   check(
@@ -275,7 +275,7 @@ const RUN_ID = Date.now().toString(36);
     [deskUnit.id, `CW-E2E-${RUN_ID}`],
   );
 
-  await page.goto(`${BASE}/site/${site.id}/dashboard`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
   const afterLet = await page.locator("tbody tr").allInnerTexts();
   check(
     afterLet.some((r) => r.includes(deskUnit.name) && /Terisi/.test(r)),
@@ -300,13 +300,17 @@ const RUN_ID = Date.now().toString(36);
      values ($1, 1, ((now() at time zone 'Asia/Jakarta')::date - 5), 1234567, 'due')`,
     [resId],
   );
-  await page.goto(`${BASE}/site/${site.id}/dashboard`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
   const actions = await page.locator("section", { hasText: "Perlu tindakan" }).first().innerText();
   check(/lewat 5 hari/.test(actions), `an overdue instalment is raised as an action (${actions.replace(/\s+/g, " ").slice(0, 120)})`);
   check(
     /Rp1\.234\.567/.test(await page.locator("body").innerText()),
     "…with the amount formatted in rupiah",
   );
+  // The schedule itself lives on Finance (1 Dec 2026).
+  await page.goto(`${BASE}/site/${site.id}/finance`, { waitUntil: "domcontentloaded" });
+  const termin = await page.locator("section#termin").innerText();
+  check(/Rp1\.234\.567/.test(termin) && /lewat 5 hari/.test(termin), "Finance lists the overdue instalment in the contract schedule");
 
   check(errors.length === 0, `no admin page errors or 5xx (${errors.slice(0, 3).join(" | ") || "none"})`);
 

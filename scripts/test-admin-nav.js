@@ -99,7 +99,12 @@ const STAFF_URLS = {
  */
 const SITE_READERS = ["superadmin", "admin_general", "admin_finance"];
 function addSitePages(slug) {
-  for (const sub of ["", "/dashboard", "/members", "/calendar"]) STAFF_URLS[`/site/${slug}${sub}`] = SITE_READERS;
+  // Menu order (1 Dec 2026): Dashboard, Front office, Member, Facilities,
+  // Bookings & Calendar, Finance; Back office: Staff, Prices.
+  for (const sub of ["", "/members", "/facilities", "/calendar"]) STAFF_URLS[`/site/${slug}${sub}`] = SITE_READERS;
+  STAFF_URLS[`/site/${slug}/front-office`] = ["superadmin", "admin_general"];
+  STAFF_URLS[`/site/${slug}/prices`] = ["superadmin", "admin_general"];
+  STAFF_URLS[`/site/${slug}/finance`] = ["superadmin", "admin_finance"];
   STAFF_URLS[`/site/${slug}/staff`] = ["superadmin"];
 }
 addSitePages(SITE_SLUG);
@@ -127,7 +132,7 @@ const PEOPLE = {
   site_owner:     { roles: [], owner: false, siteOwner: true },
 };
 const SITE_OWNER_SLUG = `navsiteowner-${RUN}`;
-const SITE_OWNER_PAGES = ["", "/dashboard", "/members", "/calendar", "/staff"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
+const SITE_OWNER_PAGES = ["", "/front-office", "/members", "/facilities", "/calendar", "/finance", "/staff", "/prices"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
 const LANDING = {
   superadmin: "/admin", admin_general: "/admin", admin_listings: "/admin", admin_finance: "/admin",
   surveyor: "/survey", owner: "/owner", owner_finance: "/admin", guest: "/account", invited_owner: "/account",
@@ -140,6 +145,27 @@ function expectedFor(who) {
     .map(([h]) => h);
   // /site/<slug> exists only because the fixture site does.
   return [...staff, ...(p.owner ? OWNER_ITEMS : []), ...(p.siteOwner ? SITE_OWNER_PAGES : [])];
+}
+
+/**
+ * The sidebar is not every page a person may open (expectedFor): since the
+ * owner's reorder (1 Dec 2026) it lists every reachable site by name (the
+ * switcher, /site/<slug>) and the pages of ONE site, the active one. Off a
+ * site page with no remembered site that is the first by name (SITE_ORDER,
+ * read from the database the way accessibleSites orders it).
+ */
+let SITE_ORDER = [];
+function sidebarFor(who) {
+  const allowed = expectedFor(who);
+  const isSitePage = (h) => /^\/site\/[^/]+/.test(h);
+  const reachable = SITE_ORDER.filter((slug) => allowed.includes(`/site/${slug}`));
+  const active = reachable[0];
+  const pages = active ? allowed.filter((h) => h === `/site/${active}` || h.startsWith(`/site/${active}/`)) : [];
+  return [...new Set([
+    ...allowed.filter((h) => !isSitePage(h)),
+    ...reachable.map((slug) => `/site/${slug}`),
+    ...pages,
+  ])];
 }
 
 /** Menu catalog, read from the source, for the "no page without a link" check. */
@@ -239,7 +265,8 @@ function claimedHrefs() {
       // desktop one for the set and count the drawer separately.
       const desktop = document.querySelector("aside[data-app-sidebar] nav");
       const drawer = document.querySelector("details.md\\:hidden aside nav");
-      const hrefs = (n) => (n ? [...n.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")) : []);
+      // A site's name in the switcher and its Dashboard share one href: a set.
+      const hrefs = (n) => (n ? [...new Set([...n.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")))] : []);
       const sections = (n) => (n ? [...n.querySelectorAll("[data-nav-section]")].map((s) => s.getAttribute("data-nav-section")) : []);
       const current = desktop ? [...desktop.querySelectorAll('a[aria-current="page"]')].map((a) => a.getAttribute("href")) : [];
       return { url: location.pathname, desktop: hrefs(desktop), drawer: hrefs(drawer), sections: sections(desktop), drawerSections: sections(drawer), current };
@@ -259,8 +286,10 @@ function claimedHrefs() {
 
   // ── 1. the matrix: shown == allowed, hidden == refused ───────────────────
   const landingPage = { surveyor: "/survey", owner: "/owner", owner_finance: "/admin", site_owner: `/site/${SITE_OWNER_SLUG}` };
+  SITE_ORDER = (await q("select slug from sites order by name")).map((r) => r.slug);
   for (const who of Object.keys(PEOPLE)) {
-    const expected = expectedFor(who);
+    const allowed = expectedFor(who);
+    const expected = sidebarFor(who);
     if (who === "guest" || who === "invited_owner") {
       // Neither staff nor an active owner: no staff page and no owner page opens.
       for (const p of [...Object.keys(STAFF_URLS), ...OWNER_ITEMS]) {
@@ -290,7 +319,7 @@ function claimedHrefs() {
     const everything = [...Object.keys(STAFF_URLS), ...(who === "site_owner" ? [] : OWNER_ITEMS)];
     for (const p of everything) {
       const r = await fetchAs(who, p);
-      if (expected.includes(p)) check(opens(r), `${who}: shown ${p} opens (${r.status})`);
+      if (allowed.includes(p)) check(opens(r), `${who}: shown ${p} opens (${r.status})`);
       else check(refused(r), `${who}: hidden ${p} is refused when opened directly (${r.status} ${r.location})`);
     }
   }

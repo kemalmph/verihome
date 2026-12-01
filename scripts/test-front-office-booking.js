@@ -145,7 +145,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.addCookies([...sjar].map(([name, value]) => ({ name, value, url: BASE })));
     const p = await ctx.newPage();
-    await p.goto(`${BASE}/site/${slug}`);
+    await p.goto(`${BASE}/site/${slug}/facilities`);
     const row = (name) => p.locator("div.px-6.py-3.border-t", { has: p.locator("div.font-medium", { hasText: new RegExp(`^${name}`) }) }).first();
     const ro5Box = row("RO5").getByRole("checkbox");
     check(await ro5Box.isChecked() && await ro5Box.isDisabled(), "superstaff: a private office is members-only, locked");
@@ -172,9 +172,18 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.addCookies([...jar].map(([name, value]) => ({ name, value, url: BASE })));
     const p = await ctx.newPage();
-    await p.goto(`${BASE}/site/${slug}`);
+    await p.goto(`${BASE}/site/${slug}/facilities`);
     check(await p.getByRole("checkbox", { name: /Khusus member/ }).count() === 0, "front office sees no members-only checkbox");
     check(/Khusus member/.test(await p.textContent("main")), "front office sees which units are members-only");
+    // The desk's own page (1 Dec 2026): today, then the transactions.
+    const fo = await p.goto(`${BASE}/site/${slug}/front-office`);
+    check(fo.status() === 200, `front office opens the Front office page (${fo.status()})`);
+    check(await p.getByRole("heading", { name: "Meja hari ini" }).count() === 1, "…today's desk is on top");
+    check(await p.getByRole("button", { name: "Booking baru" }).count() === 1, "…rooms are rented from it");
+    check(await p.getByRole("heading", { name: "Membership", exact: true }).count() === 1, "…memberships are sold from it");
+    check(await p.getByRole("link", { name: /Tambah member/ }).count() >= 1, "…with a link to add a member");
+    const fin = await p.goto(`${BASE}/site/${slug}/finance`);
+    check(fin.status() === 404, `front office cannot open Finance (${fin.status()})`);
     await ctx.close();
   }
 
@@ -190,7 +199,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.addCookies([...bjar].map(([name, value]) => ({ name, value, url: BASE })));
     const p = await ctx.newPage();
-    await p.goto(`${BASE}/site/${slug}`);
+    await p.goto(`${BASE}/site/${slug}/facilities`);
     const t = await p.textContent("main");
     check(await p.getByRole("checkbox", { name: /khusus member/i }).count() === 0, "back office gets no members-only checkbox (units or amenities)");
     check(/Lounge bersama · khusus member/.test(t), "back office sees the lounge marked members-only");
