@@ -76,7 +76,7 @@ export function MemberTable({ siteSlug, members }: { siteSlug: string; members: 
       if (filter === "no_plan" && (m.status !== "active" || m.current?.status === "active")) return false;
       if (filter === "ending" && !(m.current?.status === "active" && membershipEndsSoon(m.current.period, m.current.days_left))) return false;
       if (!needle) return true;
-      return [m.name, m.email, m.phone, m.company_name, m.current?.code, m.current?.plan_name]
+      return [m.name, m.email, m.phone, m.company_name, m.group?.name, m.current?.code, m.current?.plan_name]
         .some((v) => v?.toLowerCase().includes(needle));
     });
   }, [members, q, filter]);
@@ -124,7 +124,7 @@ export function MemberTable({ siteSlug, members }: { siteSlug: string; members: 
           <table className="w-full min-w-max text-sm">
             <thead className="text-left">
               <tr className="border-b border-line">
-                <Th>Member</Th><Th>Perusahaan</Th><Th>Membership</Th><Th>Berlaku sampai</Th><Th>Status</Th>
+                <Th>Member</Th><Th>Grup / perusahaan</Th><Th>Membership</Th><Th>Berlaku sampai</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
@@ -138,7 +138,13 @@ export function MemberTable({ siteSlug, members }: { siteSlug: string; members: 
                       {[m.email, m.phone].filter(Boolean).join(" · ")}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-ink-2">{m.company_name ?? "—"}</td>
+                  <td className="px-4 py-3 text-ink-2">
+                    {m.group ? (
+                      <Link href={`/site/${siteSlug}/members/grup/${m.group.id}`} className="text-ink hover:text-brand-ink hover:underline">
+                        {m.group.name}
+                      </Link>
+                    ) : (m.company_name ?? "—")}
+                  </td>
                   <td className="px-4 py-3">
                     {m.current ? (
                       <>
@@ -262,9 +268,11 @@ export function AddMemberForm({ siteId, siteSlug }: { siteId: string; siteSlug: 
   );
 }
 
-export function EditMemberForm({ siteId, member, canEditProfile }: {
+export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: {
   siteId: string;
   member: SiteMemberRow;
+  /** Active groups of this site, for the group field. */
+  groups?: { id: string; name: string }[];
   /** site.members — without it the form is read-only. */
   canEditProfile: boolean;
 }) {
@@ -303,6 +311,15 @@ export function EditMemberForm({ siteId, member, canEditProfile }: {
       </Field>
       <Field label="Bergabung sejak">
         <input name="joined_on" type="date" defaultValue={member.joined_on} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Grup / perusahaan" hint="Membership grup dikelola dari halaman grup">
+        <select name="group_id" defaultValue={member.group?.id ?? ""} disabled={ro} className={inputCls}>
+          <option value="">— tidak dalam grup —</option>
+          {member.group && !groups.some((g) => g.id === member.group!.id) && (
+            <option value={member.group.id}>{member.group.name} (diarsipkan)</option>
+          )}
+          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
       </Field>
       <Field label="Status member" hint="Nonaktif: tidak bisa dibuatkan membership baru">
         <select name="status" defaultValue={member.status} disabled={ro} className={inputCls}>

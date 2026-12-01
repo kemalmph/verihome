@@ -27,6 +27,12 @@ DELETE FROM unit_reservations
 DELETE FROM memberships WHERE id IN (SELECT id FROM dummy_memberships);
 DELETE FROM site_members WHERE user_id IN (SELECT id FROM dummy_users);
 
+-- Dummy groups, unless a real member or membership still points at one.
+DELETE FROM site_member_groups gr
+ WHERE gr.name LIKE '% · dummy'
+   AND NOT EXISTS (SELECT 1 FROM site_members sm WHERE sm.group_id = gr.id)
+   AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.group_id = gr.id);
+
 -- Dummy plans, unless something real was sold from one.
 DELETE FROM membership_plans p
  WHERE p.name LIKE '% · dummy'

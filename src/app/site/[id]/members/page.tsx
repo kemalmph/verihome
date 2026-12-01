@@ -6,8 +6,10 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listMemberships, listPlans, type PlanRow } from "@/lib/actions/membership-actions";
 import { listSiteMembers } from "@/lib/actions/site-member-actions";
+import { listMemberGroups, type MemberGroupRow } from "@/lib/actions/member-group-actions";
 import { membershipEndsSoon } from "@/lib/coworking/taxonomy";
 import { AddMemberForm, MemberTable, NewPlanForm, PlanCard } from "./MemberForms";
+import { NewGroupForm } from "./GroupForms";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +20,8 @@ const tgl = (ymd: string) =>
 
 /**
  * Site members: the people who belong to this site (site_members), and the
- * plans they buy. Two tabs, one URL: ?tab=paket opens the plans.
+ * plans they buy, and the groups (companies) they belong to. Three tabs, one
+ * URL: ?tab=grup opens the groups, ?tab=paket the plans.
  */
 export default async function MembersPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -34,8 +37,8 @@ export default async function MembersPage({ params, searchParams }: {
   const { data: site } = await admin.from("sites").select("id, name, slug").eq("id", id).maybeSingle();
   if (!site) notFound();
 
-  const [members, memberships, plans] = await Promise.all([
-    listSiteMembers(id), listMemberships(id), listPlans(id),
+  const [members, memberships, plans, groups] = await Promise.all([
+    listSiteMembers(id), listMemberships(id), listPlans(id), listMemberGroups(id),
   ]);
 
   const activeMembers = members.filter((m) => m.status === "active");
@@ -46,7 +49,7 @@ export default async function MembersPage({ params, searchParams }: {
   const unpaid = can("site.billing")
     ? memberships.filter((m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid")
     : [];
-  const showPlans = tab === "paket";
+  const view = tab === "paket" ? "plans" : tab === "grup" ? "groups" : "members";
   const base = `/site/${site.slug}/members`;
   const memberHref = (smId: string | null) => (smId ? `${base}/${smId}` : null);
 
@@ -69,19 +72,21 @@ export default async function MembersPage({ params, searchParams }: {
               Pengguna Cosystem yang menjadi member {site.name}, dan paket yang mereka beli.
             </p>
           </div>
-          <div className="flex gap-1 rounded-full bg-white border border-line p-1 w-fit" role="tablist">
-            <Link href={base} role="tab" aria-selected={!showPlans}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${!showPlans ? "bg-ink text-white" : "text-ink-3 hover:text-ink"}`}>
-              Member ({members.length})
-            </Link>
-            <Link href={`${base}?tab=paket`} role="tab" aria-selected={showPlans}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${showPlans ? "bg-ink text-white" : "text-ink-3 hover:text-ink"}`}>
-              Paket ({plans.length})
-            </Link>
+          <div className="flex gap-1 rounded-full bg-white border border-line p-1 w-fit max-w-full overflow-x-auto" role="tablist">
+            {([
+              ["members", base, `Member (${members.length})`],
+              ["groups", `${base}?tab=grup`, `Grup (${groups.length})`],
+              ["plans", `${base}?tab=paket`, `Paket (${plans.length})`],
+            ] as const).map(([v, href, label]) => (
+              <Link key={v} href={href} role="tab" aria-selected={view === v}
+                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${view === v ? "bg-ink text-white" : "text-ink-3 hover:text-ink"}`}>
+                {label}
+              </Link>
+            ))}
           </div>
         </header>
 
-        {!showPlans ? (
+        {view === "members" ? (
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
               <Stat label="Member aktif" value={activeMembers.length} sub={`dari ${members.length} terdaftar`} />
@@ -125,6 +130,8 @@ export default async function MembersPage({ params, searchParams }: {
 
             <LegacyMemberships rows={memberships.filter((m) => !m.site_member_id)} />
           </>
+        ) : view === "groups" ? (
+          <GroupsTab siteId={site.id} base={base} groups={groups} canEdit={can("site.members")} />
         ) : (
           <PlansTab
             siteId={site.id}
@@ -247,6 +254,67 @@ function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
             );
           })}
         </ul>
+      )}
+    </>
+  );
+}
+
+function GroupsTab({ siteId, base, groups, canEdit }: {
+  siteId: string; base: string; groups: MemberGroupRow[]; canEdit: boolean;
+}) {
+  return (
+    <>
+      {canEdit && (
+        <div className="mb-6">
+          <NewGroupForm siteId={siteId} base={base} />
+        </div>
+      )}
+      {groups.length === 0 ? (
+        <div className="bg-white border border-line rounded-2xl shadow-card p-10 text-center">
+          <p className="text-ink font-semibold">Belum ada grup</p>
+          <p className="text-ink-3 text-sm mt-1 max-w-md mx-auto">
+            Grup mengumpulkan member dari satu perusahaan, supaya membership mereka bisa
+            dibuat, diperpanjang, dan dilunasi sekaligus — tetap satu membership per orang.
+          </p>
+        </div>
+      ) : (
+        <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-max text-sm">
+              <thead className="text-left">
+                <tr className="border-b border-line">
+                  {["Grup", "Kontak", "Anggota", "Membership aktif", ...(groups[0].unpaid_memberships !== null ? ["Belum lunas"] : []), "Status"].map((h) => (
+                    <th key={h} className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((g) => (
+                  <tr key={g.id} className="border-b border-line last:border-0 hover:bg-cream-2" data-group-row={g.name}>
+                    <td className="px-4 py-3">
+                      <Link href={`${base}/grup/${g.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">{g.name}</Link>
+                      {g.billing_name && <div className="text-xs text-ink-3">Tagihan: {g.billing_name}</div>}
+                    </td>
+                    <td className="px-4 py-3 text-ink-2">
+                      {g.contact_name ?? "—"}
+                      <div className="text-xs text-ink-3">{[g.contact_phone, g.contact_email].filter(Boolean).join(" · ")}</div>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-ink-2">{g.members}</td>
+                    <td className="px-4 py-3 tabular-nums text-ink-2">{g.active_memberships}</td>
+                    {g.unpaid_memberships !== null && (
+                      <td className={`px-4 py-3 tabular-nums ${g.unpaid_memberships ? "text-red-700 font-semibold" : "text-ink-2"}`}>{g.unpaid_memberships}</td>
+                    )}
+                    <td className="px-4 py-3">
+                      {g.status === "active"
+                        ? <span className="text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-1 font-semibold">Aktif</span>
+                        : <span className="text-xs rounded-full bg-canvas text-ink-3 px-2.5 py-1 font-semibold">Diarsipkan</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </>
   );

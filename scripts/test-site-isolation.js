@@ -168,7 +168,12 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.plan = (await one("insert into membership_plans(site_id, name, price) values ($1,$2,300000) returning id", [S.id, `Paket ${tag}`])).id;
     // A site member (site_members, 20261201210000): the same plain account in
     // both sites, so only the site decides which row an action may touch.
-    S.sm = (await one("insert into site_members(site_id, user_id, company_name) values ($1,$2,$3) returning id", [S.id, users.nobody.id, `Perusahaan ${tag}`])).id;
+    // A member group (20261201220000) holding that member, and one
+    // membership billed to it — what the group actions work on.
+    S.group = (await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [S.id, `Grup ${tag}`])).id;
+    S.sm = (await one("insert into site_members(site_id, user_id, company_name, group_id) values ($1,$2,$3,$4) returning id", [S.id, users.nobody.id, `Perusahaan ${tag}`, S.group])).id;
+    S.gmem = (await one(`insert into memberships(membership_code, site_id, site_member_id, group_id, member_name, starts_on, ends_on, price, period, status, payment_status)
+      values ($1,$2,$3,$4,'Member grup ${tag}', current_date, current_date + 30, 300000, 'monthly', 'pending', 'unpaid') returning id`, [`MB-ISOG${tag}-${RUN}`, S.id, S.sm, S.group])).id;
     S.mem = (await one(`insert into memberships(membership_code, site_id, plan_id, member_name, starts_on, ends_on, price, period, status, payment_status)
       values ($1,$2,$3,'Member ${tag}', current_date, current_date + 30, 300000, 'monthly', 'pending', 'unpaid') returning id`, [`MB-ISO${tag}-${RUN}`, S.id, S.plan])).id;
     S.event = (await one("insert into events(site_id, title, starts_at, ends_at) values ($1,$2, now() + interval '5 days', now() + interval '5 days 2 hours') returning id", [S.id, `Acara ${tag}`])).id;
@@ -255,6 +260,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from memberships where site_id=$1 or plan_id=$2 order by id", [B.id, B.plan]),
       q("select * from membership_plans where site_id=$1 order by id", [B.id]),
       q("select * from site_members where site_id=$1 order by id", [B.id]),
+      q("select * from site_member_groups where site_id=$1 order by id", [B.id]),
       q("select * from events where site_id=$1 order by id", [B.id]),
       q("select * from items where site_id=$1 order by id", [B.id]),
       q("select * from coworking_documents where reservation_id=$1 or site_id=$2 order by id", [B.res, B.id]),
@@ -310,6 +316,26 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["updatePlan(A, planB)", "updatePlan", [A.id, B.plan, F({ name: "HACK", price: "1", period: "monthly" })]],
     ["setPlanStatus(B, planB)", "setPlanStatus", [B.id, B.plan, "retired"]],
     ["setPlanStatus(A, planB)", "setPlanStatus", [A.id, B.plan, "retired"]],
+    ["updateSiteMember(A, smA → group B)", "updateSiteMember", [A.id, A.sm, F({ status: "active", group_id: B.group })]],
+    ["listMemberGroups(B)", "listMemberGroups", [B.id]],
+    ["getMemberGroup(B, gB)", "getMemberGroup", [B.id, B.group]],
+    ["createMemberGroup(B)", "createMemberGroup", [B.id, F({ name: `HACK ${RUN}` })]],
+    ["updateMemberGroup(B, gB)", "updateMemberGroup", [B.id, B.group, F({ name: "HACK", status: "archived" })]],
+    ["updateMemberGroup(A, gB)", "updateMemberGroup", [A.id, B.group, F({ name: "HACK", status: "archived" })]],
+    ["setMembersGroup(B, gB)", "setMembersGroup", [B.id, B.group, [B.sm]]],
+    ["setMembersGroup(A, gB, smA)", "setMembersGroup", [A.id, B.group, [A.sm]]],
+    ["setMembersGroup(A, gA, smB)", "setMembersGroup", [A.id, A.group, [B.sm]]],
+    ["setMembersGroup(A, none, smB)", "setMembersGroup", [A.id, null, [B.sm]]],
+    ["createGroupMemberships(B, gB)", "createGroupMemberships", [B.id, B.group, F({ member_id: B.sm, starts_on: "2030-01-01", ends_on: "2030-01-31" })]],
+    ["createGroupMemberships(A, gB)", "createGroupMemberships", [A.id, B.group, F({ member_id: A.sm, starts_on: "2030-01-01", ends_on: "2030-01-31" })]],
+    ["createGroupMemberships(A, gA, smB)", "createGroupMemberships", [A.id, A.group, F({ member_id: B.sm, starts_on: "2030-01-01", ends_on: "2030-01-31" })]],
+    ["createGroupMemberships(A, gA, plan B)", "createGroupMemberships", [A.id, A.group, F({ member_id: A.sm, plan_id: B.plan, starts_on: "2030-01-01", ends_on: "2030-01-31" })]],
+    ["renewGroupMemberships(B, gB)", "renewGroupMemberships", [B.id, B.group, [B.sm]]],
+    ["renewGroupMemberships(A, gA, smB)", "renewGroupMemberships", [A.id, A.group, [B.sm]]],
+    ["setGroupMembershipsStatus(B, gB)", "setGroupMembershipsStatus", [B.id, B.group, [B.gmem], "cancelled"]],
+    ["setGroupMembershipsStatus(A, gA, mB)", "setGroupMembershipsStatus", [A.id, A.group, [B.gmem], "cancelled"]],
+    ["settleGroupMemberships(B, gB)", "settleGroupMemberships", [B.id, B.group, [B.gmem]]],
+    ["settleGroupMemberships(A, gA, mB)", "settleGroupMemberships", [A.id, A.group, [B.gmem]]],
     ["setMembershipStatus(A, mB)", "setMembershipStatus", [A.id, B.mem, "cancelled"]],
     ["setMembershipStatus(B, mB)", "setMembershipStatus", [B.id, B.mem, "cancelled"]],
     ["setMembershipPayment(A, mB)", "setMembershipPayment", [A.id, B.mem, "pending_verification"]],
@@ -360,7 +386,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // A's reservation claiming site B — the record wins, so an A person with documents still gets 404.
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
-  const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`];
+  const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -406,6 +432,16 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["updateSiteMember", [A.id, A.sm, F({ status: "bogus" })], ["site.members"]],
     ["updatePlan", [A.id, A.plan, F({ name: "" })], ["site.catalog"]],
     ["setPlanStatus", [A.id, A.plan, "bogus"], ["site.catalog"]],
+    // Groups: each reaches validation after the guard and writes nothing.
+    ["listMemberGroups", [A.id], ["site.members.view"]],
+    ["getMemberGroup", [A.id, A.group], ["site.members.view"]],
+    ["createMemberGroup", [A.id, F({ name: "" })], ["site.members"]],
+    ["updateMemberGroup", [A.id, A.group, F({ name: "" })], ["site.members"]],
+    ["setMembersGroup", [A.id, A.group, []], ["site.members"]],
+    ["createGroupMemberships", [A.id, A.group, F()], ["site.members"]],
+    ["renewGroupMemberships", [A.id, A.group, []], ["site.members"]],
+    ["setGroupMembershipsStatus", [A.id, A.group, [A.gmem], "bogus"], ["site.members"]],
+    ["settleGroupMemberships", [A.id, A.group, []], ["site.billing"]],
     ["setMembershipStatus", [A.id, A.mem, "bogus"], ["site.members"]],
     ["setMembershipPayment", [A.id, A.mem, "bogus"], ["site.billing"]],
     ["createEvent", [A.id, F()], ["site.events"]],
