@@ -113,7 +113,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   diberi `min-w-0` + `break-words`. Dicek di Chromium dengan struktur yang
   sama: sebelum, `<main>` 1964px di viewport 1280px; sesudah, 1280px dan
   tabel bergulir di dalam kartunya. `tsc` bersih, eslint 0 error.
-  Belum ada PR.
+  **PR #25**.
 
 - **Marketplace & List Your Property pindah ke footer** (1 Des, permintaan
   owner), masing-masing diberi chip "alpha" (`bg-brand-soft text-brand-ink`).
