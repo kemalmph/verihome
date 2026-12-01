@@ -113,6 +113,15 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   dengan profil iPhone 13: baris turun dari 96px (terlipat) ke 42px (satu
   baris), halaman tetap 390px. `DESIGN.md` §3 dan **artifact Design System
   versi 6** memuat aturan `min-w-max`.
+- **Detail site tampil dulu, ubah lewat tombol** (1 Des, permintaan owner):
+  `SiteDetailForm` di `/site/[id]` dulu langsung berupa form yang bisa
+  diedit. Kini menampilkan data (nama, tipe, area, status, pemilik — hanya
+  untuk superadmin, alamat, tautan Google Maps, jam operasional, catatan;
+  kosong tampil "—"), dengan tombol **Ubah** di kanan judul bagi yang punya
+  `site.settings`. Form punya Simpan dan Batal; setelah tersimpan kembali ke
+  tampilan data dengan pesan "Tersimpan." Pola ini sama dengan bagian Unit dan
+  Fasilitas, yang sudah memakai tombol Ubah. `tsc` dan eslint bersih; belum
+  dicek visual (halaman perlu login dan Supabase).
   Belum ada PR.
 
 - **Latar dashboard belang karena tabel melebar** (1 Des, permintaan
