@@ -100,7 +100,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **Studio, Lounge, dan booking dari Site Management** (1 Des, permintaan
-  owner). Belum ada PR.
+  owner). **PR #28**.
   - **Migration `20261201120000_studio_lounge_front_office_booking.sql`
     — sudah di produksi** (lewat `apply_migration`, versi produksi dicap saat
     apply seperti migration lain). Isinya: tipe unit `studio` (CHECK
