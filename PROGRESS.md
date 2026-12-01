@@ -6,8 +6,8 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
 `claude/laughing-thompson-8722qg` (Grup member — membership dikelola massal;
-belum ada PR; migration `20261201220000_site_member_groups.sql` **sudah di
-produksi**). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+PR #34; migration `20261201220000_site_member_groups.sql` **sudah di
+produksi**; System Reference versi 38). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -100,7 +100,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **Grup member — membership dikelola per grup** (1 Des, permintaan owner).
-  **Belum ada PR** (owner belum memintanya); branch
+  **PR #34** (di-merge atas permintaan owner); branch
   `claude/laughing-thompson-8722qg`, dimulai ulang dari `main` setelah
   PR #33.
   - **Keputusan owner**: grup = perusahaan **per site**; "dikelola secara
@@ -147,11 +147,12 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-memberships-and-events` 46, `test-membership-ledger` 38,
     `test-front-office-booking` 66, `test-unit-reservations` 120 — 0 gagal.
     `check-migration-completeness --baseline` OK.
-  - **Untuk System Reference (tidak diubah — owner belum meminta di
-    session ini)**: §02 perlu `site_member_groups` dan dua kolom
-    `group_id`; §21 *Site members* perlu sub-bagian grup (keputusan kelola
-    massal vs kuota bersama, perpanjangan pakai harga paket saat ini,
-    pelunasan massal lewat fungsi yang sama).
+  - **System Reference versi 38** (atas permintaan owner): §21 bagian baru
+    *Member groups* (keputusan kelola massal vs kuota bersama, buat massal,
+    perpanjangan dengan harga paket saat ini, pelunasan massal lewat fungsi
+    yang sama, `membership-rows.ts`, halaman, tes) dan catatan dummy; §2
+    tabel `site_member_groups`, dua kolom `group_id`, baris RLS; masthead
+    (23 migration), lede §20, footer (baris skema + catatan revisi PR #34).
   - Belum: kuota bersama per grup (tidak dipilih), tagihan/invoice gabungan
     per grup, perpanjangan otomatis.
 
