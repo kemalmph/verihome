@@ -24,6 +24,8 @@ export interface Amenity {
 export interface AmenityAssignments {
   all: Amenity[];
   site: string[];
+  /** Site amenities ticked members-only (site.member_rules). */
+  siteMembersOnly: string[];
   byUnit: Record<string, string[]>;
 }
 
@@ -33,7 +35,7 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
 
   const [{ data: all }, { data: siteRows }, { data: unitRows }] = await Promise.all([
     admin.from("amenities").select("id, code, label, category, icon").order("category").order("label"),
-    admin.from("site_amenities").select("amenity_id").eq("site_id", siteId),
+    admin.from("site_amenities").select("amenity_id, members_only").eq("site_id", siteId),
     admin
       .from("unit_amenities")
       .select("amenity_id, unit_id, lettable_units!inner(site_id)")
@@ -48,6 +50,7 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
   return {
     all: (all ?? []) as Amenity[],
     site: (siteRows ?? []).map((r) => r.amenity_id),
+    siteMembersOnly: (siteRows ?? []).filter((r) => r.members_only).map((r) => r.amenity_id),
     byUnit,
   };
 }
@@ -63,13 +66,26 @@ export async function setSiteAmenities(siteId: string, amenityIds: string[]) {
   try { await requireSiteAccess(siteId, "site.settings"); } catch { return { error: "Not found." }; }
   const admin = createAdminClient();
 
-  const { error: delErr } = await admin.from("site_amenities").delete().eq("site_id", siteId);
-  if (delErr) return { error: delErr.message };
+  // Remove what was unticked and add what was ticked, leaving the rest alone:
+  // deleting every row and inserting the set again would also wipe each
+  // amenity's members_only flag, which back_office may not set (it is
+  // site.member_rules) and so could not put back.
+  const { data: current, error: readErr } = await admin
+    .from("site_amenities").select("amenity_id").eq("site_id", siteId);
+  if (readErr) return { error: readErr.message };
+  const have = new Set((current ?? []).map((r) => r.amenity_id as string));
+  const want = new Set(amenityIds);
+  const drop = [...have].filter((id) => !want.has(id));
+  const add = [...want].filter((id) => !have.has(id));
 
-  if (amenityIds.length) {
+  if (drop.length) {
+    const { error } = await admin.from("site_amenities").delete().eq("site_id", siteId).in("amenity_id", drop);
+    if (error) return { error: error.message };
+  }
+  if (add.length) {
     const { error } = await admin
       .from("site_amenities")
-      .insert(amenityIds.map((amenity_id) => ({ site_id: siteId, amenity_id })));
+      .insert(add.map((amenity_id) => ({ site_id: siteId, amenity_id })));
     if (error) return { error: error.message };
   }
   revalidatePath(`/site/${siteId}`);

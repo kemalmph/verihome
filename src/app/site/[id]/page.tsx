@@ -83,12 +83,16 @@ export default async function CoworkingSitePage({ params }: Props) {
 
         <SiteDetailForm site={site} owners={owners} canEdit={can("site.settings")} />
 
-        <UnitManager siteId={site.id} units={units} canEdit={can("site.units")} />
+        <UnitManager
+          siteId={site.id} units={units}
+          canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
+        />
 
         {(can("site.settings") || can("site.units")) && (
           <AmenityManager
             siteId={site.id} units={units} assignments={amenities}
             canEditSite={can("site.settings")} canEditUnits={can("site.units")}
+            canMemberRules={can("site.member_rules")}
           />
         )}
       </main>

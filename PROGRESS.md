@@ -99,6 +99,48 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Unit & fasilitas khusus member** (1 Des, permintaan owner). Belum ada PR.
+  - **Aturan owner**: sewa private office dan pemakaian hot desk wajib member,
+    yang mendaftar dulu (membership di site itu). Unit lain dan fasilitas
+    gedung punya centang "Khusus member" yang hanya bisa diubah superstaff ke
+    atas.
+  - **Migration `20261201200000_members_only_units.sql`** — **belum di
+    produksi**. `lettable_units.members_only` (centang) dan
+    `requires_membership` (GENERATED: centang, atau tipe `private_room` /
+    `hot_desk` — tidak bisa dimatikan); `site_amenities.members_only`
+    (ditampilkan, tidak ditegakkan, karena fasilitas tidak dipesan).
+    `create_unit_reservation_if_available` di-DROP+CREATE dengan
+    `p_membership_id`: unit yang `requires_membership` butuh membership di
+    site yang sama, berstatus `active`, dan masa berlakunya mencakup tanggal
+    booking (`members_only`, `membership_not_valid`); pemesan default = nama
+    & kontak member; booking tertaut ke `membership_id` (masuk ke
+    `membership_usage`). Kontrak lama (RO6, RO10) dan baris dari impor/event
+    tidak dicek.
+  - **Izin baru `site.member_rules`** (jadi 15 izin site): pemilik site,
+    superstaff, global `sites.operate_all`, superadmin. Back office (yang
+    mengubah unit), front office, dan finance tidak.
+    `setUnitMembersOnly`, `setSiteAmenityMembersOnly`
+    (`src/lib/actions/member-rules-actions.ts`). `setSiteAmenities` kini
+    menghapus/menambah selisihnya saja, supaya tanda khusus member tidak
+    hilang saat back office mengubah daftar fasilitas.
+  - **Tampilan**: di daftar unit, centang "Khusus member" (terkunci
+    "(wajib)" untuk private office & hot desk) bagi superstaff ke atas, label
+    "Khusus member" bagi yang lain; fasilitas gedung jadi chip dengan centang
+    atau label. Formulir Booking baru: unit khusus member meminta **member**
+    dari daftar member aktif (bukan nama ketik); kalau belum ada member, ada
+    pesan dan tautan ke halaman Member. Unit lain: member opsional.
+  - Tes: `test-unit-reservations` 120/0 (12 baru); `test-front-office-booking`
+    75/0 (hot desk tanpa member ditolak, daftar member lalu booking atas nama
+    member, superstaff mencentang studio & lounge, back office tanpa
+    centang); `test-site-isolation` 1088/0 (izin ke-15, lintas site, matriks);
+    `test-admin-nav` 1051/0; `test-coworking-admin`, `test-coworking-extras-ui`,
+    `test-members-ui`, `test-staff-permissions`, `test-memberships-and-events`,
+    `test-membership-ledger` — 0 gagal setelah `db reset`.
+  - **Dampak di produksi setelah diterapkan**: Coworking Desk dan semua RO
+    langsung khusus member. Co&Co Lokalima belum punya member, jadi hot desk
+    belum bisa dipesan sampai ada member aktif (daftar di halaman Member,
+    lalu aktifkan lewat pembayaran).
+
 - **DP, bayar sebagian, cicilan kontrak, dan pengakuan pendapatan kontrak per
   bulan** (1 Des, permintaan owner). **PR #31**.
   - **Keputusan owner** (1 Des): (1) kontrak bulanan/sewa diakui **per bulan

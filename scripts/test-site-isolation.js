@@ -75,7 +75,7 @@ const check = (ok, what) => { (ok ? pass : fail).push(what); if (!ok) console.lo
 const ALL = [
   "site.view", "site.reservations.view", "site.reservations", "site.members.view", "site.members",
   "site.events", "site.units", "site.catalog", "site.documents.view", "site.documents",
-  "site.settings", "site.billing", "site.staff", "site.revenue",
+  "site.settings", "site.billing", "site.staff", "site.revenue", "site.member_rules",
 ];
 const NO_REVENUE = ALL.filter((p) => p !== "site.revenue");
 const SPEC = {
@@ -110,7 +110,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
 
   // ── spec ────────────────────────────────────────────────────────────────
   const sp = await import(path.join(process.cwd(), "src/lib/auth/site-permissions.ts"));
-  check(sameSet([...sp.SITE_PERMISSIONS], ALL), "site-permissions.ts lists exactly the 14 site permissions");
+  check(sameSet([...sp.SITE_PERMISSIONS], ALL), "site-permissions.ts lists exactly the 15 site permissions");
   for (const rel of ["owner", "superstaff", "front_office", "back_office", "finance"]) {
     check(sameSet([...sp.SITE_ROLE_PERMISSIONS[rel]], SPEC[rel]), `site-permissions.ts matches the spec for ${rel}`);
   }
@@ -308,6 +308,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["cancelSiteReservation(shortB)", "cancelSiteReservation", [B.shortRes]],
     ["markReservationPaid(shortB)", "markReservationPaid", [B.shortRes]],
     ["cancelPaidReservation(shortB)", "cancelPaidReservation", [B.shortRes, F({ refund_amount: "0" })]],
+    ["setUnitMembersOnly(roomB)", "setUnitMembersOnly", [B.room, true]],
+    ["setSiteAmenityMembersOnly(B)", "setSiteAmenityMembersOnly", [B.id, amen[0], true]],
     ["recordReservationPayment(shortB)", "recordReservationPayment", [B.shortRes, F({ amount: "1000" })]],
     ["recordReservationPayment(contractB)", "recordReservationPayment", [B.res, F({ amount: "1000" })]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
@@ -394,6 +396,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // A's short booking is unpaid: an allowed caller gets "belum lunas" after
     // the guard, and nothing is posted.
     ["cancelPaidReservation", [A.shortRes, F({ refund_amount: "0" })], ["site.billing"]],
+    // Superstaff and above only: not back_office, which edits units.
+    ["setUnitMembersOnly", [A.room, false], ["site.member_rules"]],
+    ["setSiteAmenityMembersOnly", [A.id, amen[0], false], ["site.member_rules"]],
     // Site A has an owner: allowed callers get the revenue-share refusal.
     ["recordReservationPayment", [A.shortRes, F({ amount: "1000" })], ["site.billing"]],
     // Missing name: reaches validation after the guard and writes nothing.
