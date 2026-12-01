@@ -100,9 +100,9 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **Pembatalan booking yang sudah lunas, dengan pengembalian dana** (1 Des,
-  permintaan owner). Belum ada PR.
-  - **Migration `20261201150000_unit_reservation_refund.sql`** — **belum di
-    produksi** (diterapkan saat merge, lewat `apply_migration`). Fungsi baru
+  permintaan owner). **PR #30**.
+  - **Migration `20261201150000_unit_reservation_refund.sql`** — **sudah di
+    produksi** (diterapkan lewat `apply_migration` sebelum merge). Fungsi baru
     `settle_unit_reservation_cancellation(id, refund, actor, reason)`: satu
     transaksi; pendapatan diterima di muka didebit sebesar total, kas
     dikredit sebesar uang yang dikembalikan, sisanya dikredit ke
