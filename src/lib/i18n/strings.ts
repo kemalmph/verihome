@@ -260,15 +260,11 @@ export const STRINGS = {
   "nav.product":         { id: "Produk",           en: "Product" },
   "nav.solutions":       { id: "Solusi",           en: "Solutions" },
   "nav.pricing":         { id: "Harga",            en: "Pricing" },
-  "nav.resources":       { id: "Sumber Daya",      en: "Resources" },
   "nav.p.features":      { id: "Fitur",            en: "Features" },
   "nav.p.featuresBlurb": { id: "Booking, member, event, pembayaran, dan lainnya", en: "Bookings, members, events, payments and more" },
   "nav.p.platform":      { id: "Platform",         en: "Platform" },
   "nav.p.platformBlurb": { id: "Dashboard operator dan aplikasi member", en: "The operator dashboard and the member app" },
   "nav.r.marketplace":   { id: "Marketplace",      en: "Marketplace" },
-  "nav.r.marketplaceBlurb": { id: "Cari ruang kerja dan hunian yang tersedia", en: "Find available workspaces and homes" },
-  "nav.r.listBlurb":     { id: "Tawarkan ruang Anda lewat Cosystem", en: "Offer your space through Cosystem" },
-  "nav.r.contactBlurb":  { id: "Bicara dengan tim kami", en: "Talk to our team" },
 
   // ── Footer ────────────────────────────────────────────────────────────────
   "footer.listProperty": { id: "Daftarkan Properti", en: "List Your Property" },

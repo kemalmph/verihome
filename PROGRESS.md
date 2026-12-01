@@ -99,6 +99,17 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Marketplace & List Your Property pindah ke footer** (1 Des, permintaan
+  owner), masing-masing diberi chip "alpha" (`bg-brand-soft text-brand-ink`).
+  Dropdown header **Resources dihapus**: isinya tinggal Contact, yang sudah
+  dijangkau lewat Pricing dan footer. String `nav.resources`,
+  `nav.r.*Blurb` ikut dibuang. `test-homepage-links` kini mencari Marketplace
+  di footer dan memastikan header tidak lagi menautkan `/listings`;
+  `test-language-switch` memakai "Syarat & Ketentuan" sebagai pengganti
+  "Sumber Daya". Kedua suite belum dijalankan di session ini (Docker tidak
+  aktif, jadi tanpa Supabase lokal); render footer/header diperiksa lewat
+  build produksi + screenshot. **PR #24**.
+
 - **Hapus SVG template Vercel di `public/`** (30 Nov, permintaan owner):
   `vercel.svg`, `next.svg`, `file.svg`, `globe.svg`, `window.svg` — sisa
   `create-next-app`, tidak dirujuk di mana pun. **PR #23**.

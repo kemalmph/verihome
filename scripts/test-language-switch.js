@@ -88,8 +88,8 @@ const PAGES = [
 // appear verbatim in both languages, which would fail the "absent" half of
 // each check for a reason that has nothing to do with the switch.
 const CHROME = {
-  id: ["Harga", "Solusi", "Sumber Daya", "Produk"],
-  en: ["Pricing", "Solutions", "Resources", "Product"],
+  id: ["Harga", "Solusi", "Syarat & Ketentuan", "Produk"],
+  en: ["Pricing", "Solutions", "Terms & Conditions", "Product"],
 };
 
 (async () => {
