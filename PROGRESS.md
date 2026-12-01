@@ -136,6 +136,9 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-memberships-and-events`, `test-membership-ledger` — semua 0 gagal,
     setelah `supabase db reset` lokal.
   - Belum: pembayaran booking dan pemotongan kuota member (lihat ROADMAP §7).
+  - Label tipe unit `private_room` diganti "Ruang privat" → **"Private
+    office"** (permintaan owner; hanya label di `taxonomy.ts`, nilai di
+    database tetap `private_room`, tanpa migration).
 
 - **Daftar unit di `/site/[id]` rapi di ponsel** (1 Des, laporan owner
   dengan screenshot iPhone). Daftar unit di `UnitManager` bukan `<table>`,
