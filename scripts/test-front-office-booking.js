@@ -257,7 +257,10 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   // ── a contract instalment ─────────────────────────────────────────────────
   const ro5 = await one("select id from lettable_units where site_id=$1 and name='RO5'", [site.id]);
   const contract = await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status, contract_ref)
-    values ($1, $2, 'PT Sewa Tahunan', now() - interval '200 days', now() + interval '165 days', 'lease', 5000000, 60000000, true, 'confirmed', 'unpaid', $3) returning id, reservation_code`,
+    values ($1, $2, 'PT Sewa Tahunan',
+            (date_trunc('day', now() at time zone 'Asia/Jakarta') - interval '200 days') at time zone 'Asia/Jakarta',
+            (date_trunc('day', now() at time zone 'Asia/Jakarta') - interval '200 days' + interval '1 year' - interval '1 second') at time zone 'Asia/Jakarta',
+            'lease', 5000000, 60000000, true, 'confirmed', 'unpaid', $3) returning id, reservation_code`,
     [`CW-KONTRAK-${RUN}`.toUpperCase(), ro5.id, `KTR-${RUN}`]);
   await db.query(`insert into reservation_instalments(reservation_id, seq, due_date, amount) values ($1,1,current_date - 200,30000000), ($1,2,current_date - 20,30000000)`, [contract.id]);
   {

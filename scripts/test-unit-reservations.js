@@ -500,6 +500,17 @@ async function refused(db, sql, args = []) {
   check((await rowOf(past.id)).status === "completed" && await acct(past.id, "revenue_coworking") === 7000000,
     "a finished, paid contract is completed with all of it recognised");
 
+  // The register import writes a contract's last day at 23:59:59 (RO10: 16 Nov
+  // to 15 Jan). That is two whole months, not one and a bit (20261201190000).
+  const inclusive = (await q(
+    `insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+     values ($1, $2, 'PT Impor', '2028-11-16T00:00:00+07', '2029-01-15T23:59:59+07', 'lease', 3500000, 7000000, true, 'confirmed', 'unpaid') returning id`,
+    [`CW-INCL-${RUN}`, office2.id]))[0];
+  await q(`select generate_reservation_periods($1)`, [inclusive.id]);
+  const ip = await q(`select starts_on::text s, ends_on::text e, amount::numeric a from reservation_periods where reservation_id=$1 order by period_no`, [inclusive.id]);
+  check(ip.length === 2 && ip.every((x) => Number(x.a) === 3500000) && ip[1].e === "2029-01-15",
+    `an end at 23:59:59 includes that day: two whole months (${ip.map((x) => x.s + ".." + x.e + "=" + x.a).join(", ")})`);
+
   // A part month at the end is weighted by its days.
   const stub = (await q(
     `insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
