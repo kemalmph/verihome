@@ -145,9 +145,11 @@ fiturnya tidak dibangun di Fase 3:
     `20261201150000`): pengembalian penuh atau sebagian, sisanya jadi biaya
     pembatalan. ~~Pembayaran sebagian / DP~~ — **terpasang 1 Des 2026**
     (migration `20261201180000`, `recordReservationPayment`);
-  - memotong kuota member (jam ruang rapat, day pass): kolom
-    `unit_reservations.membership_id` dan `membership_usage()` sudah ada,
-    tapi form booking belum menautkan booking ke membership;
+  - memotong kuota member (jam ruang rapat, day pass) dan menerapkan diskon
+    member: booking sudah menautkan `membership_id` (wajib untuk unit khusus
+    member sejak PR #32, opsional untuk unit lain) dan `membership_usage()`
+    menghitung pemakaiannya, tapi kuota belum menolak booking yang melebihi
+    jatah dan `discount_pct` belum memotong harga;
   - booking oleh penyewa sendiri (self-serve) dari halaman publik;
   - membuat kontrak bulanan/sewa (dan jadwal termin-nya) dari aplikasi —
     hari ini kontrak dan termin masih lewat impor register; pembayaran dan

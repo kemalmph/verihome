@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Site members: a Cosystem user who is a member of one site.
 --
--- The owner's definition (2 Dec 2026): a site member is a USER of Cosystem
+-- The owner's definition (1 Dec 2026): a site member is a USER of Cosystem
 -- assigned as a member at a site. Until now a membership could name a person
 -- by typing — member_name on the membership itself — so the same person
 -- signing up twice was two strangers, and nothing said "this person belongs

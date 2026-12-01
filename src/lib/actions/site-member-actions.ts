@@ -7,7 +7,7 @@ import { looksLikeUuid } from "@/lib/coworking/resolve";
 
 /**
  * Site members: a Cosystem user who is a member of one site
- * (site_members, 20261202120000).
+ * (site_members, 20261201210000).
  *
  * The person — name, email, phone — is the public.users row, one per person
  * across every site. What this site knows about them (company billed, notes,

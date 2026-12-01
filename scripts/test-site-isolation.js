@@ -166,7 +166,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.resItem = (await one("insert into reservation_items(reservation_id, item_id, name, qty, cost_price, sell_price) values ($1,$2,'Air',3,1000,5000) returning id", [S.res, S.item])).id;
     await q("insert into reservation_instalments(reservation_id, seq, due_date, amount, status) values ($1,1,current_date - 3, 777000,'due')", [S.res]);
     S.plan = (await one("insert into membership_plans(site_id, name, price) values ($1,$2,300000) returning id", [S.id, `Paket ${tag}`])).id;
-    // A site member (site_members, 20261202120000): the same plain account in
+    // A site member (site_members, 20261201210000): the same plain account in
     // both sites, so only the site decides which row an action may touch.
     S.sm = (await one("insert into site_members(site_id, user_id, company_name) values ($1,$2,$3) returning id", [S.id, users.nobody.id, `Perusahaan ${tag}`])).id;
     S.mem = (await one(`insert into memberships(membership_code, site_id, plan_id, member_name, starts_on, ends_on, price, period, status, payment_status)

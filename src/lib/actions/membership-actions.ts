@@ -189,7 +189,7 @@ export async function createMembership(siteId: string, fd: FormData) {
   const admin = createAdminClient();
 
   // The holder is a site member — a Cosystem user assigned to this site
-  // (site_members, 20261202120000). Looked up with the site, so another
+  // (site_members, 20261201210000). Looked up with the site, so another
   // site's member is not-found.
   const siteMemberId = txt(fd, "site_member_id");
   if (!siteMemberId) return { error: "Pilih member. Tambahkan orangnya sebagai member site lebih dulu." };
