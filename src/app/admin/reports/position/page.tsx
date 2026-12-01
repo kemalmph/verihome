@@ -28,17 +28,19 @@ export default async function PositionPage({
 
   const cash        = balanceOf(balances, "cash");
   const receivable  = balanceOf(balances, "commission_receivable");
+  // Members' folios (20261202090000): used, not yet paid.
+  const memberOwed  = balanceOf(balances, "accounts_receivable");
   const deposits    = balanceOf(balances, "deposits_held");
   const credits     = balanceOf(balances, "credits_outstanding");
   const unearned    = balanceOf(balances, "unearned_revenue");
   const ownerOwed   = balanceOf(balances, "owner_payable");
 
-  const totalAssets      = cash + receivable;
+  const totalAssets      = cash + receivable + memberOwed;
   const totalLiabilities = deposits + credits + unearned + ownerOwed;
   const netPosition      = totalAssets - totalLiabilities;
 
-  // Spendable cash. Deliberately excludes commission_receivable: money owed to
-  // Cosystem is not money Cosystem can spend.
+  // Spendable cash. Deliberately excludes commission_receivable and members'
+  // folios: money owed to Cosystem is not money Cosystem can spend.
   const ownFunds = cash - totalLiabilities;
   const overdrawn = ownFunds < 0;
 
@@ -80,6 +82,7 @@ export default async function PositionPage({
             <SectionLabel>ASET</SectionLabel>
             <Line label="Kas dan bank" value={cash} />
             <Line label="Piutang komisi" value={receivable} />
+            <Line label="Piutang folio member" value={memberOwed} />
             <Total label="TOTAL ASET" value={totalAssets} />
           </div>
 

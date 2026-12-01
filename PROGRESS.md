@@ -5,10 +5,10 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
-`claude/serene-cannon-7hs4hh` (Sidebar site disusun ulang + halaman Front
-office, Facilities, Finance, Prices; penjualan lepas — migration
-`20261201230000_site_sales.sql` **sudah di produksi**; **PR #35**;
-System Reference versi 39). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+`claude/serene-cannon-7hs4hh` (folio: koreksi/refund, cetak tagihan,
+membership ke folio — di atas folio member, paket bundling, daftar harga
+Co&Co; migration `20261201235000`, `20261202090000`, `20261202120000`
+**sudah di produksi**; **PR #36**; System Reference versi 40). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -99,6 +99,159 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Folio lanjutan: koreksi/refund, cetak tagihan, membership ke folio**
+  (1 Des, permintaan owner). **PR #36** (di-merge atas permintaan owner);
+  branch `claude/serene-cannon-7hs4hh`.
+  - **Migration `20261202120000_folio_adjustments_memberships.sql` — sudah
+    di produksi** (`apply_migration`, versi tercatat `20261201224220`).
+    Sebelumnya md5 `post_ledger_entries`, `folio_balance`,
+    `record_folio_payment`, `settle_membership_period_payment` dan tiga
+    CHECK dicocokkan dengan produksi — identik. Sesudahnya: RLS on, tanpa
+    grant anon/authenticated, fungsi baru hanya service_role, satu versi
+    per fungsi.
+  - **Koreksi & refund** (`adjust_folio_charge`, aksi `adjustFolioCharge`,
+    `site.billing`, alasan wajib): tabel `folio_adjustments`, kolom
+    `adjusted_amount`/`refunded_amount` di `folio_charges`, event
+    `folio_charge_adjusted` (Dr pendapatan / Cr piutang) dan
+    `folio_refund_issued` (Dr pendapatan / Cr kas); akun pendapatan sesuai
+    sumber (`revenue_sales` / `revenue_coworking` / `revenue_membership`);
+    jurnal balik mengisi `reversed_by` dengan debit aslinya; kolom ledger
+    `folio_adjustment_id` + indeks sekali-saja. Koreksi ≤ sisa tagihan,
+    refund ≤ yang sudah dibayar & belum direfund; hanya tagihan yang sudah
+    diposting. Penjualan yang dikoreksi habis tanpa pernah dibayar → void.
+  - **Membership ke folio** (`charge_membership_to_folio`): satu tagihan
+    `pending` per bulan keanggotaan (semua dihitung ke batas kredit),
+    membership langsung aktif; cron baru `post-folio-membership-months`
+    (`post_due_folio_membership_periods`) memposting bulan yang sudah
+    dijalani: Dr piutang / Cr `revenue_membership`. Jalur tunai
+    (`settle_membership_period_payment`) menolak bulan di folio
+    (`on_folio`); batal membership → bulan pending void (trigger); semua
+    bulan lunas → `payment_status` paid. UI: pilihan "Pembayaran" di form
+    membership (profil member & Front office), chip "Di folio", daftar
+    belum-lunas di Finance & Member mengecualikan membership folio.
+  - **Cetak tagihan**: `/site/[id]/folio/m-<id>|g-<id>/tagihan?from=&to=`
+    — kop site, kepada (nama tagihan perusahaan untuk grup), saldo awal,
+    tagihan/pembayaran/koreksi/refund per tanggal (refund ditampilkan, tidak
+    mengubah saldo), saldo akhir, daftar "akan ditagihkan"; cetak/simpan PDF
+    lewat `PrintButton` + `PRINT_CSS` (pola §15). Tautan dari halaman folio.
+  - **Tes** (DB bersih): `test-folio` 42/0 (+13: koreksi, refund, batas,
+    membership folio & posting bulanan, batal, saldo akhir tagihan =
+    terutang), `test-site-isolation` 1862/0 (+4 lintas site, +1 matriks,
+    halaman tagihan), `test-admin-nav` 1975/0, `test-bundles` 22,
+    `test-walk-in-sales` 29, `test-front-office-booking` 72,
+    `test-members-ui` 62, `test-coworking-admin` 43,
+    `test-coworking-extras-ui` 25, `test-member-groups` 31,
+    `test-membership-ledger` 38, `test-unit-reservations` 120,
+    `test-memberships-and-events` 46, `test-staff-permissions` 612 — 0
+    gagal. Cron diuji lewat fungsinya (endpoint butuh `CRON_SECRET`).
+  - **Belum**: membership grup massal ke folio perusahaan (bisa satu per
+    satu), kirim tagihan lewat email/WA otomatis (sekarang cetak/PDF).
+  - **System Reference versi 40** (atas permintaan owner, untuk seluruh
+    PR #36 — bundling, daftar harga, folio): §2 (tabel bundling & folio,
+    status `charged`, baris RLS), §13 (subbagian baru *Member folios:
+    accrual, as a hotel books it*, `accounts_receivable`, 4 event, fungsi
+    folio), §14 (piutang folio di laporan posisi), §17 (langkah cron ke-8),
+    §20 lede & §20.7, §21 (*Bundles*, *Member folios*, baris Prices),
+    masthead (27 migration), footer (catatan revisi PR #36).
+
+- **Folio member — guest ledger, bayar belakangan** (1 Des, keputusan
+  owner: dibukukan seperti hotel; barang/jasa + booking; folio pribadi dan
+  perusahaan/grup; batas kredit opsional). **PR #36**; branch
+  `claude/serene-cannon-7hs4hh`.
+  - **Migration `20261202090000_member_folios.sql` — sudah di produksi**
+    (`apply_migration`, versi tercatat `20261201220438`). Sebelum diterapkan,
+    md5 lima fungsi yang diganti (`post_ledger_entries`,
+    `ledger_account_kind`, `record_reservation_payment`,
+    `settle_site_sale_payment`, `settle_unit_reservation_completion`) dan
+    tiga CHECK dicocokkan dengan produksi — identik. Sesudahnya: RLS on,
+    tanpa grant anon/authenticated, fungsi baru hanya service_role, satu
+    versi per fungsi, `accounts_receivable` = asset.
+  - **Skema**: `folio_charges` (pemegang member *atau* grup, sumber
+    penjualan *atau* booking — sekali; status pending/open/paid/void),
+    `folio_payments`, `folio_allocations`; `credit_limit` di `site_members`
+    dan `site_member_groups`; `site_sales.status` + `charged`; akun
+    **`accounts_receivable`**, event `folio_charge_posted` &
+    `folio_payment_received`, kolom ledger `folio_charge_id` /
+    `folio_payment_id` + indeks sekali-saja.
+  - **Pembukuan**: penjualan ke folio → langsung Dr piutang / Cr
+    `revenue_sales`. Booking ke folio → `pending` (tidak ada jurnal, tapi
+    dihitung ke batas kredit), saat selesai dipakai (cron / 
+    `settle_unit_reservation_completion`) → Dr piutang / Cr
+    `revenue_coworking`. Pembayaran folio → Dr kas / Cr piutang, dibagi ke
+    tagihan terlama dulu (bisa sebagian); penjualan/booking yang lunas ikut
+    berstatus lunas. Batal booking pending → tagihan void (trigger); booking
+    yang sudah diposting tidak bisa dibatalkan. Jalur bayar lain menolak
+    item folio (`on_folio`). Batas kredit dicek di DB dengan mengunci baris
+    pemegang. Site ber-`owner_id` ditolak (§20.7).
+  - **Kode**: `folio-actions.ts` (`getFolio`, `listFolios`,
+    `recordFolioPayment`, `setCreditLimit`); `createSiteSale` &
+    `createSiteReservation` menerima `folio=member|group`; cron
+    `complete-unit-reservations` ikut menyelesaikan booking folio. UI:
+    pilihan "Pembayaran" di form penjualan & booking, halaman
+    `/site/[id]/folio` dan `/site/[id]/folio/m-<id>|g-<id>` (terima
+    pembayaran & batas kredit untuk `site.billing`; meja hanya melihat),
+    tautan folio di profil member & halaman grup, bagian Folio di Finance,
+    catatan "Ditagihkan ke folio" di halaman booking, "Piutang folio member"
+    di laporan posisi keuangan. `LedgerAccount` TS dilengkapi akun coworking.
+  - **Tes** (DB bersih): `test-folio` 29/0 (baru), `test-site-isolation`
+    1808/0 (+8 lintas site, +4 matriks, halaman folio), `test-admin-nav`
+    1975/0, `test-bundles` 22, `test-walk-in-sales` 29,
+    `test-front-office-booking` 72, `test-members-ui` 62,
+    `test-coworking-admin` 43, `test-coworking-extras-ui` 25,
+    `test-member-groups` 31, `test-membership-ledger` 38,
+    `test-unit-reservations` 120, `test-memberships-and-events` 46,
+    `test-staff-permissions` 612 — 0 gagal. Pilihan cron untuk booking
+    folio diuji lewat fungsinya, bukan lewat endpoint cron (butuh
+    `CRON_SECRET`).
+  - **Belum**: refund/koreksi tagihan folio yang sudah diposting (perlu
+    jurnal balik), cetak tagihan (statement) folio, tagihan membership ke
+    folio. System Reference: versi 40 (lihat entri di atas).
+
+- **Paket bundling, daftar harga Co&Co, katalog dummy** (1 Des, permintaan
+  owner). **PR #36**; branch `claude/serene-cannon-7hs4hh` (dimulai ulang
+  dari `main` setelah PR #35).
+  - **Migration `20261201235000_site_bundles.sql` — sudah di produksi**
+    (`apply_migration`, versi tercatat `20261201153302`; diverifikasi: RLS
+    on, tanpa grant anon/authenticated). `site_bundles` (nama unik per site,
+    harga, opsional `unit_id` + `unit_qty` jam/hari dengan FK komposit
+    `(unit_id, site_id)` → constraint baru `lettable_units_id_site_key`),
+    `site_bundle_items`, `site_sale_items.bundle_id`,
+    `unit_reservations.bundle_id`.
+  - **Cara jual**: paket tanpa unit = satu baris penjualan lepas (harga
+    paket, HPP = jumlah HPP isinya; lunas → `revenue_sales`). Paket dengan
+    unit = booking: unit dan lama sewa dari paket, total = harga paket ×
+    kursi, isi paket dicatat sebagai `reservation_items` *termasuk* (harga
+    jual 0, HPP tetap). Uangnya ikut jalur booking (`revenue_coworking`
+    seluruhnya; belum ada aturan alokasi per akun). Harga/isi disalin saat
+    dijual; mempensiunkan paket tidak mengubah yang sudah terjual.
+  - Kode: `src/lib/actions/bundle-actions.ts` (`listBundles`,
+    `createBundle`, `setBundleStatus` — guard dulu baru validasi),
+    `createSiteSale` menerima `{bundle_id, qty}`, `createSiteReservation`
+    menerima `bundle_id`; jenis record `bundle` di `siteIdOf`. UI: bagian
+    "Paket bundling" di Prices (form dengan harga satuan dijumlah & hemat),
+    pilihan "Paket" di form booking (Front office & Kalender; jam selesai /
+    tanggal terakhir dihitung), paket tanpa unit di form penjualan lepas.
+    Catatan item tampil di tabel katalog Prices.
+  - **Data di produksi (dan skrip, idempoten)**:
+    `scripts/data/coco-lokalima-price-list.sql` — 6 jasa pendirian usaha
+    (PT PMDN/PMA, + perizinan, CV, CV + SABU; HPP 0, catatan isi & syarat)
+    dan paket membership Virtual Office 1/2/3 (tahunan; "Flex 2/5" dibaca
+    sebagai day pass/bulan; diskon member belum ada angkanya → 0 + catatan).
+    `scripts/dev-seed/dummy-catalog.sql` — 8 item " · dummy" (print BW &
+    warna, extra bandwidth/jam, cappuccino, specialty coffee, snack box,
+    tumbler, t-shirt) dan 3 paket dummy (Meeting 3 jam RO12, Podcast 2 jam
+    Studio, Ngopi + Print). `dummy-catalog-cleanup.sql` menghapusnya dan
+    menolak bila ada yang sudah terjual.
+  - **Tes** (DB bersih): `test-bundles` 22/0 (baru), `test-site-isolation`
+    1676/0 (+7 lintas site, +3 matriks), `test-admin-nav` 1799/0,
+    `test-walk-in-sales` 29, `test-front-office-booking` 72,
+    `test-members-ui` 62 (tombol "Tambah paket" kini dicari exact),
+    `test-coworking-admin` 43, `test-coworking-extras-ui` 25,
+    `test-member-groups` 31, `test-membership-ledger` 38,
+    `test-unit-reservations` 120, `test-memberships-and-events` 46,
+    `test-staff-permissions` 612 — 0 gagal.
+  - System Reference: versi 40 (§2, §21 *Bundles*).
 
 - **Penjualan lepas (barang & jasa tanpa booking)** (1 Des, permintaan
   owner). **PR #35** (di-merge atas permintaan owner); branch

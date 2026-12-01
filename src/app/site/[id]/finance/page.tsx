@@ -8,6 +8,7 @@ import { listUnpaidBookings } from "@/lib/actions/site-finance-actions";
 import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
 import { SaleControls } from "../front-office/SaleForms";
+import { listFolios } from "@/lib/actions/folio-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -36,12 +37,14 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
   const [d, memberships, bookings, sales] = await Promise.all([
     getSiteDashboard(id), listMemberships(id), listUnpaidBookings(id), listSiteSales(id, { status: "unpaid", limit: 200 }),
   ]);
+  const folios = await listFolios(id);
+  const folioOwed = folios.reduce((n, f) => n + f.owed, 0);
   const salesOwed = sales.reduce((n, x) => n + x.total, 0);
   if (!d) notFound();
   const { site, instalments } = d;
 
   const unpaidMemberships = memberships.filter(
-    (m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid" && m.price > 0,
+    (m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid" && m.price > 0 && !m.on_folio,
   );
   const membershipsOwed = unpaidMemberships.reduce((n, m) => n + m.price, 0);
   const bookingsOwed = bookings.reduce((n, b) => n + b.outstanding, 0);
@@ -68,7 +71,7 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
           </p>
         </header>
 
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
           <Stat
             label="Termin kontrak terbuka"
             value={rupiah(instalments?.outstanding_total ?? 0)}
@@ -79,6 +82,8 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
             tone={unpaidMemberships.length ? "warn" : undefined} />
           <Stat label="Booking belum lunas" value={rupiah(bookingsOwed)} hint={`${bookings.length} booking`}
             tone={bookings.length ? "warn" : undefined} />
+          <Stat label="Piutang folio member" value={rupiah(folioOwed)} hint={`${folios.length} folio · bayar belakangan`}
+            tone={folioOwed > 0 ? "warn" : undefined} />
           <Stat label="Penjualan belum lunas" value={rupiah(salesOwed)} hint={`${sales.length} penjualan`}
             tone={sales.length ? "warn" : undefined} />
           <Stat label="Termin sudah diterima" value={rupiah(instalments?.paid_total ?? 0)} hint="Total termin lunas" />
@@ -175,6 +180,27 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
             </div>
           )}
           <Foot>Bayar penuh, DP, atau cicilan dicatat di halaman booking.</Foot>
+        </Card>
+
+        {/* ── member folios (20261202090000) ───────────────────────────── */}
+        <Card title={`Folio member (${folios.length})`} id="folio">
+          {folios.length === 0 ? (
+            <Empty>Tidak ada folio dengan saldo.</Empty>
+          ) : (
+            <ul className="divide-y divide-line">
+              {folios.map((f) => (
+                <li key={`${f.holder.kind}-${f.holder.id}`} className="px-5 py-3 text-sm flex flex-wrap items-center justify-between gap-3" data-folio={f.name}>
+                  <Link href={`/site/${site.slug}/folio/${f.holder.kind === "member" ? "m" : "g"}-${f.holder.id}`} className="text-brand-ink hover:underline font-medium">
+                    {f.name}<span className="text-ink-3 font-normal"> · {f.holder.kind === "member" ? "member" : "perusahaan"}</span>
+                  </Link>
+                  <span className="tabular-nums text-ink-2">
+                    terutang <b className="text-ink">{rupiah(f.owed)}</b> · tertunda {rupiah(f.pending)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Foot>Pembayaran folio dicatat di halaman folio-nya dan dibagikan ke tagihan terlama lebih dulu.</Foot>
         </Card>
 
         {/* ── walk-in sales ───────────────────────────────────────────── */}

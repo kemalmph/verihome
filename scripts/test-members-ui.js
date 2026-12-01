@@ -69,7 +69,7 @@ const RUN = Date.now().toString(36);
   check(await page.getByText("Belum ada member di site ini.").isVisible(), "empty state shown");
 
   await page.goto(prices, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Tambah paket" }).click();
+  await page.getByRole("button", { name: "Tambah paket", exact: true }).click();
   const planForm = page.locator("form").filter({ has: page.locator('input[name="day_passes_per_month"]') });
   await planForm.locator('input[name="name"]').fill("Virtual Office 3");
   await planForm.locator('select[name="period"]').selectOption("yearly");
@@ -88,7 +88,7 @@ const RUN = Date.now().toString(36);
 
   // A second plan, edited and then retired: a retired plan is not offered.
   await page.goto(prices, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Tambah paket" }).click();
+  await page.getByRole("button", { name: "Tambah paket", exact: true }).click();
   const p2 = page.locator("form").filter({ has: page.locator('input[name="day_passes_per_month"]') });
   await p2.locator('input[name="name"]').fill("Paket Lama");
   await p2.locator('input[name="price"]').fill("100000");

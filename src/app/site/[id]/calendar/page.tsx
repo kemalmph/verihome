@@ -8,6 +8,7 @@ import { unitTypeLabel } from "@/lib/coworking/taxonomy";
 import { NewEventForm, EventControls } from "./EventForm";
 import { NewBookingForm } from "./BookingForm";
 import { listMemberships } from "@/lib/actions/membership-actions";
+import { listBundles } from "@/lib/actions/bundle-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,15 @@ export default async function SiteCalendarPage({
   const members = canBook && hasSitePermission(access.perms, "site.members.view")
     ? (await listMemberships(id)).filter((m) => m.status === "active").map((m) => ({
         id: m.id, holder: m.holder, member_contact: m.member_contact, plan_name: m.plan_name,
-        starts_on: m.starts_on, ends_on: m.ends_on,
+        starts_on: m.starts_on, ends_on: m.ends_on, site_member_id: m.site_member_id,
+      }))
+    : [];
+
+  // Bundles with a unit can be booked here too (20261201235000).
+  const bookingBundles = canBook
+    ? (await listBundles(id, { activeOnly: true })).filter((b) => b.unit).map((b) => ({
+        id: b.id, name: b.name, price: b.price, unit_id: b.unit!.id, unit_qty: b.unit_qty ?? 1,
+        includes: b.components.map((c) => `${c.qty.toLocaleString("id-ID")}× ${c.name}`).join(", "),
       }))
     : [];
 
@@ -102,6 +111,7 @@ export default async function SiteCalendarPage({
                 defaultDay={days.find((d) => d.is_today)?.ymd ?? days[0].ymd}
                 openingTime={site.opening_time}
                 closingTime={site.closing_time}
+                bundles={bookingBundles}
               />
             )}
             {canEvents && (

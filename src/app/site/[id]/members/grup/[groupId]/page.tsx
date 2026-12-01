@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { FolioLink } from "../../../folio/FolioLink";
+import { hasSitePermission as canOnSite } from "@/lib/auth/site-permissions";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission, type SitePermission } from "@/lib/auth/site-permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -91,6 +93,10 @@ export default async function MemberGroupPage({ params }: {
             {group.unpaid_memberships !== null && ` · ${group.unpaid_memberships} belum lunas`}
           </span>
         </header>
+
+        {canOnSite(access.perms, ["site.billing", "site.members"]) && (
+          <FolioLink siteId={access.siteId} siteSlug={site.slug} holder={{ kind: "group", id: group.id }} />
+        )}
 
         <GroupMembersPanel
           siteId={site.id} siteSlug={site.slug} groupId={group.id} archived={archived}

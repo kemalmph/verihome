@@ -13,6 +13,7 @@ import { pill } from "@/components/brand/styles";
 import { listItems } from "@/lib/actions/reservation-detail-actions";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
 import { NewSaleForm, SaleControls } from "./SaleForms";
+import { listBundles } from "@/lib/actions/bundle-actions";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -55,6 +56,12 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
     canBook ? listItems(id) : Promise.resolve([]),
     canBook ? listSiteSales(id, { limit: 100 }) : Promise.resolve([]),
   ]);
+  const bundles = canBook ? await listBundles(id, { activeOnly: true }) : [];
+  const includes = (b: (typeof bundles)[number]) =>
+    b.components.map((c) => `${c.qty.toLocaleString("id-ID")}× ${c.name}`).join(", ");
+  const bookingBundles = bundles.filter((b) => b.unit).map((b) => ({
+    id: b.id, name: b.name, price: b.price, unit_id: b.unit!.id, unit_qty: b.unit_qty ?? 1, includes: includes(b),
+  }));
   // Today's walk-in sales (Jakarta day), newest first.
   const jktDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(iso));
   const todaysSales = sales.filter((x) => jktDay(x.created_at) === today.ymd);
@@ -77,10 +84,12 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
 
   const activeMembers = members
     .filter((m) => m.status === "active")
-    .map((m) => ({ id: m.id, label: [m.name ?? m.email ?? "—", m.company_name].filter(Boolean).join(" · ") }));
+    .map((m) => ({ id: m.id, label: [m.name ?? m.email ?? "—", m.company_name].filter(Boolean).join(" · "), group_name: m.group?.name ?? null }));
+  const groupOf = new Map(members.map((m) => [m.id, m.group?.name ?? null]));
   const bookingMembers = memberships.filter((m) => m.status === "active").map((m) => ({
     id: m.id, holder: m.holder, member_contact: m.member_contact, plan_name: m.plan_name,
     starts_on: m.starts_on, ends_on: m.ends_on,
+    site_member_id: m.site_member_id, group_name: m.site_member_id ? groupOf.get(m.site_member_id) ?? null : null,
   }));
   const unitName = (uid: string) => units.find((u) => u.id === uid)?.name ?? "—";
 
@@ -194,6 +203,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
                 defaultDay={today.ymd}
                 openingTime={site.opening_time}
                 closingTime={site.closing_time}
+                bundles={bookingBundles}
               />
             </Counter>
           )}
@@ -203,7 +213,10 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
               text="Penjualan lepas — tanpa booking — ke pembeli umum atau member. Pembayarannya dicatat bagian keuangan.">
               <NewSaleForm
                 siteId={site.id}
-                catalog={catalog.map((c) => ({ id: c.id, name: c.name, unit: c.unit, sell_price: c.sell_price, kind: c.kind }))}
+                catalog={[
+                  ...bundles.filter((b) => !b.unit).map((b) => ({ id: `b:${b.id}`, name: `Paket: ${b.name}`, unit: "paket", sell_price: b.price, kind: "bundle" })),
+                  ...catalog.map((c) => ({ id: c.id, name: c.name, unit: c.unit, sell_price: c.sell_price, kind: c.kind })),
+                ]}
                 members={activeMembers}
               />
 
@@ -258,9 +271,11 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
   );
 }
 
-function SaleStatus({ status }: { status: "unpaid" | "paid" | "void" }) {
+function SaleStatus({ status }: { status: "unpaid" | "charged" | "paid" | "void" }) {
   const [cls, label] = status === "paid"
     ? ["bg-success-soft text-success-ink", "Lunas"]
+    : status === "charged"
+      ? ["bg-brand-soft text-brand-ink", "Di folio"]
     : status === "void"
       ? ["bg-canvas text-ink-3", "Dibatalkan"]
       : ["bg-amber-50 text-amber-900 border border-amber-200", "Belum lunas"];

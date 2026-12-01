@@ -139,8 +139,29 @@ export async function completeDueUnitReservations(): Promise<StepResult> {
     return r;
   }
   const paidInLedger = new Set((posted ?? []).map((p) => p.reservation_id as string));
-  const due = (data ?? []).filter((x) => paidInLedger.has(x.id));
+  const paidDue = (data ?? []).filter((x) => paidInLedger.has(x.id));
   const skipped = (data ?? []).filter((x) => !paidInLedger.has(x.id)).map((x) => x.reservation_code ?? x.id);
+
+  // Bookings on a member folio (20261202090000), whatever their payment
+  // status: completing one posts its charge (receivable / revenue).
+  const { data: pending, error: fe } = await admin
+    .from("folio_charges")
+    .select("reservation_id, unit_reservations!inner(id, reservation_code, status, ends_at)")
+    .eq("status", "pending")
+    .not("reservation_id", "is", null)
+    .eq("unit_reservations.status", "confirmed")
+    .lte("unit_reservations.ends_at", new Date().toISOString());
+  if (fe) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: `folio fetch failed: ${fe.message}` });
+    return r;
+  }
+  const folioDue = (pending ?? []).map((c) => {
+    const res = (Array.isArray(c.unit_reservations) ? c.unit_reservations[0] : c.unit_reservations) as { id: string; reservation_code: string };
+    return { id: res.id, reservation_code: res.reservation_code };
+  });
+  const seen = new Set(paidDue.map((x) => x.id));
+  const due = [...paidDue, ...folioDue.filter((x) => !seen.has(x.id))];
 
   r.candidates = due.length;
   for (const x of due) {
@@ -185,6 +206,24 @@ export async function recogniseMembershipPeriods(): Promise<StepResult> {
   const admin = createAdminClient();
   const r = empty("recognise-membership-months");
   const { data, error } = await admin.rpc("recognise_due_membership_periods", { p_actor: null });
+  if (error) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: error.message });
+    return r;
+  }
+  r.candidates = r.succeeded = Number(data ?? 0);
+  return r;
+}
+
+// ── 2e. Folio membership months that have been served ───────────────────────
+//
+// A membership on a member folio (20261202120000) is charged per month:
+// each month posts to the folio (receivable / revenue_membership) the night
+// after it ends, as a hotel posts a night once it is spent.
+export async function postFolioMembershipMonths(): Promise<StepResult> {
+  const admin = createAdminClient();
+  const r = empty("post-folio-membership-months");
+  const { data, error } = await admin.rpc("post_due_folio_membership_periods", { p_actor: null });
   if (error) {
     r.failed = 1;
     r.errors.push({ id: "-", error: error.message });
@@ -272,6 +311,7 @@ export const DAILY_STEPS = [
   completeDueUnitReservations,
   recogniseReservationPeriods,
   recogniseMembershipPeriods,
+  postFolioMembershipMonths,
   sendDueReminders,
   expireLapsedCredits,
 ] as const;

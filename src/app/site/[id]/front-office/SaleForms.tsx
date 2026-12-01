@@ -11,8 +11,13 @@ const smallBtn =
   "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 " +
   "text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50";
 
+/** A catalog item, or a bundle without a unit (id prefixed "b:"). */
 export interface CatalogOption { id: string; name: string; unit: string; sell_price: number; kind: string }
-export interface MemberOption { id: string; label: string }
+export interface MemberOption {
+  id: string; label: string;
+  /** The member's group, for "folio perusahaan" (20261202090000). */
+  group_name?: string | null;
+}
 
 interface Line { key: number; itemId: string; qty: string }
 
@@ -31,6 +36,9 @@ export function NewSaleForm({ siteId, catalog, members }: {
   const [done, setDone] = useState("");
   const [, startTransition] = useTransition();
   const [buyerKind, setBuyerKind] = useState<"walkin" | "member">("walkin");
+  const [memberId, setMemberId] = useState("");
+  const [folio, setFolio] = useState<"" | "member" | "group">("");
+  const member = members.find((m) => m.id === memberId) ?? null;
   const [lines, setLines] = useState<Line[]>([{ key: 1, itemId: catalog[0]?.id ?? "", qty: "1" }]);
   const byId = useMemo(() => new Map(catalog.map((c) => [c.id, c])), [catalog]);
 
@@ -49,12 +57,17 @@ export function NewSaleForm({ siteId, catalog, members }: {
     const fd = new FormData(e.currentTarget);
     fd.set("lines", JSON.stringify(lines
       .filter((l) => l.itemId)
-      .map((l) => ({ item_id: l.itemId, qty: Number(l.qty.replace(",", ".")) }))));
-    if (buyerKind === "walkin") fd.delete("site_member_id");
+      .map((l) => {
+        const qty = Number(l.qty.replace(",", "."));
+        return l.itemId.startsWith("b:") ? { bundle_id: l.itemId.slice(2), qty } : { item_id: l.itemId, qty };
+      })));
+    if (buyerKind === "walkin") { fd.delete("site_member_id"); fd.delete("folio"); }
+    else if (!folio) fd.delete("folio");
     const res = await createSiteSale(siteId, fd);
     setBusy(false);
     if (!("success" in res)) { setError(res.error ?? "Penjualan gagal disimpan."); return; }
-    setDone(`${res.code} tersimpan · ${rupiah(res.total ?? 0)} · belum lunas`);
+    setDone(`${res.code} tersimpan · ${rupiah(res.total ?? 0)} · ${res.folio ? "ditagihkan ke folio" : "belum lunas"}`);
+    setFolio("");
     setOpen(false);
     setLines([{ key: Date.now(), itemId: catalog[0]?.id ?? "", qty: "1" }]);
     startTransition(() => router.refresh());
@@ -100,9 +113,19 @@ export function NewSaleForm({ siteId, catalog, members }: {
         ) : (
           <label className="block">
             <span className={flow.label}>Member</span>
-            <select name="site_member_id" required defaultValue="" className={flow.field}>
+            <select name="site_member_id" required value={memberId} onChange={(e) => { setMemberId(e.target.value); setFolio(""); }} className={flow.field}>
               <option value="" disabled>— pilih member —</option>
               {members.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </label>
+        )}
+        {buyerKind === "member" && member && (
+          <label className="block sm:col-span-2">
+            <span className={flow.label}>Pembayaran</span>
+            <select name="folio" value={folio} onChange={(e) => setFolio(e.target.value as typeof folio)} className={flow.field}>
+              <option value="">Belum lunas — dibayar terpisah</option>
+              <option value="member">Tagihkan ke folio member (bayar belakangan)</option>
+              {member.group_name && <option value="group">Tagihkan ke folio perusahaan: {member.group_name}</option>}
             </select>
           </label>
         )}
@@ -153,7 +176,7 @@ export function NewSaleForm({ siteId, catalog, members }: {
         <div className="flex gap-3">
           <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>Batal</button>
           <button type="submit" disabled={busy || total <= 0} className={pill.primarySm}>
-            {busy ? "Menyimpan…" : "Simpan penjualan"}
+            {busy ? "Menyimpan…" : folio ? "Tagihkan ke folio" : "Simpan penjualan"}
           </button>
         </div>
       </div>

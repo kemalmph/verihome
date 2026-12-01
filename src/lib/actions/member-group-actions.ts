@@ -368,7 +368,7 @@ export async function settleGroupMemberships(siteId: string, groupId: string, me
       if (m.status === "cancelled") { failed.push(`${m.membership_code} (dibatalkan)`); continue; }
       if (m.payment_status === "paid") { already.push(m.membership_code as string); continue; }
       const { error } = await admin.rpc("settle_membership_payment", { p_membership_id: m.id });
-      if (error) failed.push(`${m.membership_code} (${error.message})`);
+      if (error) failed.push(`${m.membership_code} (${/on_folio/.test(error.message) ? "ditagihkan ke folio" : error.message})`);
       else settled++;
     }
     revalidatePath(`/site/${siteId}/members`);

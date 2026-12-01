@@ -353,12 +353,14 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: 
 
 // ─── Memberships ────────────────────────────────────────────────────────────
 
-export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership" }: {
+export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership", groupName = null }: {
   siteId: string;
   /** The member it is for (the member's page). */
   siteMemberId?: string;
   /** Or a choice of members (the front office, where it is sold at the desk). */
-  members?: { id: string; label: string }[];
+  members?: { id: string; label: string; group_name?: string | null }[];
+  /** The fixed member's group, for "folio perusahaan" (20261202120000). */
+  groupName?: string | null;
   plans: PlanRow[]; defaultCompany?: string | null;
   label?: string;
 }) {
@@ -369,6 +371,10 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
   const sellable = plans.filter((p) => p.status === "active");
+  const [pickedMember, setPickedMember] = useState("");
+  const [folio, setFolio] = useState<"" | "member" | "group">("");
+  const memberGroup = siteMemberId ? groupName : (members ?? []).find((m) => m.id === pickedMember)?.group_name ?? null;
+  const hasMember = !!siteMemberId || !!pickedMember;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -404,7 +410,7 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {!siteMemberId && (
           <Field label="Member" className="sm:col-span-2" hint="Belum terdaftar? Tambahkan dulu sebagai member">
-            <select name="site_member_id" required defaultValue="" className={inputCls}>
+            <select name="site_member_id" required value={pickedMember} onChange={(e) => { setPickedMember(e.target.value); setFolio(""); }} className={inputCls}>
               <option value="" disabled>— pilih member —</option>
               {(members ?? []).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
@@ -429,6 +435,16 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
         <Field label="Harga" hint="Kosongkan untuk memakai harga paket">
           <input name="price" type="number" min="0" className={inputCls} />
         </Field>
+        {hasMember && (
+          <Field label="Pembayaran" className="sm:col-span-2"
+            hint={folio ? "Ditagihkan per bulan keanggotaan; tiap bulan jadi tagihan folio setelah dijalani. Membership langsung aktif." : undefined}>
+            <select name="folio" value={folio} onChange={(e) => setFolio(e.target.value as typeof folio)} className={inputCls}>
+              <option value="">Belum lunas — dilunasi terpisah</option>
+              <option value="member">Tagihkan ke folio member (bayar belakangan)</option>
+              {memberGroup && <option value="group">Tagihkan ke folio perusahaan: {memberGroup}</option>}
+            </select>
+          </Field>
+        )}
         <Field label="Status">
           <select name="status" defaultValue="pending" className={inputCls}>
             <option value="pending">Menunggu</option>
@@ -461,9 +477,11 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
 }
 
 export function MembershipControls({
-  siteId, membershipId, status, paymentStatus, canStatus = true, canPayment = true,
+  siteId, membershipId, status, paymentStatus, canStatus = true, canPayment = true, onFolio = false,
 }: {
   siteId: string; membershipId: string; status: string; paymentStatus: string;
+  /** On a member folio: paid through the folio, not here. */
+  onFolio?: boolean;
   /** site.members — change the membership's status. */
   canStatus?: boolean;
   /** site.billing — change its payment status (settles to the ledger). */
@@ -493,7 +511,11 @@ export function MembershipControls({
       >
         {Object.entries(MEMBERSHIP_STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
-      {canPayment && (paymentStatus === "paid" ? (
+      {onFolio ? (
+        <span className="text-xs px-2 py-1 rounded-full bg-brand-soft text-brand-ink font-semibold">
+          {paymentStatus === "paid" ? "Lunas · folio" : "Di folio"}
+        </span>
+      ) : canPayment && (paymentStatus === "paid" ? (
         // Paid is final until refunds have a policy and a reversing journal;
         // setMembershipPayment refuses it on the server too.
         <span className="text-xs px-1.5 py-1 font-semibold text-success-ink" title="Refund membership belum didukung">Lunas</span>

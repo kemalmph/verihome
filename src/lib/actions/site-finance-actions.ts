@@ -44,7 +44,13 @@ export async function listUnpaidBookings(siteId: string): Promise<UnpaidBooking[
     .is("event_id", null)
     .gt("total_price", 0)
     .order("starts_at");
-  const list = rows ?? [];
+  // Bookings on a member folio are owed on the folio, not here (20261202090000).
+  const { data: onFolio } = (rows ?? []).length
+    ? await admin.from("folio_charges").select("reservation_id")
+        .in("reservation_id", (rows ?? []).map((r) => r.id)).neq("status", "void")
+    : { data: [] };
+  const folioIds = new Set((onFolio ?? []).map((c) => c.reservation_id as string));
+  const list = (rows ?? []).filter((r) => !folioIds.has(r.id));
   if (list.length === 0) return [];
 
   const { data: pays } = await admin
