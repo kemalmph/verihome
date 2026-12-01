@@ -108,14 +108,14 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   tombol di bawah (`flex-wrap`); berdampingan mulai `sm`. Tombol "Tambah
   unit" `whitespace-nowrap`. Dicek dengan CSS Tailwind proyek di Chromium
   profil iPhone 13: keterangan satu baris, halaman 390px.
-  Belum ada PR.
+  **PR #27**.
 
 - **Dokumen navigasi publik disesuaikan dengan PR #24** (1 Des, permintaan
   owner): `DESIGN.md` §7 dan README **artifact Design System versi 7** tidak
   lagi menyebut menu Resources; Marketplace dan List Your Property tercatat
   di footer dengan chip "alpha", plus susunan tautan footer. Komentar
   `NavDropdown.tsx` ikut disesuaikan. Tidak ada perubahan perilaku.
-  Belum ada PR.
+  **PR #27**.
 
 - **Aturan tata letak dashboard di `DESIGN.md` §3** (1 Des, permintaan
   owner, susulan PR #25): `<main>` dashboard wajib `min-w-0`; tabel lebar
