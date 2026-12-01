@@ -224,14 +224,23 @@ lolos begini).
 
 ## 7. Navigasi publik
 
-Navbar: Product / Solutions / Pricing / Resources, dari satu sumber
-(`src/components/layout/nav-items.ts`) untuk desktop dan ponsel. Di kanan
-bar: tombol bahasa (mulai 640px) dan **satu** tombol akun, `pill.primarySm`
-"Masuk" → `/auth/login`, di semua lebar (keputusan owner, 28 Nov 2026).
-"Coba Gratis" tidak di bar; ia aksi utama di hero dan CTA penutup.
-**Marketplace adalah produk sekunder** (keputusan owner, 28 Nov 2026): ia
-tinggal di Resources, bukan di menu utama, homepage, atau footer. Halaman
-marketplace sendiri (`/listings`) tetap memakai gaya V7 penuh.
+Navbar: Product / Solutions / Pricing, dari satu sumber
+(`src/components/layout/nav-items.ts`) untuk desktop dan ponsel. Menu
+Resources dihapus 1 Des 2026 (PR #24): isinya tinggal Contact, yang sudah
+dijangkau lewat Pricing dan footer. Di kanan bar: tombol bahasa (mulai
+640px) dan **satu** tombol akun, `pill.primarySm` "Masuk" → `/auth/login`,
+di semua lebar (keputusan owner, 28 Nov 2026). "Coba Gratis" tidak di bar;
+ia aksi utama di hero dan CTA penutup.
+
+**Marketplace adalah produk sekunder** (keputusan owner, 28 Nov 2026;
+diperbarui 1 Des 2026, PR #24): Marketplace dan List Your Property tinggal di
+**footer**, masing-masing dengan chip "alpha" (`bg-brand-soft
+text-brand-ink`, huruf kecil), bukan di header, menu utama, atau homepage.
+Halaman marketplace sendiri (`/listings`) tetap memakai gaya V7 penuh.
+
+Footer (`src/components/layout/Footer.tsx`): satu baris — wordmark, tagline,
+tautan (Product, Solutions, Marketplace *alpha*, List Your Property *alpha*,
+Contact, Syarat, Privasi), hak cipta.
 
 ## 8. Halaman tanpa prototype
 

@@ -7,7 +7,7 @@ import type { NavLink } from "./nav-items";
 import type { StringKey } from "@/lib/i18n/strings";
 
 /**
- * One desktop header dropdown (Product, Solutions, Resources).
+ * One desktop header dropdown (Product, Solutions).
  *
  * Escape closes it and returns focus to the trigger; a click outside closes
  * it. The phone header does not use this — it has its own <details> panel

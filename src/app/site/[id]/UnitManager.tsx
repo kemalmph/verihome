@@ -51,7 +51,7 @@ export function UnitManager({ siteId, units, canEdit = true }: {
 
   return (
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden">
-      <div className="flex items-center justify-between p-6 pb-4">
+      <div className="flex items-start justify-between gap-4 p-6 pb-4">
         <div>
           <h2 className="text-lg font-semibold text-ink">Unit</h2>
           <p className="text-sm text-ink-3 mt-0.5">
@@ -61,7 +61,7 @@ export function UnitManager({ siteId, units, canEdit = true }: {
         {canEdit && !adding && (
           <button
             onClick={() => { setAdding(true); setEditingId(null); setError(""); }}
-            className="px-3 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong"
+            className="px-3 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong whitespace-nowrap"
           >
             Tambah unit
           </button>
@@ -113,11 +113,15 @@ export function UnitManager({ siteId, units, canEdit = true }: {
                     />
                   </div>
                 ) : (
+                  // Phone: two lines — what the unit is, then price, status and
+                  // actions. Side by side from sm up. On one line at phone width
+                  // the name column was squeezed to nothing (text folded and
+                  // overlapped) and the actions ran off the card.
                   <div
                     key={u.id}
-                    className="px-6 py-3 border-t border-[#e8e3e0] flex items-center gap-4 hover:bg-[#faf9f8]"
+                    className="px-6 py-3 border-t border-[#e8e3e0] flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 hover:bg-[#faf9f8]"
                   >
-                    <div className="flex-1 min-w-0">
+                    <div className="sm:flex-1 min-w-0">
                       <div className="font-medium text-ink">
                         {u.name}
                         {u.floor && <span className="text-ink-3 font-normal"> · {u.floor}</span>}
@@ -128,30 +132,32 @@ export function UnitManager({ siteId, units, canEdit = true }: {
                       </div>
                     </div>
 
-                    <div className="text-sm tabular-nums text-ink-2 whitespace-nowrap">
-                      {u.price === null
-                        ? <span className="text-ink-3">belum ada harga</span>
-                        : <>IDR {idr(Number(u.price))}<span className="text-ink-3">{pricePeriodLabel(u.letting_mode)}</span></>}
-                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="text-sm tabular-nums text-ink-2 whitespace-nowrap">
+                        {u.price === null
+                          ? <span className="text-ink-3">belum ada harga</span>
+                          : <>IDR {idr(Number(u.price))}<span className="text-ink-3">{pricePeriodLabel(u.letting_mode)}</span></>}
+                      </div>
 
-                    <UnitStatusPill status={u.status} />
+                      <UnitStatusPill status={u.status} />
 
-                    {canEdit && <div className="flex gap-2">
-                      <button
-                        onClick={() => { setEditingId(u.id); setAdding(false); setError(""); }}
-                        className="text-sm text-brand-ink hover:underline"
-                      >
-                        Ubah
-                      </button>
-                      {u.status !== "retired" && (
+                      {canEdit && <div className="flex gap-2">
                         <button
-                          onClick={() => onRetire(u)}
-                          className="text-sm text-[#8c3a2c] hover:underline"
+                          onClick={() => { setEditingId(u.id); setAdding(false); setError(""); }}
+                          className="text-sm text-brand-ink hover:underline"
                         >
-                          Nonaktifkan
+                          Ubah
                         </button>
-                      )}
-                    </div>}
+                        {u.status !== "retired" && (
+                          <button
+                            onClick={() => onRetire(u)}
+                            className="text-sm text-[#8c3a2c] hover:underline"
+                          >
+                            Nonaktifkan
+                          </button>
+                        )}
+                      </div>}
+                    </div>
                   </div>
                 )
               )}
