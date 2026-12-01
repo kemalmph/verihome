@@ -100,7 +100,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **Tandai lunas booking + pengakuan pendapatan otomatis** (1 Des,
-  permintaan owner). Belum ada PR. Tanpa migration: dua fungsi database yang
+  permintaan owner). **PR #29**. Tanpa migration: dua fungsi database yang
   sudah ada dan teruji sejak 21 Nov akhirnya dipanggil aplikasi.
   - Tombol **Tandai lunas** di halaman booking (`markReservationPaid`, izin
     `site.billing`: finance, superstaff, pemilik; global finance). Memanggil
