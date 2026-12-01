@@ -6,6 +6,7 @@ import { hasSitePermission, type SitePermission } from "@/lib/auth/site-permissi
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listMemberships, listPlans, type MembershipRow } from "@/lib/actions/membership-actions";
 import { getSiteMember } from "@/lib/actions/site-member-actions";
+import { listMemberGroups } from "@/lib/actions/member-group-actions";
 import { MEMBERSHIP_STATUS_LABEL } from "@/lib/coworking/taxonomy";
 import { EditMemberForm, MembershipControls, NewMembershipForm, StatusChip } from "../MemberForms";
 
@@ -34,8 +35,8 @@ export default async function SiteMemberPage({ params, searchParams }: {
   const member = await getSiteMember(site.id, memberId);
   if (!member) notFound();
 
-  const [memberships, plans] = await Promise.all([
-    listMemberships(site.id, member.id), listPlans(site.id),
+  const [memberships, plans, groups] = await Promise.all([
+    listMemberships(site.id, member.id), listPlans(site.id), listMemberGroups(site.id),
   ]);
   const base = `/site/${site.slug}/members`;
 
@@ -67,7 +68,17 @@ export default async function SiteMemberPage({ params, searchParams }: {
 
         <section className="bg-white border border-line rounded-3xl shadow-card p-6 mb-6">
           <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">Profil member</h2>
-          <EditMemberForm siteId={site.id} member={member} canEditProfile={can("site.members")} />
+          <EditMemberForm siteId={site.id} member={member} canEditProfile={can("site.members")}
+            groups={groups.filter((g) => g.status === "active").map((g) => ({ id: g.id, name: g.name }))} />
+          {member.group && (
+            <p className="mt-4 text-sm text-ink-3">
+              Anggota grup{" "}
+              <Link href={`${base}/grup/${member.group.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
+                {member.group.name}
+              </Link>
+              {" "}— membership grup dibuat dan diperpanjang dari halaman grup.
+            </p>
+          )}
         </section>
 
         <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6">

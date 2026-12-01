@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRecordAccess, requireSiteAccess } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
+import { loadHolders, membershipRow, planSnapshot, validPeriod } from "@/lib/coworking/membership-rows";
 
 /**
  * Memberships and the plans they are sold from.
@@ -34,6 +35,8 @@ export interface PlanRow {
 export interface MembershipRow {
   id: string;
   site_member_id: string | null;
+  /** The group it was sold to / billed to, if any (20261201220000). */
+  group_id: string | null;
   membership_code: string;
   plan_name: string | null;
   holder: string;
@@ -118,6 +121,7 @@ export async function listMemberships(siteId: string, siteMemberId?: string): Pr
     out.push({
       id: m.id,
       site_member_id: m.site_member_id ?? null,
+      group_id: m.group_id ?? null,
       membership_code: m.membership_code,
       plan_name: (m.membership_plans as { name: string } | null)?.name ?? null,
       holder: m.member_name ?? (m.user_id ? "Akun terdaftar" : "—"),
@@ -193,58 +197,31 @@ export async function createMembership(siteId: string, fd: FormData) {
   // site's member is not-found.
   const siteMemberId = txt(fd, "site_member_id");
   if (!siteMemberId) return { error: "Pilih member. Tambahkan orangnya sebagai member site lebih dulu." };
-  const { data: sm } = looksLikeUuid(siteMemberId)
-    ? await admin
-        .from("site_members")
-        .select("id, user_id, status, company_name, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
-        .eq("id", siteMemberId).eq("site_id", siteId).maybeSingle()
-    : { data: null };
+  const [sm] = looksLikeUuid(siteMemberId) ? await loadHolders(admin, siteId, [siteMemberId]) : [];
   if (!sm) return { error: "Not found." };
   if (sm.status !== "active") return { error: "Member ini nonaktif. Aktifkan lagi sebelum membuat membership." };
-  const person = (Array.isArray(sm.users) ? sm.users[0] : sm.users) as
-    { name: string | null; email: string | null; phone_whatsapp: string | null } | null;
-  // Kept on the membership for the booking function, which names the holder
-  // of a members-only booking from these (20261201200000).
-  const member_name = person?.name ?? person?.email ?? null;
-  const member_contact = person?.phone_whatsapp ?? person?.email ?? null;
 
   const starts_on = txt(fd, "starts_on");
   const ends_on = txt(fd, "ends_on");
-  if (!starts_on || !ends_on) return { error: "Tanggal mulai dan selesai harus diisi." };
-  if (ends_on < starts_on) return { error: "Tanggal selesai tidak boleh sebelum tanggal mulai." };
-
-  const plan_id = txt(fd, "plan_id");
+  const bad = validPeriod(starts_on, ends_on);
+  if (bad) return { error: bad };
+  const status = (fd.get("status") as string) || "pending";
+  if (status !== "pending" && status !== "active") return { error: "Status tidak dikenal." };
 
   // Entitlements are copied from the plan, not referenced through it: a later
   // edit to the plan must not change what this person bought.
-  let snapshot = {
-    price: num(fd, "price"),
-    period: (fd.get("period") as string) || "monthly",
-    day_passes_per_month: 0,
-    meeting_room_hours_per_month: 0,
-    hot_desk_included: false,
-    discount_pct: 0,
-    mail_handling: false,
-    address_use: false,
-  };
+  const price = num(fd, "price");
+  const snap = await planSnapshot(admin, siteId, txt(fd, "plan_id"), price > 0 ? price : null,
+    (fd.get("period") as string) || "monthly");
+  if ("error" in snap) return { error: snap.error };
 
-  if (plan_id) {
-    const { data: plan } = await admin
-      .from("membership_plans").select("*").eq("id", plan_id).maybeSingle();
-    // This site's plan, or one sold at every site. Another site's plan is
-    // not-found — the same as a plan that does not exist.
-    if (!plan || (plan.site_id !== null && plan.site_id !== siteId)) return { error: "Not found." };
-    if (plan.status !== "active") return { error: "Paket ini sudah tidak dijual." };
-    snapshot = {
-      price: num(fd, "price") || Number(plan.price),
-      period: plan.period,
-      day_passes_per_month: Number(plan.day_passes_per_month),
-      meeting_room_hours_per_month: Number(plan.meeting_room_hours_per_month),
-      hot_desk_included: plan.hot_desk_included,
-      discount_pct: Number(plan.discount_pct),
-      mail_handling: plan.mail_handling,
-      address_use: plan.address_use,
-    };
+  // A member in a group is billed to the group unless the form names someone
+  // else; the membership records the group it was sold to.
+  let groupName: string | null = null;
+  if (sm.group_id) {
+    const { data: g } = await admin
+      .from("site_member_groups").select("name, billing_name").eq("id", sm.group_id).maybeSingle();
+    groupName = (g?.billing_name as string) || (g?.name as string) || null;
   }
 
   // Overlap is allowed — an upgrade can legitimately overlap by a day — but
@@ -255,39 +232,21 @@ export async function createMembership(siteId: string, fd: FormData) {
     .eq("site_id", siteId)
     .eq("site_member_id", sm.id)
     .in("status", ["pending", "active"])
-    .lte("starts_on", ends_on)
-    .gte("ends_on", starts_on);
+    .lte("starts_on", ends_on!)
+    .gte("ends_on", starts_on!);
 
-  const code = `MB-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random()
-    .toString(36).slice(2, 6).toUpperCase()}`;
-
-  const { data: created, error } = await admin
-    .from("memberships")
-    .insert({
-      membership_code: code,
-      site_id: siteId,
-      plan_id,
-      site_member_id: sm.id,
-      user_id: sm.user_id,
-      member_name,
-      member_contact,
-      // Billed to the company the form names, else the one on the member.
-      company_name: txt(fd, "company_name") ?? sm.company_name,
-      starts_on,
-      ends_on,
-      status: (fd.get("status") as string) || "pending",
-      // Always unpaid. Settling is setMembershipPayment → settle_membership_payment,
-      // which is what posts the fee to the ledger; a payment_status written
-      // here would mark it paid with no journal behind it. Whatever the form
-      // sends for payment_status is ignored on purpose.
-      payment_status: "unpaid",
-      contract_ref: txt(fd, "contract_ref"),
-      notes: txt(fd, "notes"),
-      ...snapshot,
-    })
-    .select("id")
-    .single();
-
+  const row = membershipRow(siteId, sm, snap.snapshot, {
+    starts_on: starts_on!,
+    ends_on: ends_on!,
+    status,
+    company_name: txt(fd, "company_name") ?? groupName ?? sm.company_name,
+    group_id: sm.group_id,
+    contract_ref: txt(fd, "contract_ref"),
+    notes: txt(fd, "notes"),
+  });
+  // Whatever the form sends for payment_status is ignored on purpose: the row
+  // is always unpaid (membershipRow), and settling posts to the ledger.
+  const { data: created, error } = await admin.from("memberships").insert(row).select("id").single();
   if (error) return { error: error.message };
 
   revalidatePath(`/site/${siteId}/members`);
@@ -295,7 +254,7 @@ export async function createMembership(siteId: string, fd: FormData) {
     success: true,
     id: created.id,
     warning: (clashes ?? []).length
-      ? `${member_name} sudah punya membership aktif yang beririsan (${clashes!
+      ? `${row.member_name} sudah punya membership aktif yang beririsan (${clashes!
           .map((c) => c.membership_code).join(", ")}). Dibiarkan — perpanjangan memang bisa beririsan.`
       : null,
   };

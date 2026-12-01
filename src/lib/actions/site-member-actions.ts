@@ -41,6 +41,8 @@ export interface SiteMemberRow {
   notes: string | null;
   status: "active" | "inactive";
   joined_on: string;
+  /** The member's group (company) at this site, if any. */
+  group: { id: string; name: string } | null;
   /** The membership that matters today: active first, then pending, then the latest. */
   current: {
     id: string;
@@ -64,8 +66,12 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
 
   const { data: members } = await admin
     .from("site_members")
-    .select("id, user_id, status, company_name, notes, joined_on, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+    .select("id, user_id, status, company_name, notes, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
     .eq("site_id", siteId);
+
+  const { data: groups } = await admin
+    .from("site_member_groups").select("id, name").eq("site_id", siteId);
+  const groupName = new Map((groups ?? []).map((g) => [g.id as string, g.name as string]));
 
   const { data: ms } = await admin
     .from("memberships")
@@ -98,6 +104,9 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
       notes: sm.notes,
       status: sm.status as "active" | "inactive",
       joined_on: sm.joined_on,
+      group: sm.group_id && groupName.has(sm.group_id)
+        ? { id: sm.group_id as string, name: groupName.get(sm.group_id)! }
+        : null,
       memberships_count: list.length,
       current: c ? {
         id: c.id,
@@ -242,6 +251,23 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
     const joined_on = txt(fd, "joined_on");
     if (joined_on && !/^\d{4}-\d{2}-\d{2}$/.test(joined_on)) return { error: "Tanggal bergabung tidak valid." };
 
+    // Group (member-group-actions, 20261201220000): only when the form sends
+    // the field. Empty takes the member out; otherwise an active group of
+    // THIS site — another site's group is not-found.
+    let groupPatch: { group_id: string | null } | Record<string, never> = {};
+    if (fd.has("group_id")) {
+      const gid = txt(fd, "group_id");
+      if (gid) {
+        if (!looksLikeUuid(gid)) return { error: "Not found." };
+        const { data: g } = await admin
+          .from("site_member_groups").select("id, status").eq("id", gid).eq("site_id", siteId).maybeSingle();
+        if (!g) return { error: "Not found." };
+        const { data: cur } = await admin.from("site_members").select("group_id").eq("id", memberId).maybeSingle();
+        if (g.status !== "active" && cur?.group_id !== gid) return { error: "Grup itu diarsipkan." };
+      }
+      groupPatch = { group_id: gid };
+    }
+
     const { error } = await admin
       .from("site_members")
       .update({
@@ -249,6 +275,7 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
         company_name: txt(fd, "company_name"),
         notes: txt(fd, "notes"),
         ...(joined_on ? { joined_on } : {}),
+        ...groupPatch,
       })
       .eq("id", memberId)
       .eq("site_id", siteId);

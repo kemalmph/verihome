@@ -8,6 +8,7 @@
 --   accounts   email ends in @dev.cosystem.co AND raw_app_meta_data.dev_seed
 --   plans      name ends in " · dummy"
 --   memberships membership_code starts with MB-DEV-
+--   groups     name ends in " · dummy" (Kopi Nusantara, Data Laut, Hidayat Konsultan)
 --
 -- The accounts have NO password and an unconfirmed email: nobody can sign in
 -- as them in production, and @dev.cosystem.co receives no mail. The local
@@ -164,3 +165,46 @@ BEGIN
   END LOOP;
 END
 $seed$;
+
+-- ── Groups (20261201220000) ────────────────────────────────────────────────
+-- Three dummy companies. Members already billed to the company on their
+-- profile, plus two with no membership yet, so a bulk create, a bulk renewal
+-- and a bulk settle can all be tried. Their existing MB-DEV memberships are
+-- marked as billed to the group so renewal has something to follow.
+DO $groups$
+DECLARE
+  v_site uuid;
+  g      record;
+  v_gid  uuid;
+BEGIN
+  SELECT id INTO v_site FROM sites WHERE slug = 'coco-lokalima';
+  IF v_site IS NULL THEN RAISE EXCEPTION 'site coco-lokalima not found'; END IF;
+
+  FOR g IN SELECT * FROM (VALUES
+    ('Kopi Nusantara · dummy',    'PT Kopi Nusantara',    'Andi Pratama', '0812-1100-0102',
+       ARRAY['andi.pratama', 'gilang.ramadhan', 'nadia.paramitha']),
+    ('Data Laut · dummy',         'PT Data Laut',         'Fajar Nugroho', '0815-3300-0106',
+       ARRAY['fajar.nugroho', 'rizky.firmansyah', 'dimas.aditya']),
+    ('Hidayat Konsultan · dummy', 'PT Hidayat Konsultan', 'Arif Hidayat', '0822-8800-0116',
+       ARRAY['arif.hidayat', 'bagus.kurniawan', 'anisa.fitriani'])
+  ) AS t(name, billing, pic, phone, locals)
+  LOOP
+    INSERT INTO site_member_groups (site_id, name, billing_name, contact_name, contact_phone, notes)
+    SELECT v_site, g.name, g.billing, g.pic, g.phone, 'Data dummy untuk development.'
+     WHERE NOT EXISTS (SELECT 1 FROM site_member_groups x
+                        WHERE x.site_id = v_site AND lower(btrim(x.name)) = lower(btrim(g.name)));
+    SELECT id INTO v_gid FROM site_member_groups
+     WHERE site_id = v_site AND lower(btrim(name)) = lower(btrim(g.name));
+
+    UPDATE site_members sm SET group_id = v_gid
+      FROM public.users u
+     WHERE u.id = sm.user_id AND sm.site_id = v_site AND sm.group_id IS NULL
+       AND u.email = ANY (SELECT l || '@dev.cosystem.co' FROM unnest(g.locals) l);
+
+    UPDATE memberships m SET group_id = v_gid, company_name = g.billing
+      FROM site_members sm
+     WHERE sm.id = m.site_member_id AND sm.group_id = v_gid
+       AND m.membership_code LIKE 'MB-DEV-%' AND m.group_id IS NULL;
+  END LOOP;
+END
+$groups$;
