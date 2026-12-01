@@ -1,53 +1,353 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   createMembership, createPlan, setMembershipStatus, setMembershipPayment,
   type PlanRow,
 } from "@/lib/actions/membership-actions";
-import { RESERVATION_STATUSES, PAYMENT_STATUSES } from "@/lib/coworking/taxonomy";
+import {
+  addSiteMember, updateSiteMember, updatePlan, setPlanStatus,
+  type SiteMemberRow,
+} from "@/lib/actions/site-member-actions";
+import { PAYMENT_STATUSES, MEMBERSHIP_STATUS_LABEL, membershipEndsSoon } from "@/lib/coworking/taxonomy";
+import { flow } from "@/components/checkout/styles";
+import { pill } from "@/components/brand/styles";
 
-const inputCls =
-  "w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
+const inputCls = flow.field;
+const areaCls = flow.textarea;
+const smallBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 " +
+  "text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50";
 
 function Field({
   label, hint, className = "", children,
 }: { label: string; hint?: string; className?: string; children: React.ReactNode }) {
   return (
     <label className={`block ${className}`}>
-      <span className="block text-sm font-medium text-ink mb-1">{label}</span>
+      <span className={flow.label}>{label}</span>
       {children}
       {hint && <span className="block text-xs text-ink-3 mt-1">{hint}</span>}
     </label>
   );
 }
 
-function Check({ name, label }: { name: string; label: string }) {
+function Check({ name, label, defaultChecked }: { name: string; label: string; defaultChecked?: boolean }) {
   return (
     <label className="flex items-center gap-2 text-sm text-ink-2">
-      <input type="checkbox" name={name} className="rounded border-line-strong" />
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="rounded border-line-strong accent-brand" />
       {label}
     </label>
   );
 }
 
-/** Membership statuses reuse the reservation vocabulary where it overlaps. */
-const MEMBERSHIP_STATUSES = RESERVATION_STATUSES.filter((s) =>
-  ["pending", "cancelled"].includes(s.value),
-);
+function ErrorNote({ text }: { text: string }) {
+  if (!text) return null;
+  return <p role="alert" className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{text}</p>;
+}
 
-export function NewMembershipForm({ siteId, plans }: { siteId: string; plans: PlanRow[] }) {
+function WarnNote({ text }: { text: string }) {
+  if (!text) return null;
+  return <p className="mb-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">{text}</p>;
+}
+
+const tgl = (ymd: string) =>
+  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })
+    .format(new Date(`${ymd}T00:00:00+07:00`));
+
+
+// ─── Member list ────────────────────────────────────────────────────────────
+
+/**
+ * The site's members, with search and a status filter. Filtering is in the
+ * browser: a site has tens or hundreds of members, not thousands, and the
+ * page already holds them all.
+ */
+export function MemberTable({ siteSlug, members }: { siteSlug: string; members: SiteMemberRow[] }) {
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "active" | "inactive" | "no_plan" | "ending">("active");
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return members.filter((m) => {
+      if (filter === "active" && m.status !== "active") return false;
+      if (filter === "inactive" && m.status !== "inactive") return false;
+      if (filter === "no_plan" && (m.status !== "active" || m.current?.status === "active")) return false;
+      if (filter === "ending" && !(m.current?.status === "active" && membershipEndsSoon(m.current.period, m.current.days_left))) return false;
+      if (!needle) return true;
+      return [m.name, m.email, m.phone, m.company_name, m.current?.code, m.current?.plan_name]
+        .some((v) => v?.toLowerCase().includes(needle));
+    });
+  }, [members, q, filter]);
+
+  const FILTERS = [
+    ["active", "Aktif"], ["ending", "Segera berakhir"], ["no_plan", "Tanpa membership aktif"],
+    ["inactive", "Nonaktif"], ["all", "Semua"],
+  ] as const;
+
+  return (
+    <div>
+      <div className="flex flex-col md:flex-row md:items-center gap-3 px-5 py-4 border-b border-line">
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Cari nama, email, telepon, perusahaan…"
+          aria-label="Cari member"
+          className={`${inputCls} md:max-w-sm h-10`}
+        />
+        <div className="flex gap-1 rounded-full bg-canvas p-1 w-fit max-w-full overflow-x-auto" role="tablist" aria-label="Filter member">
+          {FILTERS.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={filter === v}
+              onClick={() => setFilter(v)}
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${
+                filter === v ? "bg-white text-ink shadow-card" : "text-ink-3 hover:text-ink-2"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {shown.length === 0 ? (
+        <p className="px-5 py-10 text-center text-sm text-ink-3">
+          {members.length === 0 ? "Belum ada member di site ini." : "Tidak ada member yang cocok."}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-max text-sm">
+            <thead className="text-left">
+              <tr className="border-b border-line">
+                <Th>Member</Th><Th>Perusahaan</Th><Th>Membership</Th><Th>Berlaku sampai</Th><Th>Status</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((m) => (
+                <tr key={m.id} className="border-b border-line last:border-0 hover:bg-cream-2" data-member-row={m.email ?? ""}>
+                  <td className="px-4 py-3">
+                    <Link href={`/site/${siteSlug}/members/${m.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
+                      {m.name ?? m.email ?? "—"}
+                    </Link>
+                    <div className="text-xs text-ink-3">
+                      {[m.email, m.phone].filter(Boolean).join(" · ")}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-ink-2">{m.company_name ?? "—"}</td>
+                  <td className="px-4 py-3">
+                    {m.current ? (
+                      <>
+                        <div className="text-ink-2">{m.current.plan_name ?? "Tanpa paket"}</div>
+                        <div className="text-xs text-ink-3">
+                          {m.current.code} · {MEMBERSHIP_STATUS_LABEL[m.current.status] ?? m.current.status}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-xs text-ink-3">Belum ada membership</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-ink-2 whitespace-nowrap">
+                    {m.current && m.current.status !== "cancelled" ? (
+                      <>
+                        {tgl(m.current.ends_on)}
+                        <div className={`text-xs ${m.current.status === "active" && membershipEndsSoon(m.current.period, m.current.days_left) ? "text-amber-600 font-semibold" : "text-ink-3"}`}>
+                          {m.current.days_left >= 0 ? `${m.current.days_left} hari lagi` : `lewat ${Math.abs(m.current.days_left)} hari`}
+                        </div>
+                      </>
+                    ) : "—"}
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusChip active={m.status === "active"} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="px-5 py-3 border-t border-line text-xs text-ink-3">
+        Menampilkan {shown.length} dari {members.length} member.
+      </p>
+    </div>
+  );
+}
+
+export function StatusChip({ active }: { active: boolean }) {
+  return active ? (
+    <span className="text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-1 font-semibold">Aktif</span>
+  ) : (
+    <span className="text-xs rounded-full bg-canvas text-ink-3 px-2.5 py-1 font-semibold">Nonaktif</span>
+  );
+}
+
+function Th({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <th className={`px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3 ${className}`}>
+      {children}
+    </th>
+  );
+}
+
+// ─── Add / edit a member ────────────────────────────────────────────────────
+
+export function AddMemberForm({ siteId, siteSlug }: { siteId: string; siteSlug: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(""); setBusy(true);
+    const res = await addSiteMember(siteId, new FormData(e.currentTarget));
+    setBusy(false);
+    if ("error" in res) { setError(res.error ?? "Gagal menyimpan."); return; }
+    router.push(`/site/${siteSlug}/members/${res.id}${res.created ? "?baru=akun" : "?baru=1"}`);
+  }
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={pill.primarySm}>
+        Tambah member
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
+      <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Member baru</h2>
+      <p className="text-sm text-ink-3 mb-5 max-w-2xl">
+        Setiap member adalah akun Cosystem. Kalau email ini sudah punya akun, akun itu
+        yang dijadikan member; kalau belum, akun baru dibuat tanpa kata sandi dan tanpa
+        email terkirim — orangnya bisa masuk nanti lewat &ldquo;lupa kata sandi&rdquo; di alamat itu.
+      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Nama lengkap">
+          <input name="name" required autoFocus className={inputCls} placeholder="Budi Santoso" />
+        </Field>
+        <Field label="Email" hint="Dipakai untuk masuk ke Cosystem">
+          <input name="email" type="email" required className={inputCls} placeholder="budi@contoh.id" />
+        </Field>
+        <Field label="Telepon / WhatsApp">
+          <input name="phone" className={inputCls} placeholder="0812-…" />
+        </Field>
+        <Field label="Perusahaan yang ditagih" hint="Opsional — kalau iuran dibayar perusahaan">
+          <input name="company_name" className={inputCls} placeholder="PT Contoh Nusantara" />
+        </Field>
+        <Field label="Bergabung sejak">
+          <input name="joined_on" type="date" className={inputCls} />
+        </Field>
+        <Field label="Catatan" className="sm:col-span-2">
+          <textarea name="notes" rows={2} className={areaCls} />
+        </Field>
+      </div>
+
+      <ErrorNote text={error} />
+
+      <div className="flex gap-3 mt-6">
+        <button type="submit" disabled={busy} className={pill.primarySm}>
+          {busy ? "Menyimpan…" : "Simpan member"}
+        </button>
+        <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>
+          Batal
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function EditMemberForm({ siteId, member, canEditProfile }: {
+  siteId: string;
+  member: SiteMemberRow;
+  /** site.members — without it the form is read-only. */
+  canEditProfile: boolean;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [, startTransition] = useTransition();
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(""); setNote(""); setSaved(false); setBusy(true);
+    const res = await updateSiteMember(siteId, member.id, new FormData(e.currentTarget));
+    setBusy(false);
+    if ("error" in res) { setError(res.error ?? "Gagal menyimpan."); return; }
+    setSaved(true);
+    if (res.note) setNote(res.note);
+    startTransition(() => router.refresh());
+  }
+
+  const ro = !canEditProfile;
+  return (
+    <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Field label="Nama lengkap">
+        <input name="name" defaultValue={member.name ?? ""} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Email" hint="Alamat masuk akun — tidak diubah dari sini">
+        <input value={member.email ?? ""} disabled readOnly className={`${inputCls} bg-canvas text-ink-3`} />
+      </Field>
+      <Field label="Telepon / WhatsApp">
+        <input name="phone" defaultValue={member.phone ?? ""} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Perusahaan yang ditagih">
+        <input name="company_name" defaultValue={member.company_name ?? ""} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Bergabung sejak">
+        <input name="joined_on" type="date" defaultValue={member.joined_on} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Status member" hint="Nonaktif: tidak bisa dibuatkan membership baru">
+        <select name="status" defaultValue={member.status} disabled={ro} className={inputCls}>
+          <option value="active">Aktif</option>
+          <option value="inactive">Nonaktif</option>
+        </select>
+      </Field>
+      <Field label="Catatan" className="sm:col-span-2">
+        <textarea name="notes" rows={3} defaultValue={member.notes ?? ""} disabled={ro} className={areaCls} />
+      </Field>
+
+      {canEditProfile && (
+        <div className="sm:col-span-2">
+          <ErrorNote text={error} />
+          {note && <WarnNote text={note} />}
+          <div className="flex items-center gap-3 mt-2">
+            <button type="submit" disabled={busy} className={pill.primarySm}>
+              {busy ? "Menyimpan…" : "Simpan perubahan"}
+            </button>
+            {saved && !error && <span className="text-sm text-success-ink">Tersimpan.</span>}
+          </div>
+        </div>
+      )}
+    </form>
+  );
+}
+
+// ─── Memberships ────────────────────────────────────────────────────────────
+
+export function NewMembershipForm({ siteId, siteMemberId, plans, defaultCompany }: {
+  siteId: string; siteMemberId: string; plans: PlanRow[]; defaultCompany?: string | null;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const [busy, setBusy] = useState(false);
+  const [, startTransition] = useTransition();
+  const sellable = plans.filter((p) => p.status === "active");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(""); setWarning("");
+    setError(""); setWarning(""); setBusy(true);
     const res = await createMembership(siteId, new FormData(e.currentTarget));
+    setBusy(false);
     if (res?.error) { setError(res.error); return; }
     if (res?.warning) setWarning(res.warning);
     setOpen(false);
@@ -57,192 +357,67 @@ export function NewMembershipForm({ siteId, plans }: { siteId: string; plans: Pl
   if (!open) {
     return (
       <div>
-        {warning && (
-          <p className="mb-3 text-sm text-[#8a6416] bg-[#fdf4e3] border border-[#e6d09a] rounded px-3 py-2">
-            {warning}
-          </p>
-        )}
-        <button
-          onClick={() => setOpen(true)}
-          className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong"
-        >
-          Tambah member
+        <WarnNote text={warning} />
+        <button type="button" onClick={() => setOpen(true)} className={pill.primarySm}>
+          Buat membership
         </button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="bg-white border border-line rounded-2xl p-6 max-w-3xl shadow-card">
-      <h2 className="text-lg font-semibold text-ink mb-1">Member baru</h2>
+    <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
+      <input type="hidden" name="site_member_id" value={siteMemberId} />
+      <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Membership baru</h3>
       <p className="text-sm text-ink-3 mb-5">
-        Member adalah orang. Kalau yang membayar perusahaan, isi nama orangnya di
-        atas dan nama perusahaan di kolom penagihan.
+        Hak member disalin dari paket saat disimpan, dan tidak ikut berubah kalau paketnya nanti diubah.
+        Membership baru selalu belum lunas; pelunasan dicatat terpisah oleh bagian keuangan.
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field label="Nama member" className="sm:col-span-2">
-          <input name="member_name" required autoFocus className={inputCls} placeholder="Budi Santoso" />
-        </Field>
-
-        <Field label="Kontak" hint="Telepon atau email">
-          <input name="member_contact" className={inputCls} placeholder="0812-…" />
-        </Field>
-
-        <Field label="Ditagihkan ke" hint="Opsional — kalau dibayar perusahaan">
-          <input name="company_name" className={inputCls} placeholder="PT Contoh Nusantara" />
-        </Field>
-
-        <Field label="Paket" className="sm:col-span-2" hint="Entitlement disalin dari paket saat disimpan, dan tidak ikut berubah kalau paketnya nanti diubah">
-          <select name="plan_id" defaultValue="" className={inputCls}>
+        <Field label="Paket" className="sm:col-span-2">
+          <select name="plan_id" defaultValue={sellable[0]?.id ?? ""} className={inputCls}>
             <option value="">— tanpa paket —</option>
-            {plans.map((p) => (
+            {sellable.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} · Rp{p.price.toLocaleString("id-ID")}/{p.period === "yearly" ? "tahun" : "bulan"}
               </option>
             ))}
           </select>
         </Field>
-
         <Field label="Mulai">
           <input type="date" name="starts_on" required className={inputCls} />
         </Field>
         <Field label="Selesai">
           <input type="date" name="ends_on" required className={inputCls} />
         </Field>
-
         <Field label="Harga" hint="Kosongkan untuk memakai harga paket">
           <input name="price" type="number" min="0" className={inputCls} />
         </Field>
-
-        <Field label="No. kontrak" hint="Opsional">
-          <input name="contract_ref" className={inputCls} />
-        </Field>
-
         <Field label="Status">
           <select name="status" defaultValue="pending" className={inputCls}>
             <option value="pending">Menunggu</option>
             <option value="active">Aktif</option>
           </select>
         </Field>
-
+        <Field label="Ditagihkan ke" hint="Kosongkan untuk memakai perusahaan di profil member">
+          <input name="company_name" placeholder={defaultCompany ?? ""} className={inputCls} />
+        </Field>
+        <Field label="No. kontrak" hint="Opsional">
+          <input name="contract_ref" className={inputCls} />
+        </Field>
         <Field label="Catatan" className="sm:col-span-2">
-          <textarea name="notes" rows={2} className={inputCls} />
+          <textarea name="notes" rows={2} className={areaCls} />
         </Field>
       </div>
 
-      {error && (
-        <p className="mt-4 text-sm text-[#8c3a2c] bg-[#fbeeec] border border-[#e2b3ab] rounded px-3 py-2">
-          {error}
-        </p>
-      )}
+      <ErrorNote text={error} />
 
       <div className="flex gap-3 mt-6">
-        <button
-          type="submit"
-          disabled={isPending}
-          className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60"
-        >
-          {isPending ? "Menyimpan…" : "Simpan member"}
+        <button type="submit" disabled={busy} className={pill.primarySm}>
+          {busy ? "Menyimpan…" : "Simpan membership"}
         </button>
-        <button
-          type="button"
-          onClick={() => { setOpen(false); setError(""); }}
-          className="px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas"
-        >
-          Batal
-        </button>
-      </div>
-    </form>
-  );
-}
-
-export function NewPlanForm({ siteId, allowAllSites = false }: { siteId: string; allowAllSites?: boolean }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
-  const [isPending, startTransition] = useTransition();
-
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-    const res = await createPlan(siteId, new FormData(e.currentTarget));
-    if (res?.error) { setError(res.error); return; }
-    setOpen(false);
-    startTransition(() => router.refresh());
-  }
-
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 bg-white hover:bg-canvas"
-      >
-        Tambah paket
-      </button>
-    );
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="bg-white border border-line rounded-2xl p-6 max-w-3xl mt-4 shadow-card">
-      <h3 className="text-base font-semibold text-ink mb-4">Paket baru</h3>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Field label="Nama paket" className="sm:col-span-2">
-          <input name="name" required autoFocus className={inputCls} placeholder="Virtual Office 3" />
-        </Field>
-        <Field label="Periode">
-          <select name="period" defaultValue="yearly" className={inputCls}>
-            <option value="monthly">Bulanan</option>
-            <option value="yearly">Tahunan</option>
-          </select>
-        </Field>
-
-        <Field label="Harga">
-          <input name="price" type="number" min="0" required className={inputCls} placeholder="7200000" />
-        </Field>
-        <Field label="Day pass / bulan">
-          <input name="day_passes_per_month" type="number" min="0" defaultValue={0} className={inputCls} />
-        </Field>
-        <Field label="Jam ruang rapat / bulan">
-          <input name="meeting_room_hours_per_month" type="number" min="0" step="0.5" defaultValue={0} className={inputCls} />
-        </Field>
-
-        <Field label="Diskon (%)" hint="Untuk event & ruang rapat">
-          <input name="discount_pct" type="number" min="0" max="100" defaultValue={0} className={inputCls} />
-        </Field>
-
-        <div className="sm:col-span-2 grid grid-cols-2 gap-2 pt-7">
-          <Check name="hot_desk_included" label="Hot desk termasuk" />
-          <Check name="mail_handling" label="Terima surat" />
-          <Check name="address_use" label="Alamat perusahaan" />
-          {allowAllSites && <Check name="all_sites" label="Berlaku di semua site" />}
-        </div>
-
-        <Field label="Catatan" className="sm:col-span-3">
-          <textarea name="notes" rows={2} className={inputCls} />
-        </Field>
-      </div>
-
-      {error && (
-        <p className="mt-4 text-sm text-[#8c3a2c] bg-[#fbeeec] border border-[#e2b3ab] rounded px-3 py-2">
-          {error}
-        </p>
-      )}
-
-      <div className="flex gap-3 mt-5">
-        <button
-          type="submit"
-          disabled={isPending}
-          className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60"
-        >
-          {isPending ? "Menyimpan…" : "Simpan paket"}
-        </button>
-        <button
-          type="button"
-          onClick={() => { setOpen(false); setError(""); }}
-          className="px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas"
-        >
+        <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>
           Batal
         </button>
       </div>
@@ -271,29 +446,29 @@ export function MembershipControls({
     startTransition(() => router.refresh());
   };
 
+  const sel = "text-xs border border-line-strong rounded-full px-2.5 py-1 bg-white";
   return (
     <div className="flex gap-1.5">
       <select
         value={status}
+        aria-label="Status membership"
         disabled={busy || !canStatus}
         onChange={(e) => change(() => setMembershipStatus(siteId, membershipId, e.target.value))}
-        className="text-xs border border-line-strong rounded px-1.5 py-1 bg-white"
+        className={sel}
       >
-        <option value="pending">Menunggu</option>
-        <option value="active">Aktif</option>
-        <option value="expired">Berakhir</option>
-        <option value="cancelled">Dibatalkan</option>
+        {Object.entries(MEMBERSHIP_STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
       {canPayment && (paymentStatus === "paid" ? (
         // Paid is final until refunds have a policy and a reversing journal;
         // setMembershipPayment refuses it on the server too.
-        <span className="text-xs px-1.5 py-1 text-success-ink" title="Refund membership belum didukung">Lunas</span>
+        <span className="text-xs px-1.5 py-1 font-semibold text-success-ink" title="Refund membership belum didukung">Lunas</span>
       ) : (
         <select
           value={paymentStatus}
+          aria-label="Status pembayaran"
           disabled={busy}
           onChange={(e) => change(() => setMembershipPayment(siteId, membershipId, e.target.value))}
-          className="text-xs border border-line-strong rounded px-1.5 py-1 bg-white"
+          className={sel}
         >
           {/* Memberships have no part payment: their CHECK has no 'partial'. */}
           {PAYMENT_STATUSES.filter((s) => s.value !== "refunded" && s.value !== "partial").map((s) => (
@@ -305,4 +480,153 @@ export function MembershipControls({
   );
 }
 
-export { MEMBERSHIP_STATUSES };
+// ─── Plans ──────────────────────────────────────────────────────────────────
+
+function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: boolean }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <Field label="Nama paket" className="sm:col-span-2">
+        <input name="name" required autoFocus defaultValue={plan?.name} className={inputCls} placeholder="Virtual Office 3" />
+      </Field>
+      <Field label="Periode">
+        <select name="period" defaultValue={plan?.period ?? "monthly"} className={inputCls}>
+          <option value="monthly">Bulanan</option>
+          <option value="yearly">Tahunan</option>
+        </select>
+      </Field>
+      <Field label="Harga (Rp)">
+        <input name="price" type="number" min="0" required defaultValue={plan?.price} className={inputCls} placeholder="1000000" />
+      </Field>
+      <Field label="Day pass / bulan">
+        <input name="day_passes_per_month" type="number" min="0" defaultValue={plan?.day_passes_per_month ?? 0} className={inputCls} />
+      </Field>
+      <Field label="Jam ruang rapat / bulan">
+        <input name="meeting_room_hours_per_month" type="number" min="0" step="0.5" defaultValue={plan?.meeting_room_hours_per_month ?? 0} className={inputCls} />
+      </Field>
+      <Field label="Diskon (%)" hint="Untuk event & ruang rapat">
+        <input name="discount_pct" type="number" min="0" max="100" defaultValue={plan?.discount_pct ?? 0} className={inputCls} />
+      </Field>
+      <div className="sm:col-span-2 grid grid-cols-2 gap-2 pt-7">
+        <Check name="hot_desk_included" label="Hot desk termasuk" defaultChecked={plan?.hot_desk_included} />
+        <Check name="mail_handling" label="Terima surat" defaultChecked={plan?.mail_handling} />
+        <Check name="address_use" label="Alamat perusahaan" defaultChecked={plan?.address_use} />
+        {allowAllSites && <Check name="all_sites" label="Berlaku di semua site" />}
+      </div>
+      <Field label="Catatan" className="sm:col-span-3">
+        <textarea name="notes" rows={2} defaultValue={plan?.notes ?? ""} className={areaCls} />
+      </Field>
+    </div>
+  );
+}
+
+export function NewPlanForm({ siteId, allowAllSites = false }: { siteId: string; allowAllSites?: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [, startTransition] = useTransition();
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(""); setBusy(true);
+    const res = await createPlan(siteId, new FormData(e.currentTarget));
+    setBusy(false);
+    if (res?.error) { setError(res.error); return; }
+    setOpen(false);
+    startTransition(() => router.refresh());
+  }
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={pill.primarySm}>
+        Tambah paket
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
+      <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">Paket baru</h3>
+      <PlanFields allowAllSites={allowAllSites} />
+      <ErrorNote text={error} />
+      <div className="flex gap-3 mt-5">
+        <button type="submit" disabled={busy} className={pill.primarySm}>
+          {busy ? "Menyimpan…" : "Simpan paket"}
+        </button>
+        <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>
+          Batal
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * One plan card: its summary (children) with Edit and retire/reactivate, or —
+ * while editing — the form in its place.
+ */
+export function PlanCard({ siteId, plan, editable, children }: {
+  siteId: string; plan: PlanRow; editable: boolean; children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [, startTransition] = useTransition();
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(""); setBusy(true);
+    const res = await updatePlan(siteId, plan.id, new FormData(e.currentTarget));
+    setBusy(false);
+    if ("error" in res) { setError(res.error ?? "Gagal menyimpan."); return; }
+    setEditing(false);
+    startTransition(() => router.refresh());
+  }
+
+  async function toggle() {
+    const next = plan.status === "active" ? "retired" : "active";
+    if (next === "retired" && !confirm(`Pensiunkan paket "${plan.name}"? Paket tidak bisa dipilih untuk membership baru; membership yang sudah ada tidak berubah.`)) return;
+    setBusy(true);
+    const res = await setPlanStatus(siteId, plan.id, next);
+    setBusy(false);
+    if ("error" in res) { alert(res.error); return; }
+    startTransition(() => router.refresh());
+  }
+
+  if (!editing) {
+    return (
+      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+        <div className="min-w-0">{children}</div>
+        {editable && (
+          <div className="flex gap-1.5 md:shrink-0">
+            <button type="button" onClick={() => setEditing(true)} className={smallBtn}>Edit</button>
+            <button type="button" onClick={toggle} disabled={busy} className={smallBtn}>
+              {plan.status === "active" ? "Pensiunkan" : "Jual lagi"}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit}>
+      <h3 className="text-base font-bold text-ink mb-1">Edit paket</h3>
+      <p className="text-xs text-ink-3 mb-4">
+        Perubahan berlaku untuk membership yang dibuat sesudahnya. Membership yang sudah
+        berjalan tetap memakai harga dan kuota saat dibeli.
+      </p>
+      <PlanFields plan={plan} />
+      <ErrorNote text={error} />
+      <div className="flex gap-3 mt-5">
+        <button type="submit" disabled={busy} className={pill.primarySm}>
+          {busy ? "Menyimpan…" : "Simpan paket"}
+        </button>
+        <button type="button" onClick={() => { setEditing(false); setError(""); }} className={smallBtn}>
+          Batal
+        </button>
+      </div>
+    </form>
+  );
+}

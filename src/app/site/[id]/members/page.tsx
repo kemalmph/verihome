@@ -4,8 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { listMemberships, listPlans, type MembershipRow } from "@/lib/actions/membership-actions";
-import { NewMembershipForm, NewPlanForm, MembershipControls } from "./MemberForms";
+import { listMemberships, listPlans, type PlanRow } from "@/lib/actions/membership-actions";
+import { listSiteMembers } from "@/lib/actions/site-member-actions";
+import { membershipEndsSoon } from "@/lib/coworking/taxonomy";
+import { AddMemberForm, MemberTable, NewPlanForm, PlanCard } from "./MemberForms";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +16,16 @@ const tgl = (ymd: string) =>
   new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })
     .format(new Date(`${ymd}T00:00:00+07:00`));
 
-export default async function MembersPage({ params }: { params: Promise<{ id: string }> }) {
+/**
+ * Site members: the people who belong to this site (site_members), and the
+ * plans they buy. Two tabs, one URL: ?tab=paket opens the plans.
+ */
+export default async function MembersPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const { id: param } = await params;
+  const { tab } = await searchParams;
   const access = await requireSitePage(param, "site.members.view");
   const id = access.siteId;
   const can = (p: SitePermission) => hasSitePermission(access.perms, p);
@@ -24,19 +34,25 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
   const { data: site } = await admin.from("sites").select("id, name, slug").eq("id", id).maybeSingle();
   if (!site) notFound();
 
-  const [members, plans] = await Promise.all([listMemberships(id), listPlans(id)]);
+  const [members, memberships, plans] = await Promise.all([
+    listSiteMembers(id), listMemberships(id), listPlans(id),
+  ]);
 
-  const active = members.filter((m) => m.status === "active");
-  const endingSoon = active.filter((m) => m.days_left >= 0 && m.days_left <= 30);
+  const activeMembers = members.filter((m) => m.status === "active");
+  const activeMemberships = memberships.filter((m) => m.status === "active");
+  const endingSoon = activeMemberships.filter((m) => membershipEndsSoon(m.period, m.days_left));
   // Who has not paid is billing information (site.billing); front office
   // handles members, not their payments.
   const unpaid = can("site.billing")
-    ? members.filter((m) => m.status !== "cancelled" && m.payment_status !== "paid")
+    ? memberships.filter((m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid")
     : [];
+  const showPlans = tab === "paket";
+  const base = `/site/${site.slug}/members`;
+  const memberHref = (smId: string | null) => (smId ? `${base}/${smId}` : null);
 
   return (
     <div className="flex min-h-screen bg-canvas">
-      <AppSidebar activeHref={`/site/${site.slug}/members`} />
+      <AppSidebar activeHref={base} />
       <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         <nav className="text-sm text-ink-3 mb-4">
           <Link href="/site" className="hover:underline">Site</Link>
@@ -46,203 +62,192 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
           <span className="text-ink-2">Member</span>
         </nav>
 
-        <header className="mb-8">
-          <h1 className="text-3xl font-bold text-ink">Member</h1>
-          <p className="text-ink-2 mt-1">
-            {active.length} aktif dari {members.length} · {plans.length} paket
-          </p>
+        <header className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-ink">Member</h1>
+            <p className="text-ink-2 mt-1">
+              Pengguna Cosystem yang menjadi member {site.name}, dan paket yang mereka beli.
+            </p>
+          </div>
+          <div className="flex gap-1 rounded-full bg-white border border-line p-1 w-fit" role="tablist">
+            <Link href={base} role="tab" aria-selected={!showPlans}
+              className={`rounded-full px-4 py-2 text-sm font-semibold ${!showPlans ? "bg-ink text-white" : "text-ink-3 hover:text-ink"}`}>
+              Member ({members.length})
+            </Link>
+            <Link href={`${base}?tab=paket`} role="tab" aria-selected={showPlans}
+              className={`rounded-full px-4 py-2 text-sm font-semibold ${showPlans ? "bg-ink text-white" : "text-ink-3 hover:text-ink"}`}>
+              Paket ({plans.length})
+            </Link>
+          </div>
         </header>
 
-        {(endingSoon.length > 0 || unpaid.length > 0) && (
-          <section className="mb-8 bg-white border border-line rounded-2xl shadow-card overflow-hidden">
-            <h2 className="px-5 py-3 bg-[#efeae8] text-sm font-semibold text-ink">Perlu tindakan</h2>
-            <ul className="divide-y divide-[#e8e3e0] text-sm">
-              {endingSoon.map((m) => (
-                <li key={`e-${m.id}`} className="px-5 py-3 flex items-start gap-3">
-                  <span className="mt-1.5 w-2 h-2 rounded-full shrink-0 bg-[#d79a2b]" />
-                  <span className="text-ink-2">
-                    {m.holder} — membership berakhir {tgl(m.ends_on)}, {m.days_left} hari lagi
-                  </span>
-                </li>
-              ))}
-              {unpaid.map((m) => (
-                <li key={`u-${m.id}`} className="px-5 py-3 flex items-start gap-3">
-                  <span className="mt-1.5 w-2 h-2 rounded-full shrink-0 bg-[#c2503c]" />
-                  <span className="text-ink-2">
-                    {m.holder} — {rupiah(m.price)} belum lunas
-                    {m.company_name && ` (tagihan ke ${m.company_name})`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/* ── members ─────────────────────────────────────────────────── */}
-        <section className="bg-white border border-line rounded-2xl shadow-card overflow-x-auto mb-8">
-          <h2 className="px-5 py-3 bg-[#efeae8] text-sm font-semibold text-ink">
-            Daftar member ({members.length})
-          </h2>
-          {members.length === 0 ? (
-            <div className="p-10 text-center">
-              <p className="text-ink font-semibold">Belum ada member</p>
-              <p className="text-ink-3 text-sm mt-1 max-w-md mx-auto">
-                Member adalah orang yang punya hubungan berjalan dengan site ini —
-                berbeda dari penyewa yang memegang satu unit untuk satu periode.
-              </p>
+        {!showPlans ? (
+          <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              <Stat label="Member aktif" value={activeMembers.length} sub={`dari ${members.length} terdaftar`} />
+              <Stat label="Membership aktif" value={activeMemberships.length} />
+              <Stat label="Segera berakhir" sub="≤ 7 hari (bulanan), ≤ 30 hari (tahunan)" value={endingSoon.length} tone={endingSoon.length ? "warn" : undefined} />
+              {can("site.billing")
+                ? <Stat label="Belum lunas" value={unpaid.length} tone={unpaid.length ? "bad" : undefined} />
+                : <Stat label="Paket dijual" value={plans.filter((p) => p.status === "active").length} />}
             </div>
-          ) : (
-            <table className="w-full text-sm min-w-max">
-              <thead className="text-left">
-                <tr className="border-b border-[#e8e3e0]">
-                  <Th>Member</Th><Th>Paket</Th><Th>Periode</Th>
-                  <Th className="text-right">Harga</Th><Th>Kuota bulan ini</Th><Th>Status</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((m) => (
-                  <Row key={m.id} m={m} siteId={site.id}
-                    canStatus={can("site.members")} canPayment={can("site.billing")} />
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
 
-        {can("site.members") && (
-          <div className="mb-10">
-            <NewMembershipForm siteId={site.id} plans={plans} />
-          </div>
+            {(endingSoon.length > 0 || unpaid.length > 0) && (
+              <details className="mb-6 bg-white border border-line rounded-2xl shadow-card overflow-hidden">
+                <summary className="px-5 py-3 bg-cream-2 text-sm font-semibold text-ink cursor-pointer">
+                  Perlu tindakan ({endingSoon.length + unpaid.length})
+                </summary>
+                <ul className="divide-y divide-line text-sm">
+                  {endingSoon.map((m) => (
+                    <ActionItem key={`e-${m.id}`} tone="warn" href={memberHref(m.site_member_id)}>
+                      {m.holder} — membership {m.membership_code} berakhir {tgl(m.ends_on)}, {m.days_left} hari lagi
+                    </ActionItem>
+                  ))}
+                  {unpaid.map((m) => (
+                    <ActionItem key={`u-${m.id}`} tone="bad" href={memberHref(m.site_member_id)}>
+                      {m.holder} — {m.membership_code}, {rupiah(m.price)} belum lunas
+                      {m.company_name && ` (tagihan ke ${m.company_name})`}
+                    </ActionItem>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {can("site.members") && (
+              <div className="mb-6">
+                <AddMemberForm siteId={site.id} siteSlug={site.slug} />
+              </div>
+            )}
+
+            <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden">
+              <MemberTable siteSlug={site.slug} members={members} />
+            </section>
+
+            <LegacyMemberships rows={memberships.filter((m) => !m.site_member_id)} />
+          </>
+        ) : (
+          <PlansTab
+            siteId={site.id}
+            plans={plans}
+            canEdit={can("site.catalog")}
+            globalCatalog={access.actor.global.includes("site.catalog")}
+          />
         )}
-
-        {/* ── plans ───────────────────────────────────────────────────── */}
-        <section className="bg-white border border-line rounded-2xl shadow-card overflow-x-auto">
-          <h2 className="px-5 py-3 bg-[#efeae8] text-sm font-semibold text-ink">
-            Paket ({plans.length})
-          </h2>
-          {plans.length === 0 ? (
-            <p className="p-8 text-center text-ink-3 text-sm">
-              Belum ada paket. Paket Virtual Office 1/2/3 cocok dimasukkan di sini.
-            </p>
-          ) : (
-            <table className="w-full text-sm min-w-max">
-              <thead className="text-left">
-                <tr className="border-b border-[#e8e3e0]">
-                  <Th>Paket</Th><Th className="text-right">Harga</Th>
-                  <Th className="text-right">Day pass</Th><Th className="text-right">Jam rapat</Th>
-                  <Th className="text-right">Diskon</Th><Th>Lain-lain</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {plans.map((p) => (
-                  <tr key={p.id} className="border-b border-[#f0ecea] last:border-0">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-ink">{p.name}</div>
-                      <div className="text-xs text-ink-3">
-                        {p.site_id === null ? "semua site" : "site ini"} · {p.period === "yearly" ? "tahunan" : "bulanan"}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-ink-2">{rupiah(p.price)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-ink-2">{p.day_passes_per_month || "—"}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-ink-2">{p.meeting_room_hours_per_month || "—"}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-ink-2">{p.discount_pct ? `${p.discount_pct}%` : "—"}</td>
-                    <td className="px-4 py-3 text-xs text-ink-3">
-                      {[p.hot_desk_included && "hot desk", p.mail_handling && "surat", p.address_use && "alamat"]
-                        .filter(Boolean).join(" · ") || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {can("site.catalog") && (
-            <div className="px-5 py-3 border-t border-[#e8e3e0]">
-              {/* A plan for every site is a global decision (createPlan enforces it). */}
-              <NewPlanForm siteId={site.id} allowAllSites={access.actor.global.includes("site.catalog")} />
-            </div>
-          )}
-        </section>
-
-        <p className="text-xs text-ink-3 mt-6 max-w-3xl">
-          Kuota dihitung dari booking yang menunjuk membership ini, dalam bulan
-          berjalan waktu Jakarta — bukan saldo yang disimpan, supaya tidak bisa
-          berbeda dari bookingnya. Penandaan lunas di sini belum terhubung ke buku
-          besar: iuran setahun dibayar di muka adalah kewajiban 12 bulan, dan cara
-          mengakuinya masih perlu diputuskan.
-        </p>
       </main>
     </div>
   );
 }
 
-function Th({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function Stat({ label, value, sub, tone }: { label: string; value: number; sub?: string; tone?: "warn" | "bad" }) {
+  const color = tone === "bad" ? "text-red-700" : tone === "warn" ? "text-amber-600" : "text-ink";
   return (
-    <th className={`px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3 ${className}`}>
-      {children}
-    </th>
-  );
-}
-
-function Row({ m, siteId, canStatus, canPayment }: {
-  m: MembershipRow; siteId: string; canStatus: boolean; canPayment: boolean;
-}) {
-  return (
-    <tr className="border-b border-[#f0ecea] last:border-0 hover:bg-[#faf9f8]">
-      <td className="px-4 py-3">
-        <div className="font-medium text-ink">{m.holder}</div>
-        <div className="text-xs text-ink-3">
-          {m.membership_code}
-          {m.company_name && ` · ditagih ke ${m.company_name}`}
-          {m.member_contact && ` · ${m.member_contact}`}
-        </div>
-      </td>
-      <td className="px-4 py-3 text-ink-2">{m.plan_name ?? "—"}</td>
-      <td className="px-4 py-3 text-ink-2">
-        {tgl(m.starts_on)} – {tgl(m.ends_on)}
-        <div className="text-xs text-ink-3">
-          {m.days_left >= 0 ? `${m.days_left} hari lagi` : `lewat ${Math.abs(m.days_left)} hari`}
-        </div>
-      </td>
-      <td className="px-4 py-3 text-right tabular-nums text-ink-2">{rupiah(m.price)}</td>
-      <td className="px-4 py-3">
-        <Quota used={m.used_hours} total={m.meeting_room_hours_per_month} unit="jam rapat" />
-        <Quota used={m.used_passes} total={m.day_passes_per_month} unit="day pass" />
-        {m.meeting_room_hours_per_month === 0 && m.day_passes_per_month === 0 && (
-          <span className="text-xs text-ink-3">tanpa kuota</span>
-        )}
-      </td>
-      <td className="px-4 py-3">
-        <MembershipControls
-          siteId={siteId}
-          membershipId={m.id}
-          status={m.status}
-          paymentStatus={m.payment_status}
-          canStatus={canStatus}
-          canPayment={canPayment}
-        />
-      </td>
-    </tr>
-  );
-}
-
-function Quota({ used, total, unit }: { used: number; total: number; unit: string }) {
-  if (total === 0) return null;
-  const over = used > total;
-  const pct = Math.min(100, Math.round((used / total) * 100));
-  return (
-    <div className="mb-1 last:mb-0">
-      <div className="flex justify-between text-xs mb-0.5">
-        <span className="text-ink-3">{unit}</span>
-        <span className={over ? "text-[#8c3a2c] font-medium" : "text-ink-2 tabular-nums"}>
-          {used} / {total}
-        </span>
-      </div>
-      <div className="w-28 bg-line h-1.5 rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full ${over ? "bg-[#c2503c]" : "bg-brand"}`}
-          style={{ width: `${over ? 100 : pct}%` }}
-        />
-      </div>
+    <div className="bg-white border border-line rounded-2xl shadow-card px-4 py-3 min-w-0">
+      <div className="text-xs font-semibold text-ink-3">{label}</div>
+      <div className={`text-2xl font-extrabold tracking-[-0.03em] tabular-nums ${color}`}>{value}</div>
+      {sub && <div className="text-xs text-ink-3">{sub}</div>}
     </div>
+  );
+}
+
+function ActionItem({ tone, href, children }: { tone: "warn" | "bad"; href: string | null; children: React.ReactNode }) {
+  return (
+    <li className="px-5 py-3 flex items-start gap-3">
+      <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${tone === "bad" ? "bg-red-700" : "bg-amber-600"}`} />
+      {href
+        ? <Link href={href} className="text-ink-2 hover:underline">{children}</Link>
+        : <span className="text-ink-2">{children}</span>}
+    </li>
+  );
+}
+
+/**
+ * Memberships written before site_members existed name a person by typing
+ * only. They still count and still work for bookings; they are listed so
+ * nobody wonders where they went.
+ */
+function LegacyMemberships({ rows }: { rows: Awaited<ReturnType<typeof listMemberships>> }) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="mt-6 bg-white border border-line rounded-2xl shadow-card overflow-hidden">
+      <h2 className="px-5 py-3 bg-canvas text-sm font-semibold text-ink">
+        Membership tanpa akun ({rows.length})
+      </h2>
+      <p className="px-5 pt-3 text-xs text-ink-3">
+        Dibuat sebelum member wajib berupa akun Cosystem. Untuk mengaitkannya, tambahkan
+        orangnya sebagai member lalu buat membership berikutnya dari profilnya.
+      </p>
+      <ul className="divide-y divide-line text-sm">
+        {rows.map((m) => (
+          <li key={m.id} className="px-5 py-3">
+            <span className="font-medium text-ink">{m.holder}</span>
+            <span className="text-ink-3"> · {m.membership_code} · {m.plan_name ?? "tanpa paket"} · {tgl(m.starts_on)} – {tgl(m.ends_on)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
+  siteId: string; plans: PlanRow[]; canEdit: boolean; globalCatalog: boolean;
+}) {
+  const ordered = [...plans].sort((a, b) =>
+    (a.status === b.status ? 0 : a.status === "active" ? -1 : 1) || a.price - b.price);
+  return (
+    <>
+      {canEdit && (
+        <div className="mb-6">
+          {/* A plan for every site is a global decision (createPlan enforces it). */}
+          <NewPlanForm siteId={siteId} allowAllSites={globalCatalog} />
+        </div>
+      )}
+
+      {ordered.length === 0 ? (
+        <div className="bg-white border border-line rounded-2xl shadow-card p-10 text-center text-sm text-ink-3">
+          Belum ada paket. Paket Virtual Office 1/2/3 cocok dimasukkan di sini.
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {ordered.map((p) => {
+            // A plan sold at every site is changed only by someone whose
+            // catalog permission is global (updatePlan enforces it).
+            const editable = canEdit && (p.site_id !== null || globalCatalog);
+            return (
+              <li key={p.id} data-plan={p.name}
+                className={`bg-white border border-line rounded-2xl shadow-card px-5 py-4 ${p.status === "retired" ? "opacity-70" : ""}`}>
+                <PlanCard siteId={siteId} plan={p} editable={editable}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-[17px] font-bold tracking-[-0.02em] text-ink">{p.name}</h3>
+                      {p.status === "retired"
+                        ? <span className="text-xs rounded-full bg-canvas text-ink-3 px-2.5 py-0.5 font-semibold">Tidak dijual</span>
+                        : <span className="text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-0.5 font-semibold">Dijual</span>}
+                      <span className="text-xs rounded-full bg-cream text-ink-2 px-2.5 py-0.5">
+                        {p.site_id === null ? "Semua site" : "Site ini"}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink whitespace-nowrap">
+                      {rupiah(p.price)}
+                      <span className="text-sm font-semibold text-ink-3"> / {p.period === "yearly" ? "tahun" : "bulan"}</span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                      {[
+                        p.day_passes_per_month ? `${p.day_passes_per_month} day pass/bln` : null,
+                        p.meeting_room_hours_per_month ? `${p.meeting_room_hours_per_month} jam rapat/bln` : null,
+                        p.discount_pct ? `diskon ${p.discount_pct}%` : null,
+                        p.hot_desk_included ? "hot desk" : null,
+                        p.mail_handling ? "terima surat" : null,
+                        p.address_use ? "alamat perusahaan" : null,
+                      ].filter(Boolean).map((t) => (
+                        <span key={t} className="rounded-full bg-cream border border-line px-2.5 py-1 text-ink-2">{t}</span>
+                      ))}
+                    </div>
+                    {p.notes && <p className="mt-2 text-sm text-ink-3">{p.notes}</p>}
+                </PlanCard>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }
