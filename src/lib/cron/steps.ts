@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * The four daily jobs, each reporting what it actually did.
+ * The daily jobs, each reporting what it actually did.
  *
  * The old endpoints returned `{ expired: 0 }` whether nothing was due or every
  * row had failed — a total failure and a quiet night produced identical output,
@@ -94,6 +94,67 @@ export async function completeDueBookings(): Promise<StepResult> {
   return r;
 }
 
+// ── 2b. Recognise revenue for unit bookings that have been used ─────────────
+//
+// A paid meeting-room, studio or hot-desk booking sits in unearned_revenue
+// until it has happened; settle_unit_reservation_completion moves it into
+// revenue_coworking and marks the row completed, in one transaction.
+//
+// Only hourly and daily bookings, and only those whose payment was posted by
+// settle_unit_reservation_payment (a reservation_payment_received entry
+// exists). Imported leases can carry payment_status 'paid' with no ledger
+// entry behind it; completing one would release a liability that was never
+// booked and leave unearned_revenue negative.
+export async function completeDueUnitReservations(): Promise<StepResult> {
+  const admin = createAdminClient();
+  const r = empty("complete-unit-reservations");
+
+  const { data, error } = await admin
+    .from("unit_reservations")
+    .select("id, reservation_code")
+    .eq("status", "confirmed")
+    .eq("payment_status", "paid")
+    .in("letting_mode", ["hourly", "daily"])
+    .lte("ends_at", new Date().toISOString());
+
+  if (error) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: `fetch failed: ${error.message}` });
+    return r;
+  }
+
+  const ids = (data ?? []).map((x) => x.id);
+  const { data: posted, error: le } = ids.length
+    ? await admin
+        .from("ledger_entries")
+        .select("reservation_id")
+        .eq("event_type", "reservation_payment_received")
+        .in("reservation_id", ids)
+    : { data: [], error: null };
+  if (le) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: `ledger fetch failed: ${le.message}` });
+    return r;
+  }
+  const paidInLedger = new Set((posted ?? []).map((p) => p.reservation_id as string));
+  const due = (data ?? []).filter((x) => paidInLedger.has(x.id));
+  const skipped = (data ?? []).filter((x) => !paidInLedger.has(x.id)).map((x) => x.reservation_code ?? x.id);
+
+  r.candidates = due.length;
+  for (const x of due) {
+    const { error: e } = await admin.rpc("settle_unit_reservation_completion", {
+      p_reservation_id: x.id, p_actor: null,
+    });
+    if (e) { r.failed++; r.errors.push({ id: x.reservation_code ?? x.id, error: e.message }); }
+    else r.succeeded++;
+  }
+
+  // Paid on the row but not in the ledger: left alone, and named, so someone
+  // looks at it rather than it vanishing from every report.
+  if (skipped.length) r.notes = { paid_without_ledger_entry: skipped };
+  return r;
+}
+
 // ── 3. Reminders ────────────────────────────────────────────────────────────
 export async function sendDueReminders(): Promise<StepResult> {
   const admin = createAdminClient();
@@ -169,6 +230,7 @@ export const DAILY_STEPS = [
   // booking that is already dead.
   expireStaleBookings,
   completeDueBookings,
+  completeDueUnitReservations,
   sendDueReminders,
   expireLapsedCredits,
 ] as const;

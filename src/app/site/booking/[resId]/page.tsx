@@ -9,6 +9,7 @@ import {
   unitTypeLabel, paymentStatusLabel, reservationStatusLabel, pricePeriodLabel,
 } from "@/lib/coworking/taxonomy";
 import { CancelBooking } from "./CancelBooking";
+import { MarkPaid } from "./MarkPaid";
 import { BookingItems, UtilitiesToggle } from "./BookingItems";
 import { BookingDocuments } from "./BookingDocuments";
 import { resolveReservationId } from "@/lib/coworking/resolve";
@@ -52,6 +53,10 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   // whether to offer the button.
   const cancellable = short && can("site.reservations") && !r.event_id &&
     (r.status === "pending" || r.status === "confirmed") && r.payment_status !== "paid";
+  // Same rules as markReservationPaid (which also refuses a site with an
+  // owner_id until the revenue share is decided).
+  const payable = short && can("site.billing") && !r.event_id && r.total_price > 0 &&
+    (r.status === "pending" || r.status === "confirmed") && r.payment_status !== "paid";
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -89,7 +94,12 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           )}
           {r.notes && <p className="text-sm text-ink-3 mt-1 whitespace-pre-line">{r.notes}</p>}
           </div>
-          {cancellable && <CancelBooking reservationId={r.id} label={r.reservation_code} />}
+          {(payable || cancellable) && (
+            <div className="flex flex-wrap items-start gap-2">
+              {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.total_price)} />}
+              {cancellable && <CancelBooking reservationId={r.id} label={r.reservation_code} />}
+            </div>
+          )}
         </header>
 
         {/* ── the money ───────────────────────────────────────────────── */}
