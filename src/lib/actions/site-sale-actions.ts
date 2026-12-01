@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRecordAccess, requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
+import { explainFolioError } from "@/lib/actions/folio-actions";
 
 /**
  * Walk-in sales (20261201230000): goods and services sold at the front
@@ -36,7 +37,8 @@ export interface SaleRow {
   buyer: string;
   site_member_id: string | null;
   total: number;
-  status: "unpaid" | "paid" | "void";
+  /** charged: on a member folio (20261202090000), paid through it. */
+  status: "unpaid" | "charged" | "paid" | "void";
   notes: string | null;
   created_at: string;
   paid_at: string | null;
@@ -75,6 +77,11 @@ async function refresh(siteId: string) {
  * and lines as JSON: [{ "item_id": "…", "qty": 2 }, { "bundle_id": "…", "qty": 1 }, …].
  * A bundle (20261201235000) is one line at the bundle's price; only a bundle
  * without a unit is sold here — one with a unit is a booking.
+ *
+ * folio = "member" | "group" (20261202090000) puts the sale on the member's
+ * folio, or their group's: charge_sale_to_folio posts it at once
+ * (receivable / revenue_sales) and the sale becomes 'charged'. Over the
+ * credit limit, nothing is kept.
  */
 export async function createSiteSale(siteId: string, fd: FormData) {
   return siteGuard(async () => {
@@ -133,15 +140,29 @@ export async function createSiteSale(siteId: string, fd: FormData) {
 
     // A member, if named, must belong to this site (the FK holds this too).
     const siteMemberId = txt(fd, "site_member_id");
+    const folio = txt(fd, "folio");
+    if (folio && folio !== "member" && folio !== "group") return { error: "Folio tidak dikenal." };
+    if (folio && !siteMemberId) return { error: "Pilih member untuk ditagihkan ke folio." };
+    let folioGroup: string | null = null;
     let buyer = txt(fd, "buyer_name");
     if (siteMemberId) {
       const { data: m } = await admin
-        .from("site_members").select("id, user_id")
+        .from("site_members").select("id, user_id, group_id")
         .eq("id", siteMemberId).eq("site_id", siteId).maybeSingle();
       if (!m) return { error: "Not found." };
       // site_members has two keys into users (user_id, added_by): read the person directly.
       const { data: u } = await admin.from("users").select("name, email").eq("id", m.user_id).maybeSingle();
       buyer = buyer ?? u?.name ?? u?.email ?? null;
+      if (folio === "group") {
+        if (!m.group_id) return { error: "Member ini tidak tergabung dalam grup." };
+        folioGroup = m.group_id as string;
+      }
+    }
+    if (folio) {
+      // Charging posts revenue at once: refused at a site run for someone
+      // else, like every other payment there (§20.7).
+      const { data: site } = await admin.from("sites").select("owner_id").eq("id", siteId).maybeSingle();
+      if (site?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
     }
 
     const lines: { item_id?: string; bundle_id?: string; name: string; unit: string; qty: number; sell_price: number; cost_price: number }[] = [
@@ -169,8 +190,22 @@ export async function createSiteSale(siteId: string, fd: FormData) {
       return { error: le.message };
     }
 
+    if (folio) {
+      const { error: fe } = await admin.rpc("charge_sale_to_folio", {
+        p_sale_id: sale.id,
+        p_site_member_id: folio === "member" ? siteMemberId : null,
+        p_group_id: folio === "group" ? folioGroup : null,
+        p_actor: access.actor.userId,
+      });
+      if (fe) {
+        // Nothing was posted (the function is one transaction): drop the sale.
+        await admin.from("site_sales").delete().eq("id", sale.id);
+        return { error: await explainFolioError(fe.message) };
+      }
+    }
+
     await refresh(siteId);
-    return { success: true as const, code: sale.sale_code as string, total };
+    return { success: true as const, code: sale.sale_code as string, total, folio: !!folio };
   });
 }
 

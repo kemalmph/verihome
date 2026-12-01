@@ -37,12 +37,18 @@ export type LedgerAccount =
   | "revenue_cleaning"
   | "revenue_commission"
   | "revenue_forfeited_deposit"
+  // The site-management business (§21). Posted by SQL functions only.
+  | "revenue_coworking"
+  | "revenue_membership"
+  | "revenue_sales"
+  /** Members' folios: used, not yet paid (20261202090000). */
+  | "accounts_receivable"
   | "expense_operating"
   | "equity_drawings";
 
 export type LedgerDirection = "debit" | "credit";
 
-export const ASSET_ACCOUNTS = ["cash", "commission_receivable"] as const;
+export const ASSET_ACCOUNTS = ["cash", "commission_receivable", "accounts_receivable"] as const;
 
 export const LIABILITY_ACCOUNTS = [
   "owner_payable",

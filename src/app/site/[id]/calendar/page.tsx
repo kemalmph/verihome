@@ -47,7 +47,7 @@ export default async function SiteCalendarPage({
   const members = canBook && hasSitePermission(access.perms, "site.members.view")
     ? (await listMemberships(id)).filter((m) => m.status === "active").map((m) => ({
         id: m.id, holder: m.holder, member_contact: m.member_contact, plan_name: m.plan_name,
-        starts_on: m.starts_on, ends_on: m.ends_on,
+        starts_on: m.starts_on, ends_on: m.ends_on, site_member_id: m.site_member_id,
       }))
     : [];
 

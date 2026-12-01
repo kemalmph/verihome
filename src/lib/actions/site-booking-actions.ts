@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRecordAccess, siteGuard } from "@/lib/auth/site-access";
+import { explainFolioError } from "@/lib/actions/folio-actions";
 
 /**
  * Front-office booking: a meeting room, a studio or a day at a hot desk,
@@ -129,6 +130,28 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     const tenantName = txt(fd, "tenant_name");
     if (!tenantName && !membershipId) return { error: "Nama pemesan harus diisi." };
 
+    // Pay later on a member folio (20261202090000): the member's own, or
+    // their group's. Needs a member; refused at a site run for someone else.
+    const folio = txt(fd, "folio");
+    let folioMember: string | null = null;
+    let folioGroup: string | null = null;
+    if (folio) {
+      if (folio !== "member" && folio !== "group") return { error: "Folio tidak dikenal." };
+      if (!membershipId) return { error: "Pilih member untuk ditagihkan ke folio." };
+      const { data: ms } = await admin.from("memberships").select("site_member_id, site_id").eq("id", membershipId).maybeSingle();
+      if (!ms || ms.site_id !== access.siteId || !ms.site_member_id) {
+        return { error: "Membership ini belum terhubung ke akun member, jadi belum punya folio." };
+      }
+      folioMember = ms.site_member_id as string;
+      if (folio === "group") {
+        const { data: sm } = await admin.from("site_members").select("group_id").eq("id", folioMember).maybeSingle();
+        if (!sm?.group_id) return { error: "Member ini tidak tergabung dalam grup." };
+        folioGroup = sm.group_id as string;
+      }
+      const { data: own } = await admin.from("sites").select("owner_id").eq("id", access.siteId).maybeSingle();
+      if (own?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
+    }
+
     let startsAt: string;
     let endsAt: string;
 
@@ -211,6 +234,21 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
         if (ie) return { error: `Booking tersimpan (${row.reservation_code}), tapi isi paket gagal dicatat: ${ie.message}` };
       }
     }
+    if (folio && row?.reservation_code) {
+      const { data: res } = await admin.from("unit_reservations").select("id").eq("reservation_code", row.reservation_code).single();
+      const { error: fe } = await admin.rpc("charge_reservation_to_folio", {
+        p_reservation_id: res!.id,
+        p_site_member_id: folio === "member" ? folioMember : null,
+        p_group_id: folio === "group" ? folioGroup : null,
+        p_actor: access.actor.userId,
+      });
+      if (fe) {
+        // Unpaid and new, nothing posted: take the booking back out.
+        await admin.from("unit_reservations").delete().eq("id", res!.id);
+        return { error: await explainFolioError(fe.message) };
+      }
+    }
+
     revalidatePath(`/site/${site.slug}/calendar`);
     revalidatePath(`/site/${site.slug}/dashboard`);
     return { success: true as const, code: row?.reservation_code ?? null };
@@ -343,6 +381,7 @@ async function takePayment(
     if (owed) return { error: `Melebihi sisa tagihan. Sisa: Rp${Math.round(Number(owed[1])).toLocaleString("id-ID")}.` };
     if (/invalid_amount/.test(m)) return { error: "Jumlah harus rupiah bulat lebih dari Rp0." };
     if (/paid_in_future/.test(m)) return { error: "Tanggal bayar tidak boleh di masa depan." };
+    if (/on_folio/.test(m)) return { error: "Booking ini ditagihkan ke folio member. Catat pembayarannya di folio." };
     if (/instalment_not_due/.test(m)) return { error: "Cicilan ini sudah lunas atau dibatalkan." };
     if (/instalment_amount_mismatch/.test(m)) return { error: "Cicilan dibayar sebesar nilainya." };
     if (/instalment_not_found/.test(m)) return { error: "Not found." };

@@ -282,6 +282,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select i.* from site_sale_items i join site_sales s on s.id=i.sale_id where s.site_id=$1 order by i.id", [B.id]),
       q("select * from ledger_entries where site_sale_id=$1 order by id", [B.sale]),
       q("select * from site_bundles where site_id=$1 order by id", [B.id]),
+      q("select * from folio_charges where site_id=$1 order by id", [B.id]),
+      q("select * from folio_payments where site_id=$1 order by id", [B.id]),
+      q("select id, credit_limit from site_members where site_id=$1 order by id", [B.id]),
       q("select bi.* from site_bundle_items bi join site_bundles b on b.id=bi.bundle_id where b.site_id=$1 order by bi.id", [B.id]),
     ]);
     return JSON.stringify(parts);
@@ -373,6 +376,14 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createSiteSale(A, member B)", "createSiteSale", [A.id, F({ site_member_id: B.sm, lines: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
     ["settleSiteSale(saleB)", "settleSiteSale", [B.sale]],
     ["listBundles(B)", "listBundles", [B.id]],
+    ["getFolio(B, smB)", "getFolio", [B.id, { kind: "member", id: B.sm }]],
+    ["getFolio(A, smB)", "getFolio", [A.id, { kind: "member", id: B.sm }]],
+    ["listFolios(B)", "listFolios", [B.id]],
+    ["recordFolioPayment(B, smB)", "recordFolioPayment", [B.id, F({ holder_kind: "member", holder_id: B.sm, amount: "1000" })]],
+    ["recordFolioPayment(A, smB)", "recordFolioPayment", [A.id, F({ holder_kind: "member", holder_id: B.sm, amount: "1000" })]],
+    ["setCreditLimit(B, smB)", "setCreditLimit", [B.id, F({ holder_kind: "member", holder_id: B.sm, credit_limit: "1" })]],
+    ["setCreditLimit(A, smB)", "setCreditLimit", [A.id, F({ holder_kind: "member", holder_id: B.sm, credit_limit: "1" })]],
+    ["createSiteSale(A, folio smB)", "createSiteSale", [A.id, F({ site_member_id: B.sm, folio: "member", lines: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
     ["createBundle(B)", "createBundle", [B.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
     ["createBundle(A, item B)", "createBundle", [A.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
     ["createBundle(A, unit B)", "createBundle", [A.id, F({ name: "HACK", price: "1", unit_id: B.room, unit_qty: "1", components: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
@@ -413,7 +424,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
   const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
-    `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`];
+    `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`,
+    `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -495,6 +507,12 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["listSiteSales", [A.id], ["site.reservations", "site.billing"]],
     // Bundles. No name: validation after the guard, nothing written.
     ["listBundles", [A.id], ["site.reservations", "site.catalog"]],
+    // Folios. Nothing owed on A's member: an allowed payment is refused after
+    // the guard and writes nothing; the limit is cleared (null), as it was.
+    ["getFolio", [A.id, { kind: "member", id: A.sm }], ["site.billing", "site.members"]],
+    ["listFolios", [A.id], ["site.billing", "site.members"]],
+    ["recordFolioPayment", [A.id, F({ holder_kind: "member", holder_id: A.sm, amount: "1000" })], ["site.billing"]],
+    ["setCreditLimit", [A.id, F({ holder_kind: "member", holder_id: A.sm, credit_limit: "" })], ["site.billing"]],
     ["createBundle", [A.id, F({ price: "1" })], ["site.catalog"]],
     ["setBundleStatus", [A.goodsBundle, "bogus"], ["site.catalog"]],
     ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],
@@ -542,6 +560,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     [`/site/${A.slug}/finance`, ["site.billing"]],
     [`/site/${A.slug}/staff`, ["site.staff"]],
     [`/site/${A.slug}/prices`, ["site.units", "site.catalog"]],
+    [`/site/${A.slug}/folio`, ["site.billing", "site.members"]],
+    [`/site/${A.slug}/folio/m-${A.sm}`, ["site.billing", "site.members"]],
     [`/site/booking/${A.code}`, ["site.reservations.view"]],
   ];
   for (const [p, need] of PAGES) {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { FolioLink } from "../../folio/FolioLink";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission, type SitePermission } from "@/lib/auth/site-permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -56,6 +57,10 @@ export default async function SiteMemberPage({ params, searchParams }: {
           <h1 className="text-3xl font-bold text-ink">{member.name ?? member.email}</h1>
           <StatusChip active={member.status === "active"} />
         </header>
+
+        {(can("site.billing") || can("site.members")) && (
+          <FolioLink siteId={site.id} siteSlug={site.slug} holder={{ kind: "member", id: member.id }} />
+        )}
 
         {baru && (
           <p className="mb-6 text-sm text-success-ink bg-success-soft border border-success-line rounded-xl px-4 py-3">

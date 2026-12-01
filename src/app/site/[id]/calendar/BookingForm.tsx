@@ -43,6 +43,10 @@ export interface BookingMember {
   plan_name: string | null;
   starts_on: string;
   ends_on: string;
+  /** Linked to a member account: the booking can go on their folio (20261202090000). */
+  site_member_id?: string | null;
+  /** The member's group, for "folio perusahaan". */
+  group_name?: string | null;
 }
 
 /** A bundle with a unit: fixes the unit, the length and the price (20261201235000). */
@@ -100,6 +104,8 @@ export function NewBookingForm({
   const [seats, setSeats] = useState(1);
   const [memberId, setMemberId] = useState("");
   const [bundleId, setBundleId] = useState("");
+  const [folio, setFolio] = useState<"" | "member" | "group">("");
+  const chosen = members.find((m) => m.id === memberId) ?? null;
 
   const bundle = bundles.find((b) => b.id === bundleId) ?? null;
   const unit = units.find((u) => u.id === (bundle?.unit_id ?? unitId)) ?? null;
@@ -237,7 +243,7 @@ export function NewBookingForm({
               name="membership_id"
               value={memberId}
               required={unit?.requires_membership}
-              onChange={(e) => setMemberId(e.target.value)}
+              onChange={(e) => { setMemberId(e.target.value); setFolio(""); }}
               className={inputCls}
             >
               <option value="">{unit?.requires_membership ? "— pilih member —" : "— bukan member —"}</option>
@@ -246,6 +252,17 @@ export function NewBookingForm({
                   {m.holder}{m.plan_name ? ` · ${m.plan_name}` : ""} · s/d {m.ends_on}
                 </option>
               ))}
+            </select>
+          </Field>
+        )}
+
+        {chosen?.site_member_id && (
+          <Field label="Pembayaran" className="sm:col-span-2"
+            hint={folio ? "Masuk folio sebagai tagihan tertunda; jadi tagihan saat ruangan selesai dipakai." : undefined}>
+            <select name="folio" value={folio} onChange={(e) => setFolio(e.target.value as typeof folio)} className={inputCls}>
+              <option value="">Belum lunas — dibayar di halaman booking</option>
+              <option value="member">Tagihkan ke folio member (bayar belakangan)</option>
+              {chosen.group_name && <option value="group">Tagihkan ke folio perusahaan: {chosen.group_name}</option>}
             </select>
           </Field>
         )}

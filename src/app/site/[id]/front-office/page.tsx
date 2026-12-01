@@ -84,10 +84,12 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
 
   const activeMembers = members
     .filter((m) => m.status === "active")
-    .map((m) => ({ id: m.id, label: [m.name ?? m.email ?? "—", m.company_name].filter(Boolean).join(" · ") }));
+    .map((m) => ({ id: m.id, label: [m.name ?? m.email ?? "—", m.company_name].filter(Boolean).join(" · "), group_name: m.group?.name ?? null }));
+  const groupOf = new Map(members.map((m) => [m.id, m.group?.name ?? null]));
   const bookingMembers = memberships.filter((m) => m.status === "active").map((m) => ({
     id: m.id, holder: m.holder, member_contact: m.member_contact, plan_name: m.plan_name,
     starts_on: m.starts_on, ends_on: m.ends_on,
+    site_member_id: m.site_member_id, group_name: m.site_member_id ? groupOf.get(m.site_member_id) ?? null : null,
   }));
   const unitName = (uid: string) => units.find((u) => u.id === uid)?.name ?? "—";
 
@@ -269,9 +271,11 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
   );
 }
 
-function SaleStatus({ status }: { status: "unpaid" | "paid" | "void" }) {
+function SaleStatus({ status }: { status: "unpaid" | "charged" | "paid" | "void" }) {
   const [cls, label] = status === "paid"
     ? ["bg-success-soft text-success-ink", "Lunas"]
+    : status === "charged"
+      ? ["bg-brand-soft text-brand-ink", "Di folio"]
     : status === "void"
       ? ["bg-canvas text-ink-3", "Dibatalkan"]
       : ["bg-amber-50 text-amber-900 border border-amber-200", "Belum lunas"];

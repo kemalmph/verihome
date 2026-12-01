@@ -15,6 +15,7 @@ import { Payments } from "./Payments";
 import { BookingItems, UtilitiesToggle } from "./BookingItems";
 import { BookingDocuments } from "./BookingDocuments";
 import { resolveReservationId } from "@/lib/coworking/resolve";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,14 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 
   const catalog = can("site.reservations") || can("site.catalog") ? await listItems(r.site_id) : [];
 
+  // On a member folio (20261202090000): paid through the folio, not here.
+  const { data: folioCharge } = await createAdminClient()
+    .from("folio_charges").select("status, site_member_id, group_id, paid_amount, amount")
+    .eq("reservation_id", r.id).neq("status", "void").maybeSingle();
+  const folioHref = folioCharge
+    ? `/site/${r.site_slug}/folio/${folioCharge.site_member_id ? `m-${folioCharge.site_member_id}` : `g-${folioCharge.group_id}`}`
+    : null;
+
   // A short booking (per hour / per day) versus a contract (per month /
   // lease). The money reads differently: a total and a rate per hour or day,
   // not a contract value and a monthly rate.
@@ -60,12 +69,12 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   // Taking money: any reservation with a price and a balance, short or
   // contract, still running or (a short one) already used. The server also
   // refuses a site with an owner_id until the revenue share is decided.
-  const canTakeMoney = can("site.billing") && !r.event_id && r.total_price > 0 &&
+  const canTakeMoney = !folioCharge && can("site.billing") && !r.event_id && r.total_price > 0 &&
     (active || (short && r.status === "completed"));
   const payable = canTakeMoney && r.outstanding > 0;
   // Money in on a booking that has not happened yet: finance can cancel it
   // with a refund (cancelPaidReservation applies the same rules).
-  const refundable = short && can("site.billing") && !r.event_id && active &&
+  const refundable = !folioCharge && short && can("site.billing") && !r.event_id && active &&
     (r.payment_status === "paid" || r.payment_status === "partial");
 
   return (
@@ -103,6 +112,12 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             </p>
           )}
           {r.notes && <p className="text-sm text-ink-3 mt-1 whitespace-pre-line">{r.notes}</p>}
+          {folioCharge && folioHref && (
+            <p className="text-sm mt-2 inline-flex flex-wrap items-center gap-2 rounded-full bg-brand-soft text-brand-ink px-3 py-1" data-on-folio>
+              Ditagihkan ke folio · {folioCharge.status === "pending" ? "tertunda sampai dipakai" : folioCharge.status === "paid" ? "lunas" : "terutang"} ·{" "}
+              <Link href={folioHref} className="font-semibold underline">Lihat folio</Link>
+            </p>
+          )}
           {r.refunded !== null && (
             <p className="text-sm text-[#8c3a2c] mt-2">
               Dibatalkan setelah lunas · dikembalikan {rupiah(r.refunded)}
