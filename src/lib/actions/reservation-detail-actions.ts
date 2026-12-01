@@ -59,6 +59,9 @@ export interface ReservationDetail {
   tenant_contact: string | null;
   notes: string | null;
   event_id: string | null;
+  /** From the ledger, when a paid booking was cancelled: what went back, what was kept. */
+  refunded: number | null;
+  fee_kept: number | null;
   starts_at: string;
   ends_at: string;
   status: string;
@@ -139,6 +142,19 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
   // need site.documents.
   const docs = (docRows ?? []).filter((d) => canSeeDocumentKind(access.perms, d.kind));
 
+  // A paid booking that was cancelled: the refund and any fee kept live in
+  // the ledger, not on the row, so they are read from there.
+  const { data: refundLegs } = await admin
+    .from("ledger_entries")
+    .select("account, direction, amount")
+    .eq("reservation_id", reservationId)
+    .eq("event_type", "reservation_refund_issued");
+  const legs = refundLegs ?? [];
+  const sumOf = (account: string) =>
+    legs.filter((l) => l.account === account && l.direction === "credit").reduce((n, l) => n + Number(l.amount), 0);
+  const refunded = legs.length ? sumOf("cash") : null;
+  const fee_kept = legs.length ? sumOf("revenue_coworking") : null;
+
   const cogs = items.reduce((n, i) => n + i.qty * i.cost_price, 0);
   const item_sales = items.reduce((n, i) => n + i.qty * i.sell_price, 0);
   const total = Number(r.total_price);
@@ -158,6 +174,8 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     tenant_contact: r.tenant_contact ?? null,
     notes: r.notes ?? null,
     event_id: r.event_id ?? null,
+    refunded,
+    fee_kept,
     starts_at: r.starts_at,
     ends_at: r.ends_at,
     status: r.status,

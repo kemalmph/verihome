@@ -99,6 +99,38 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Pembatalan booking yang sudah lunas, dengan pengembalian dana** (1 Des,
+  permintaan owner). **PR #30**.
+  - **Migration `20261201150000_unit_reservation_refund.sql`** — **sudah di
+    produksi** (diterapkan lewat `apply_migration` sebelum merge). Fungsi baru
+    `settle_unit_reservation_cancellation(id, refund, actor, reason)`: satu
+    transaksi; pendapatan diterima di muka didebit sebesar total, kas
+    dikredit sebesar uang yang dikembalikan, sisanya dikredit ke
+    `revenue_coworking` sebagai biaya pembatalan. Default: kembali penuh.
+    Kembali sebagian → status `refunded`; kembali Rp0 → tetap `paid`.
+    Menolak: belum lunas, sudah selesai (pendapatan sudah diakui), sudah batal,
+    jumlah < 0 atau > total, dan baris "lunas" tanpa jurnal pembayaran.
+    Jurnal `reservation_refund_issued` (sudah ada di CHECK, baru sekarang
+    dipakai) dimasukkan ke indeks `ledger_once_per_reservation`, jadi
+    pengembalian ganda ditolak database.
+  - Tombol **Batalkan & kembalikan dana** di halaman booking (izin
+    `site.billing`; `cancelPaidReservation`): jumlah dikembalikan (default
+    penuh), alasan (masuk ke deskripsi jurnal), ringkasan "dikembalikan · biaya
+    batal ditahan" sebelum simpan, konfirmasi "catat setelah uangnya benar-benar
+    dikembalikan". Setelah batal, halaman menampilkan nominal yang dikembalikan
+    dan biaya yang ditahan, dibaca dari buku besar.
+  - Warna merah di komponen baru booking (BookingForm, MarkPaid,
+    CancelBooking, RefundCancel) diganti dari hex ke `red-50/200/700`, sesuai
+    `DESIGN.md`.
+  - Tes: `test-unit-reservations` 71/0 (15 baru: penuh, sebagian, Rp0,
+    alasan, semua penolakan, indeks once-only menolak posting ganda);
+    `test-front-office-booking` 46/0 (front office tidak melihat tombolnya,
+    finance mengembalikan Rp450.000 dari Rp600.000 lewat HP, jurnal tiga
+    kaki); `test-site-isolation` 1032/0; `test-coworking-admin`,
+    `test-coworking-extras-ui`, `test-members-ui`, `test-staff-permissions`,
+    `test-memberships-and-events`, `test-membership-ledger` — 0 gagal setelah
+    `db reset`.
+
 - **Tandai lunas booking + pengakuan pendapatan otomatis** (1 Des,
   permintaan owner). **PR #29**. Tanpa migration: dua fungsi database yang
   sudah ada dan teruji sejak 21 Nov akhirnya dipanggil aplikasi.

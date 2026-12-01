@@ -10,6 +10,7 @@ import {
 } from "@/lib/coworking/taxonomy";
 import { CancelBooking } from "./CancelBooking";
 import { MarkPaid } from "./MarkPaid";
+import { RefundCancel } from "./RefundCancel";
 import { BookingItems, UtilitiesToggle } from "./BookingItems";
 import { BookingDocuments } from "./BookingDocuments";
 import { resolveReservationId } from "@/lib/coworking/resolve";
@@ -57,6 +58,10 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   // owner_id until the revenue share is decided).
   const payable = short && can("site.billing") && !r.event_id && r.total_price > 0 &&
     (r.status === "pending" || r.status === "confirmed") && r.payment_status !== "paid";
+  // A paid booking that has not happened yet: finance can cancel it with a
+  // refund (cancelPaidReservation applies the same rules server-side).
+  const refundable = short && can("site.billing") && !r.event_id &&
+    (r.status === "pending" || r.status === "confirmed") && r.payment_status === "paid";
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -93,11 +98,18 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             </p>
           )}
           {r.notes && <p className="text-sm text-ink-3 mt-1 whitespace-pre-line">{r.notes}</p>}
+          {r.refunded !== null && (
+            <p className="text-sm text-[#8c3a2c] mt-2">
+              Dibatalkan setelah lunas · dikembalikan {rupiah(r.refunded)}
+              {r.fee_kept ? ` · biaya batal ditahan ${rupiah(r.fee_kept)}` : ""}
+            </p>
+          )}
           </div>
-          {(payable || cancellable) && (
+          {(payable || cancellable || refundable) && (
             <div className="flex flex-wrap items-start gap-2">
               {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.total_price)} />}
               {cancellable && <CancelBooking reservationId={r.id} label={r.reservation_code} />}
+              {refundable && <RefundCancel reservationId={r.id} label={r.reservation_code} total={r.total_price} />}
             </div>
           )}
         </header>

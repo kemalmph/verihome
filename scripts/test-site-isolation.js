@@ -305,6 +305,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createSiteReservation(A, roomB)", "createSiteReservation", [A.id, F({ unit_id: B.room, tenant_name: "HACK", date: "2031-02-01", start_time: "10:00", end_time: "11:00" })]],
     ["cancelSiteReservation(shortB)", "cancelSiteReservation", [B.shortRes]],
     ["markReservationPaid(shortB)", "markReservationPaid", [B.shortRes]],
+    ["cancelPaidReservation(shortB)", "cancelPaidReservation", [B.shortRes, F({ refund_amount: "0" })]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
     ["setEventStatus(B, eB)", "setEventStatus", [B.id, B.event, "cancelled"]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
@@ -386,6 +387,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // Site A has an owner_id, so an allowed caller gets the revenue-share
     // refusal after the guard — and nothing is posted.
     ["markReservationPaid", [A.shortRes], ["site.billing"]],
+    // A's short booking is unpaid: an allowed caller gets "belum lunas" after
+    // the guard, and nothing is posted.
+    ["cancelPaidReservation", [A.shortRes, F({ refund_amount: "0" })], ["site.billing"]],
     // Missing name: reaches validation after the guard and writes nothing.
     ["createSiteReservation", [A.id, F({ unit_id: A.room, date: "2031-03-01", start_time: "10:00", end_time: "11:00" })], ["site.reservations"]],
     ["cancelSiteReservation", async () => [(await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
@@ -409,7 +413,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // Neither short booking may have reached the ledger: B's was cross-site,
   // A's sits on a site with an owner (revenue share undecided, §20.7).
   const resLedger = await q("select count(*)::int as n from ledger_entries where reservation_id = any($1::uuid[])", [[A.shortRes, B.shortRes]]);
-  check(resLedger[0].n === 0, `markReservationPaid posted nothing for A or B (${resLedger[0].n} entries)`);
+  check(resLedger[0].n === 0, `markReservationPaid / cancelPaidReservation posted nothing for A or B (${resLedger[0].n} entries)`);
   const ROUTES = [
     ["GET", `/api/admin/coworking/documents?id=${A.docContract}`, null, ["site.documents"], "GET contract A"],
     ["GET", `/api/admin/coworking/documents?id=${A.docInvoice}`, null, ["site.documents", "site.documents.view"], "GET invoice A"],
