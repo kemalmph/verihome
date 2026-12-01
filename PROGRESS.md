@@ -7,7 +7,8 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-01 · branch kerja
 `claude/serene-cannon-7hs4hh` (Sidebar site disusun ulang + halaman Front
 office, Facilities, Finance, Prices; penjualan lepas — migration
-`20261201230000_site_sales.sql` **sudah di produksi**; belum ada PR). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+`20261201230000_site_sales.sql` **sudah di produksi**; **PR #35**;
+System Reference versi 39). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -100,7 +101,8 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **Penjualan lepas (barang & jasa tanpa booking)** (1 Des, permintaan
-  owner). Branch `claude/serene-cannon-7hs4hh`, **belum ada PR**.
+  owner). **PR #35** (di-merge atas permintaan owner); branch
+  `claude/serene-cannon-7hs4hh`.
   - **Migration `20261201230000_site_sales.sql` — sudah di produksi**
     (`apply_migration`, versi tercatat `20261201145417`; sebelum diterapkan,
     CHECK akun/event dan isi `post_ledger_entries` di produksi dicocokkan
@@ -137,13 +139,18 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-members-ui` 62, `test-coworking-extras-ui` 25,
     `test-member-groups` 31, `test-staff-permissions` 612, `test-admin-nav`
     1623 — 0 gagal. `check-migration-completeness --baseline` OK.
-  - System Reference tidak diubah: §2 (dua tabel, kolom ledger), §13 (akun
-    `revenue_sales`, event baru) dan §20.7 kini tidak lengkap — disebut ke
-    owner di chat.
+  - **System Reference versi 39** (atas permintaan owner, bersama sidebar di
+    bawah): §2 (`site_sales`, `site_sale_items`, baris RLS), §3 (pemilih
+    site), §13 (`revenue_sales`, `site_sale_payment_received`, fungsi
+    settle), §16 (alamat dashboard operator), §20 lede dan §20.7, §21
+    (*The site menu* menggantikan *One sidebar group per site*, *Walk-in
+    sales*, tiga baris tabel front desk, paragraf halaman Member), masthead
+    (24 migration), footer (baris skema + catatan revisi PR #35).
 
 - **Sidebar site disusun ulang + empat halaman baru** (1 Des, permintaan
-  owner). Branch `claude/serene-cannon-7hs4hh`, **belum ada PR**. Tanpa
-  migration.
+  owner). **PR #35** (sama dengan penjualan lepas di atas); branch
+  `claude/serene-cannon-7hs4hh`. Tanpa migration. Artifact Design System
+  diperbarui (kartu SidebarNav, versi 8).
   - **Urutan owner**: di atas daftar semua site yang dikelola user (pemilih
     site, tepat satu aktif), lalu menu site aktif: Dashboard, Front office,
     Member, Facilities, Bookings & Calendar, Finance, lalu grup Back office
@@ -183,9 +190,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-admin-nav` gagal 2 di run pertama setelah reset (cek listing di
     `/admin` bergantung `default_commission_pct`, lama). `test-sidebar-collapse`
     masih gagal di kasus *pemilik* (locale, lama — lihat catatan di bawah).
-  - System Reference **tidak** diubah (read-only): §3 (grup sidebar per
-    site) dan §21 *Access per site* (sidebar per site) kini tidak cocok —
-    disebut ke owner di chat.
+  - System Reference: lihat versi 39 di entri penjualan lepas.
 
 - **Grup member — membership dikelola per grup** (1 Des, permintaan owner).
   **PR #34** (di-merge atas permintaan owner); branch
