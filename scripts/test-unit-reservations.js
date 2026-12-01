@@ -293,6 +293,85 @@ async function refused(db, sql, args = []) {
   ))[0];
   check(Number(negotiated.total_price) === 100000, "a total passed in overrides the computed one");
 
+  // ── cancelling a paid booking, with a refund (20261201150000) ─────────────
+  const legsOf = async (id, type) => (await q(
+    `select account, direction, amount::numeric as amount from ledger_entries
+      where reservation_id = $1 and event_type = $2 order by account`, [id, type]));
+  const mkPaid = async (from, to, who) => {
+    const r = (await q(
+      `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, $4)`,
+      [studio.id, S(from), S(to), who]))[0];
+    await q(`select settle_unit_reservation_payment($1)`, [r.id]);
+    return r;
+  };
+
+  // Full refund (the default): unearned released, all cash handed back.
+  const full = await mkPaid("17:00", "18:00", "Batal Penuh");
+  const fullDone = (await q(`select * from settle_unit_reservation_cancellation($1)`, [full.id]))[0];
+  check(fullDone.status === "cancelled" && fullDone.payment_status === "refunded" && !!fullDone.cancelled_at,
+    `full refund: cancelled + refunded (${fullDone.status}/${fullDone.payment_status})`);
+  const fl = await legsOf(full.id, "reservation_refund_issued");
+  check(fl.length === 2 &&
+    fl.some((l) => l.account === "unearned_revenue" && l.direction === "debit" && Number(l.amount) === 300000) &&
+    fl.some((l) => l.account === "cash" && l.direction === "credit" && Number(l.amount) === 300000),
+    `full refund posts unearned debit + cash credit of 300000 (${JSON.stringify(fl)})`);
+  const net = (await q(`select coalesce(sum(case when direction='debit' then amount else -amount end),0)::numeric as n
+                          from ledger_entries where reservation_id=$1 and account in ('cash','unearned_revenue')`, [full.id]))[0];
+  check(Number(net.n) === 0, `after a full refund cash and unearned net to zero for that booking (${net.n})`);
+  const freed = (await q(
+    `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'Pengganti')`,
+    [studio.id, S("17:00"), S("18:00")]))[0];
+  check(!!freed.id, "a cancelled paid booking frees its slot");
+
+  // Partial: 100000 back, 200000 kept as a cancellation fee → revenue now.
+  const part = await mkPaid("19:00", "20:00", "Batal Sebagian");
+  await q(`select settle_unit_reservation_cancellation($1, 100000, null, 'H-1')`, [part.id]);
+  const pl = await legsOf(part.id, "reservation_refund_issued");
+  check(pl.length === 3 &&
+    pl.some((l) => l.account === "unearned_revenue" && l.direction === "debit" && Number(l.amount) === 300000) &&
+    pl.some((l) => l.account === "cash" && l.direction === "credit" && Number(l.amount) === 100000) &&
+    pl.some((l) => l.account === "revenue_coworking" && l.direction === "credit" && Number(l.amount) === 200000),
+    `partial refund keeps the fee as revenue_coworking (${JSON.stringify(pl)})`);
+  const desc = (await q(`select description from ledger_entries where reservation_id=$1 and account='unearned_revenue' and event_type='reservation_refund_issued'`, [part.id]))[0];
+  check(/H-1/.test(desc.description), "the reason is written into the ledger description");
+
+  // Nothing back: the row stays paid, all of it becomes revenue.
+  const none = await mkPaid("21:00", "22:00", "Hangus");
+  const noneDone = (await q(`select * from settle_unit_reservation_cancellation($1, 0)`, [none.id]))[0];
+  check(noneDone.status === "cancelled" && noneDone.payment_status === "paid", "a zero refund cancels but leaves the row paid");
+  const nl = await legsOf(none.id, "reservation_refund_issued");
+  check(nl.length === 2 && !nl.some((l) => l.account === "cash"), "a zero refund posts no cash leg");
+
+  // Refusals, by name.
+  const twice = await refused(db, `select settle_unit_reservation_cancellation($1)`, [full.id]);
+  check(twice !== null && /not_cancellable/.test(twice), "cancelling twice is refused");
+  const unpaid = (await q(
+    `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'Belum Bayar')`,
+    [studio.id, S("07:00"), S("08:00")]))[0];
+  const notPaid = await refused(db, `select settle_unit_reservation_cancellation($1)`, [unpaid.id]);
+  check(notPaid !== null && /not_paid/.test(notPaid), "an unpaid booking is not refunded");
+  const tooMuch = await mkPaid("05:00", "06:00", "Kebanyakan");
+  const over = await refused(db, `select settle_unit_reservation_cancellation($1, 300001)`, [tooMuch.id]);
+  check(over !== null && /invalid_refund/.test(over), "refunding more than was paid is refused");
+  const neg = await refused(db, `select settle_unit_reservation_cancellation($1, -1)`, [tooMuch.id]);
+  check(neg !== null && /invalid_refund/.test(neg), "a negative refund is refused");
+  const ghost = (await q(
+    `insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+     values ($1, $2, 'Impor', $3::timestamptz, $4::timestamptz, 'hourly', 300000, 300000, true, 'confirmed', 'paid') returning id`,
+    [`CW-GHOST-${RUN}`, studio.id, S("23:00"), "2026-12-03T00:00:00+07:00"]))[0];
+  const noLedger = await refused(db, `select settle_unit_reservation_cancellation($1)`, [ghost.id]);
+  check(noLedger !== null && /paid_without_ledger_entry/.test(noLedger), "a 'paid' row with no payment posting is refused");
+  await q(`select settle_unit_reservation_completion($1)`, [tooMuch.id]);
+  const afterDone = await refused(db, `select settle_unit_reservation_cancellation($1)`, [tooMuch.id]);
+  check(afterDone !== null && /not_cancellable/.test(afterDone), "a completed booking cannot be cancelled (revenue already earned)");
+
+  // The once-only index, bypassing the function: a second refund leg for the
+  // same booking is refused by the database itself.
+  const dup = await refused(db,
+    `insert into ledger_entries(event_type, account, direction, amount, reservation_id, description)
+     values ('reservation_refund_issued', 'cash', 'credit', 300000, $1, 'dobel')`, [full.id]);
+  check(dup !== null && /ledger_once_per_reservation/.test(dup), `a second refund posting is refused by the once-only index (${dup})`);
+
   // ── the money ─────────────────────────────────────────────────────────────
   const payable = (await q(
     `select * from create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz)`,

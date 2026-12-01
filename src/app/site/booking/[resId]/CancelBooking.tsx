@@ -28,12 +28,12 @@ export function CancelBooking({ reservationId, label }: { reservationId: string;
         type="button"
         onClick={onCancel}
         disabled={busy}
-        className="px-4 py-2 rounded-lg border border-[#e2b3ab] text-sm text-[#8c3a2c] bg-white hover:bg-[#fbeeec] disabled:opacity-60 whitespace-nowrap"
+        className="px-4 py-2 rounded-lg border border-red-200 text-sm text-red-700 bg-white hover:bg-red-50 disabled:opacity-60 whitespace-nowrap"
       >
         {busy ? "Membatalkan…" : "Batalkan booking"}
       </button>
       {error && (
-        <p className="mt-2 text-sm text-[#8c3a2c] bg-[#fbeeec] border border-[#e2b3ab] rounded px-3 py-2">{error}</p>
+        <p className="mt-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2">{error}</p>
       )}
     </div>
   );

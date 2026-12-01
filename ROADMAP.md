@@ -140,8 +140,10 @@ fiturnya tidak dibangun di Fase 3:
     `settle_unit_reservation_payment`; cron harian
     `complete-unit-reservations` mengakui pendapatan setelah booking lewat.
     Ditolak untuk site yang punya `owner_id` sampai bagi hasil diputuskan.
-    Yang belum: pembatalan booking yang sudah lunas (butuh jurnal
-    pengembalian dana), dan pembayaran sebagian / DP;
+    ~~Pembatalan booking yang sudah lunas~~ — **terpasang 1 Des 2026**
+    ("Batalkan & kembalikan dana", `cancelPaidReservation`, migration
+    `20261201150000`): pengembalian penuh atau sebagian, sisanya jadi biaya
+    pembatalan. Yang belum: pembayaran sebagian / DP;
   - memotong kuota member (jam ruang rapat, day pass): kolom
     `unit_reservations.membership_id` dan `membership_usage()` sudah ada,
     tapi form booking belum menautkan booking ke membership;

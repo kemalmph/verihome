@@ -277,3 +277,73 @@ export async function markReservationPaid(reservationId: string) {
     return { success: true as const };
   });
 }
+
+/**
+ * Cancel a PAID front-office booking and record the refund.
+ *
+ * Permission: site.billing — money leaves the business, so it is finance's
+ * call, the same as marking it paid. (An unpaid booking is cancelled by the
+ * front desk through cancelSiteReservation.)
+ *
+ * settle_unit_reservation_cancellation does it in one transaction: the row is
+ * cancelled (and refunded, unless nothing is handed back), unearned_revenue is
+ * released, cash is credited with the refund, and whatever is kept is earned
+ * as revenue_coworking. The refund defaults to the whole amount; less is a
+ * cancellation fee. Record it once the money has actually gone back.
+ */
+export async function cancelPaidReservation(reservationId: string, fd: FormData) {
+  return siteGuard(async () => {
+    const access = await requireRecordAccess("reservation", reservationId, "site.billing");
+    const admin = createAdminClient();
+
+    const { data: r } = await admin
+      .from("unit_reservations")
+      .select("id, status, payment_status, event_id, letting_mode, total_price, lettable_units!inner(sites!inner(slug))")
+      .eq("id", reservationId)
+      .maybeSingle();
+    if (!r) return { error: "Not found." };
+
+    if (r.event_id) return { error: "Booking ini milik sebuah event. Batalkan lewat event-nya di Kalender." };
+    if (r.letting_mode !== "hourly" && r.letting_mode !== "daily") {
+      return { error: "Ini kontrak bulanan / sewa, bukan booking. Kontrak tidak dibatalkan dari sini." };
+    }
+    if (r.status === "completed") return { error: "Booking ini sudah selesai dan pendapatannya sudah diakui." };
+    if (r.status !== "pending" && r.status !== "confirmed") return { error: "Booking ini sudah tidak aktif." };
+    if (r.payment_status !== "paid") return { error: "Booking ini belum lunas. Batalkan biasa saja." };
+
+    const total = Number(r.total_price);
+    // Rupiah as typed: "150.000", "150000" and "Rp 150.000" all mean the same.
+    const raw = String(fd.get("refund_amount") ?? "").replace(/[^\d]/g, "");
+    const refund = raw === "" ? total : Number(raw);
+    if (!Number.isFinite(refund) || refund < 0 || refund > total) {
+      return { error: `Jumlah dikembalikan harus antara Rp0 dan Rp${Math.round(total).toLocaleString("id-ID")}.` };
+    }
+    const reason = String(fd.get("reason") ?? "").trim() || null;
+
+    const { error } = await admin.rpc("settle_unit_reservation_cancellation", {
+      p_reservation_id: reservationId,
+      p_refund_amount: refund,
+      p_actor: access.actor.userId,
+      p_reason: reason,
+    });
+    if (error) {
+      if (/not_cancellable/.test(error.message)) return { error: "Booking ini sudah tidak aktif." };
+      if (/not_paid/.test(error.message)) return { error: "Booking ini belum lunas. Batalkan biasa saja." };
+      if (/invalid_refund/.test(error.message)) return { error: "Jumlah dikembalikan tidak valid." };
+      if (/paid_without_ledger_entry/.test(error.message)) {
+        return { error: "Pembayaran booking ini tidak tercatat di buku besar, jadi pengembaliannya tidak bisa dijurnal. Hubungi admin keuangan." };
+      }
+      if (/ledger_once_per_reservation/.test(error.message)) return { error: "Pengembalian dana untuk booking ini sudah tercatat." };
+      return { error: error.message };
+    }
+
+    const units = r.lettable_units as unknown as { sites: { slug: string } | { slug: string }[] } | { sites: { slug: string } | { slug: string }[] }[];
+    const u = Array.isArray(units) ? units[0] : units;
+    const s = Array.isArray(u?.sites) ? u.sites[0] : u?.sites;
+    if (s?.slug) {
+      revalidatePath(`/site/${s.slug}/calendar`);
+      revalidatePath(`/site/${s.slug}/dashboard`);
+    }
+    return { success: true as const, refund, kept: total - refund };
+  });
+}

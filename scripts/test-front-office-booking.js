@@ -169,6 +169,48 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     legs.some((l) => l.account === "unearned_revenue" && l.direction === "credit" && Number(l.amount) === 600000),
     `payment posts cash debit + unearned credit of Rp600.000 (${JSON.stringify(legs)})`);
 
+  // ── cancelling a paid booking: finance refunds part, keeps a fee ──────────
+  const ahead = await one(`select * from create_unit_reservation_if_available($1, null,
+      '2031-06-01T10:00:00+07', '2031-06-01T12:00:00+07', 1, null, null, 'Batal Nanti')`, [studio.id]);
+  await db.query("select settle_unit_reservation_payment($1)", [ahead.id]);
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([...jar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/site/booking/${ahead.reservation_code}`);
+    check(await p.getByRole("button", { name: /kembalikan dana/ }).count() === 0, "front office does not see the refund button");
+    check(await p.getByRole("button", { name: "Batalkan booking" }).count() === 0, "front office cannot cancel a paid booking");
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+    await ctx.addCookies([...fjar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => d.accept());
+    await p.goto(`${BASE}/site/booking/${ahead.reservation_code}`);
+    await p.getByRole("button", { name: /kembalikan dana/ }).click();
+    check(await p.inputValue('input[name="refund_amount"]') === "600.000", "refund defaults to the full amount paid");
+    await p.fill('input[name="refund_amount"]', "700.000");
+    check(await p.getByRole("button", { name: /catat pengembalian/ }).isDisabled(), "more than was paid cannot be submitted");
+    await p.fill('input[name="refund_amount"]', "450.000");
+    await p.fill('input[name="reason"]', "batal H-1, potong 25%");
+    check(/biaya batal ditahan Rp150\.000/.test(await p.locator("form", { hasText: "Batalkan booking lunas" }).textContent()), "the form shows the fee kept before saving");
+    if (OUT) await p.screenshot({ path: `${OUT}/refund-form-phone.png`, fullPage: false });
+    await p.getByRole("button", { name: /catat pengembalian/ }).click();
+    await p.waitForFunction(() => document.querySelector("main").textContent.includes("dikembalikan Rp450.000"), null, { timeout: 15000 });
+    check(true, "booking page shows the refund and the fee kept");
+    check(await p.getByRole("button", { name: /kembalikan dana/ }).count() === 0, "refund button gone once cancelled");
+    await ctx.close();
+  }
+  const refundedRow = await one("select status, payment_status from unit_reservations where id=$1", [ahead.id]);
+  check(refundedRow.status === "cancelled" && refundedRow.payment_status === "refunded", `row is cancelled + refunded (${refundedRow.status}/${refundedRow.payment_status})`);
+  const rl = (await db.query("select account, direction, amount::numeric as amount from ledger_entries where reservation_id=$1 and event_type='reservation_refund_issued'", [ahead.id])).rows;
+  check(rl.length === 3 &&
+    rl.some((l) => l.account === "unearned_revenue" && l.direction === "debit" && Number(l.amount) === 600000) &&
+    rl.some((l) => l.account === "cash" && l.direction === "credit" && Number(l.amount) === 450000) &&
+    rl.some((l) => l.account === "revenue_coworking" && l.direction === "credit" && Number(l.amount) === 150000),
+    `refund posts unearned −600.000, cash −450.000, fee 150.000 (${JSON.stringify(rl)})`);
+
   // A row marked paid without any ledger entry (as an import could leave it):
   // the cron must leave it alone.
   const orphan = await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)

@@ -40,7 +40,7 @@ export function MarkPaid({ reservationId, label, amount }: { reservationId: stri
         {busy ? "Menyimpan…" : "Tandai lunas"}
       </button>
       {error && (
-        <p className="mt-2 max-w-xs text-sm text-[#8c3a2c] bg-[#fbeeec] border border-[#e2b3ab] rounded px-3 py-2">{error}</p>
+        <p className="mt-2 max-w-xs text-sm text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2">{error}</p>
       )}
     </div>
   );
