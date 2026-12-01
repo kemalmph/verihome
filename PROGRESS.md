@@ -108,8 +108,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   `test-language-switch` memakai "Syarat & Ketentuan" sebagai pengganti
   "Sumber Daya". Kedua suite belum dijalankan di session ini (Docker tidak
   aktif, jadi tanpa Supabase lokal); render footer/header diperiksa lewat
-  build produksi + screenshot. Branch `claude/blissful-edison-sjkrf5`,
-  **belum ada PR**.
+  build produksi + screenshot. **PR #24**.
 
 - **Hapus SVG template Vercel di `public/`** (30 Nov, permintaan owner):
   `vercel.svg`, `next.svg`, `file.svg`, `globe.svg`, `window.svg` — sisa
