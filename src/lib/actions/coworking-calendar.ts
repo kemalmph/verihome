@@ -47,6 +47,8 @@ export interface CalUnit {
   capacity: number;
   /** The unit's rate per its letting mode; null when not priced yet. */
   price: number | null;
+  /** Only members may book it (private office, hot desk, or ticked). */
+  requires_membership: boolean;
 }
 
 export interface CalBooking {
@@ -126,7 +128,7 @@ export async function getSiteCalendar(siteId: string, weekParam?: string): Promi
 
   const { data: unitRows } = await admin
     .from("lettable_units")
-    .select("id, name, unit_type, letting_mode, status, exclusive_use, capacity, price")
+    .select("id, name, unit_type, letting_mode, status, exclusive_use, capacity, price, requires_membership")
     .eq("site_id", siteId);
 
   const units = (unitRows ?? [])
@@ -137,6 +139,7 @@ export async function getSiteCalendar(siteId: string, weekParam?: string): Promi
       capacity: Number(u.capacity ?? 0),
       exclusive_use: Boolean(u.exclusive_use),
       price: u.price === null || u.price === undefined ? null : Number(u.price),
+      requires_membership: Boolean(u.requires_membership),
     }));
 
   const unitIds = units.map((u) => u.id);

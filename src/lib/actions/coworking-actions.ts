@@ -53,6 +53,10 @@ export interface UnitRow {
   price: number | null;
   status: string;
   notes: string | null;
+  /** The checkbox (site.member_rules). */
+  members_only: boolean;
+  /** members_only, or a type that is always for members (private_room, hot_desk). Generated. */
+  requires_membership: boolean;
 }
 
 /** name → url-safe slug, with a base-36 suffix so two "Lantai 2" never collide. */
@@ -140,7 +144,7 @@ export async function getSite(siteId: string) {
 
   const { data: units } = await admin
     .from("lettable_units")
-    .select("id, site_id, name, unit_type, letting_mode, capacity, floor, size_sqm, price, status, notes")
+    .select("id, site_id, name, unit_type, letting_mode, capacity, floor, size_sqm, price, status, notes, members_only, requires_membership")
     .eq("site_id", siteId)
     .order("unit_type")
     .order("name");

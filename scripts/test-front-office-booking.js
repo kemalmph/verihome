@@ -95,9 +95,24 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.getByText("Di luar jam operasional site (08:00–21:00)").waitFor({ timeout: 10000 });
     check(true, `${label}: booking outside opening hours refused`);
 
-    // hot desk, 2 seats, 2 days
+    // hot desk, 2 seats, 2 days — members only (20261201200000)
     await p.selectOption('select[name="unit_id"]', await p.locator('select[name="unit_id"] option', { hasText: "Coworking Desk" }).getAttribute("value"));
-    await p.fill('input[name="tenant_name"]', `Tim ${label}`);
+    if (label === "desktop") {
+      check(await p.locator('input[name="tenant_name"]').count() === 0, "desktop: a hot desk asks for a member, not a typed name");
+      check(/belum ada member aktif/.test(await p.locator("form", { hasText: "Booking baru" }).textContent()), "desktop: with no active member, the form says to register one first");
+      await p.locator('input[type="date"]').first().fill(day);
+      await p.fill('input[name="end_date"]', "2031-05-06");
+      await p.getByRole("button", { name: "Simpan booking" }).click();
+      await p.getByText(/khusus member\. Pilih member/).waitFor({ timeout: 10000 });
+      check(!p.url().includes("/site/booking/"), "desktop: a hot desk cannot be booked without a member");
+      // Register the member (as the Members page would), then come back.
+      await db.query(`insert into memberships (membership_code, site_id, member_name, member_contact, starts_on, ends_on, price, period, status, payment_status)
+        values ($1, $2, 'Anggota Demo', '0812-3333', '2026-01-01', '2032-12-31', 1000000, 'monthly', 'active', 'paid')`, [`MB-DEMO-${RUN}`, site.id]);
+      await p.goto(`${BASE}/site/${slug}/calendar`);
+      await p.getByRole("button", { name: "Booking baru" }).click();
+      await p.selectOption('select[name="unit_id"]', await p.locator('select[name="unit_id"] option', { hasText: "Coworking Desk" }).getAttribute("value"));
+    }
+    await p.selectOption('select[name="membership_id"]', await p.locator('select[name="membership_id"] option', { hasText: "Anggota Demo" }).getAttribute("value"));
     await p.locator('input[type="date"]').first().fill(day);
     await p.fill('input[name="end_date"]', label === "desktop" ? "2031-05-06" : "2031-05-07");
     await p.fill('input[name="seats"]', "2");
@@ -105,6 +120,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.getByRole("button", { name: "Simpan booking" }).click();
     await p.waitForURL(/\/site\/booking\//, { timeout: 15000 });
     check((await p.textContent("main")).includes("Rp300.000"), `${label}: hot desk booking stored at Rp300.000`);
+    check((await p.textContent("main")).includes("Anggota Demo"), `${label}: the hot desk booking is held in the member's name`);
 
     // cancel the studio booking
     await p.goto(bookingUrl);
@@ -116,6 +132,72 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(w <= (label === "phone" ? 390 : 1280), `${label}: booking page has no horizontal overflow (${w})`);
     await ctx.close();
   }
+  // ── members-only checkboxes: superstaff yes, front office no ─────────────
+  {
+    const ssEmail = `ss-${RUN}@test.invalid`;
+    const { data: ss } = await svc.auth.admin.createUser({ email: ssEmail, password: pw, email_confirm: true });
+    await svc.from("users").upsert({ id: ss.user.id, name: "SS", email: ssEmail }, { onConflict: "id" });
+    await db.query("insert into site_staff(site_id, user_id, role) values ($1,$2,'superstaff')", [site.id, ss.user.id]);
+    const sjar = new Map();
+    const ssb = createServerClient(SUPA, process.env.ANON, { cookies: { getAll: () => [...sjar].map(([name, value]) => ({ name, value })), setAll: (c) => c.forEach(({ name, value }) => sjar.set(name, value)) } });
+    await ssb.auth.signInWithPassword({ email: ssEmail, password: pw });
+
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([...sjar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/site/${slug}`);
+    const row = (name) => p.locator("div.px-6.py-3.border-t", { has: p.locator("div.font-medium", { hasText: new RegExp(`^${name}`) }) }).first();
+    const ro5Box = row("RO5").getByRole("checkbox");
+    check(await ro5Box.isChecked() && await ro5Box.isDisabled(), "superstaff: a private office is members-only, locked");
+    const studioBox = row("Studio").getByRole("checkbox");
+    check(!(await studioBox.isChecked()) && !(await studioBox.isDisabled()), "superstaff: the studio checkbox is open and unticked");
+    await studioBox.check();
+    await p.waitForTimeout(1500);
+    const st = await one("select members_only, requires_membership from lettable_units where site_id=$1 and name='Studio'", [site.id]);
+    check(st.members_only === true && st.requires_membership === true, "superstaff ticks the studio members-only");
+    await studioBox.uncheck();
+    await p.waitForTimeout(1500);
+    check((await one("select members_only from lettable_units where site_id=$1 and name='Studio'", [site.id])).members_only === false, "…and unticks it");
+
+    // A building amenity: the lounge, ticked members-only.
+    await db.query("insert into site_amenities(site_id, amenity_id) select $1, id from amenities where code='lounge'", [site.id]);
+    await p.reload();
+    await p.locator("label", { hasText: "Lounge bersama" }).getByRole("checkbox").check();
+    await p.waitForTimeout(1500);
+    const lg = await one("select sa.members_only from site_amenities sa join amenities a on a.id=sa.amenity_id where sa.site_id=$1 and a.code='lounge'", [site.id]);
+    check(lg.members_only === true, "superstaff ticks the lounge members-only");
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([...jar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/site/${slug}`);
+    check(await p.getByRole("checkbox", { name: /Khusus member/ }).count() === 0, "front office sees no members-only checkbox");
+    check(/Khusus member/.test(await p.textContent("main")), "front office sees which units are members-only");
+    await ctx.close();
+  }
+
+  {
+    // back_office edits units and amenities, but not who may use them.
+    const boEmail = `bo-${RUN}@test.invalid`;
+    const { data: bo } = await svc.auth.admin.createUser({ email: boEmail, password: pw, email_confirm: true });
+    await svc.from("users").upsert({ id: bo.user.id, name: "BO", email: boEmail }, { onConflict: "id" });
+    await db.query("insert into site_staff(site_id, user_id, role) values ($1,$2,'back_office')", [site.id, bo.user.id]);
+    const bjar = new Map();
+    const bsb = createServerClient(SUPA, process.env.ANON, { cookies: { getAll: () => [...bjar].map(([name, value]) => ({ name, value })), setAll: (c) => c.forEach(({ name, value }) => bjar.set(name, value)) } });
+    await bsb.auth.signInWithPassword({ email: boEmail, password: pw });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([...bjar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/site/${slug}`);
+    const t = await p.textContent("main");
+    check(await p.getByRole("checkbox", { name: /khusus member/i }).count() === 0, "back office gets no members-only checkbox (units or amenities)");
+    check(/Lounge bersama · khusus member/.test(t), "back office sees the lounge marked members-only");
+    check(await p.getByRole("button", { name: "Tambah unit" }).count() === 1, "…while still editing units");
+    await ctx.close();
+  }
+
   // the freed slot can be booked again — straight through the DB function
   const studio = await one("select id from lettable_units where site_id=$1 and name='Studio'", [site.id]);
   const again = await one("select * from create_unit_reservation_if_available($1, null, '2031-05-05T10:00:00+07', '2031-05-05T11:00:00+07', 1, null, null, 'Lagi')", [studio.id]);

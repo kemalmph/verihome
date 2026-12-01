@@ -37,6 +37,7 @@ export const SITE_PERMISSIONS = [
   "site.billing",           // payment status, instalments, billing summary
   "site.staff",             // site staff and invites
   "site.revenue",           // committed rent, item sales, COGS, margin — global finance only (§20.7)
+  "site.member_rules",      // which units and site amenities are members-only — superstaff and above (1 Dec 2026)
 ] as const;
 export type SitePermission = (typeof SITE_PERMISSIONS)[number];
 
@@ -45,6 +46,11 @@ export type SitePermission = (typeof SITE_PERMISSIONS)[number];
  *
  * No site relation holds site.revenue: revenue, ledger and financial reports
  * for a site wait on the revenue-share decision (§20.7). Global finance only.
+ *
+ * site.member_rules — deciding which units and amenities are members-only —
+ * is "superstaff and above" (owner's rule, 1 Dec 2026): owner and superstaff
+ * here, sites.operate_all and superadmin globally. back_office, which edits
+ * units, does not get it.
  */
 export const SITE_ROLE_PERMISSIONS: Record<SiteRelation, readonly SitePermission[]> = {
   owner: SITE_PERMISSIONS.filter((p) => p !== "site.revenue"),

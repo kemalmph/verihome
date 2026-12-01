@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   createUnit, updateUnit, retireUnit, type UnitRow,
 } from "@/lib/actions/coworking-actions";
+import { setUnitMembersOnly } from "@/lib/actions/member-rules-actions";
 import {
   UNIT_TYPES, LETTING_MODES, UNIT_STATUSES,
   lettingModeLabel, unitStatusLabel, pricePeriodLabel,
@@ -12,10 +13,15 @@ import {
 
 const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 
-export function UnitManager({ siteId, units, canEdit = true }: {
+/** Types that are always for members (owner's rule, 1 Dec 2026); mirrors lettable_units.requires_membership. */
+const ALWAYS_MEMBERS = new Set(["private_room", "hot_desk"]);
+
+export function UnitManager({ siteId, units, canEdit = true, canMemberRules = false }: {
   siteId: string; units: UnitRow[];
   /** site.units on this site. Without it the list is read-only (the actions refuse regardless). */
   canEdit?: boolean;
+  /** site.member_rules — superstaff and above may tick a unit members-only. */
+  canMemberRules?: boolean;
 }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
@@ -141,6 +147,14 @@ export function UnitManager({ siteId, units, canEdit = true }: {
 
                       <UnitStatusPill status={u.status} />
 
+                      {canMemberRules ? (
+                        <MembersOnlyToggle unit={u} onDone={refresh} onError={setError} />
+                      ) : u.requires_membership && (
+                        <span className="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap bg-brand-soft text-brand-ink border-brand-light">
+                          Khusus member
+                        </span>
+                      )}
+
                       {canEdit && <div className="flex gap-2">
                         <button
                           onClick={() => { setEditingId(u.id); setAdding(false); setError(""); }}
@@ -166,6 +180,47 @@ export function UnitManager({ siteId, units, canEdit = true }: {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The members-only checkbox. A type that is always for members shows it
+ * ticked and locked: the rule is the database's (a generated column), not a
+ * setting anyone can untick here.
+ */
+function MembersOnlyToggle({ unit, onDone, onError }: {
+  unit: UnitRow; onDone: () => void; onError: (m: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  // Shown at once, and put back if the server refuses.
+  const [on, setOn] = useState(unit.requires_membership);
+  const forced = ALWAYS_MEMBERS.has(unit.unit_type);
+  return (
+    <label
+      className={`inline-flex items-center gap-1.5 text-xs whitespace-nowrap ${forced ? "text-ink-3" : "text-ink-2"}`}
+      title={forced ? "Wajib untuk tipe unit ini" : "Hanya member yang bisa memesan unit ini"}
+    >
+      <input
+        type="checkbox"
+        checked={forced || on}
+        disabled={forced || busy}
+        onChange={async (e) => {
+          const want = e.target.checked;
+          setOn(want);
+          setBusy(true);
+          const res = await setUnitMembersOnly(unit.id, want);
+          setBusy(false);
+          if (!("success" in res) || !res.success) {
+            setOn(!want);
+            onError(("error" in res && res.error) || "Gagal menyimpan.");
+            return;
+          }
+          onDone();
+        }}
+        className="rounded border-line-strong"
+      />
+      Khusus member{forced && " (wajib)"}
+    </label>
   );
 }
 

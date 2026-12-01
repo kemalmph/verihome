@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSiteReservation } from "@/lib/actions/site-booking-actions";
 import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
@@ -30,6 +31,18 @@ export interface BookableUnit {
   exclusive_use: boolean;
   capacity: number;
   price: number | null;
+  /** Only members may book it: a private office, a hot desk, or a unit ticked members-only. */
+  requires_membership: boolean;
+}
+
+/** An active membership at the site, for booking a members-only unit. */
+export interface BookingMember {
+  id: string;
+  holder: string;
+  member_contact: string | null;
+  plan_name: string | null;
+  starts_on: string;
+  ends_on: string;
 }
 
 /** Minutes since midnight from "HH:MM"; NaN when unreadable. */
@@ -48,11 +61,14 @@ const daysInclusive = (a: string, b: string) =>
  * estimate; the database computes the one that is stored.
  */
 export function NewBookingForm({
-  siteId, units, defaultDay, openingTime, closingTime,
+  siteId, siteSlug, units, members, defaultDay, openingTime, closingTime,
 }: {
   siteId: string;
+  siteSlug: string;
   /** Units let by the hour or by the day, available. */
   units: BookableUnit[];
+  /** Active memberships at the site. */
+  members: BookingMember[];
   defaultDay: string;
   openingTime: string | null;
   closingTime: string | null;
@@ -68,6 +84,7 @@ export function NewBookingForm({
   const [to, setTo] = useState("12:00");
   const [lastDay, setLastDay] = useState(defaultDay);
   const [seats, setSeats] = useState(1);
+  const [memberId, setMemberId] = useState("");
 
   const unit = units.find((u) => u.id === unitId) ?? null;
   const hourly = unit?.letting_mode === "hourly";
@@ -151,19 +168,57 @@ export function NewBookingForm({
           >
             {units.map((u) => (
               <option key={u.id} value={u.id} disabled={u.price === null}>
-                {u.name} · {unitTypeLabel(u.unit_type)} ·{" "}
+                {u.name} · {unitTypeLabel(u.unit_type)}{u.requires_membership ? " · khusus member" : ""} ·{" "}
                 {u.price === null ? "belum ada harga" : `${idr(u.price)}${pricePeriodLabel(u.letting_mode)}`}
               </option>
             ))}
           </select>
         </Field>
 
-        <Field label="Nama pemesan">
-          <input name="tenant_name" required className={inputCls} placeholder="Nama orang atau perusahaan" />
-        </Field>
-        <Field label="Kontak" hint="Nomor WhatsApp atau email">
-          <input name="tenant_contact" className={inputCls} />
-        </Field>
+        {/* Members only: the booker is a member chosen from the list — they
+            register first, on the Members page. Other units take any name,
+            and a member may still be chosen so the booking counts against
+            their membership. */}
+        {unit?.requires_membership && members.length === 0 ? (
+          <div className="sm:col-span-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+            {unit.name} khusus member, dan belum ada member aktif di site ini.{" "}
+            <Link href={`/site/${siteSlug}/members`} className="underline font-medium">Daftarkan member dulu</Link>.
+          </div>
+        ) : (
+          <Field
+            label={unit?.requires_membership ? "Member" : "Member (opsional)"}
+            hint={unit?.requires_membership
+              ? "Unit ini khusus member. Belum terdaftar? Daftarkan dulu di halaman Member."
+              : "Pilih bila pemesannya member; kosongkan untuk tamu umum"}
+            className="sm:col-span-2"
+          >
+            <select
+              name="membership_id"
+              value={memberId}
+              required={unit?.requires_membership}
+              onChange={(e) => setMemberId(e.target.value)}
+              className={inputCls}
+            >
+              <option value="">{unit?.requires_membership ? "— pilih member —" : "— bukan member —"}</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.holder}{m.plan_name ? ` · ${m.plan_name}` : ""} · s/d {m.ends_on}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        {!memberId && !unit?.requires_membership && (
+          <>
+            <Field label="Nama pemesan">
+              <input name="tenant_name" required className={inputCls} placeholder="Nama orang atau perusahaan" />
+            </Field>
+            <Field label="Kontak" hint="Nomor WhatsApp atau email">
+              <input name="tenant_contact" className={inputCls} />
+            </Field>
+          </>
+        )}
 
         {hourly ? (
           <>

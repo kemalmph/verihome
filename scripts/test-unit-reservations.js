@@ -94,6 +94,14 @@ async function refused(db, sql, args = []) {
     [site.id],
   ))[0];
 
+  // A hot desk is for members (20261201200000): an active membership at this
+  // site, covering every date the tests below book.
+  const member = (await q(
+    `insert into memberships (membership_code, site_id, member_name, member_contact, starts_on, ends_on, price, period, status)
+     values ($1, $2, 'Anggota Uji', '0811-000', '2026-01-01', '2032-12-31', 1000000, 'monthly', 'active') returning id`,
+    [`MB-RES-${RUN}`, site.id],
+  ))[0];
+
   // ── exclusive_use is derived, not declared ────────────────────────────────
   check(room.exclusive_use === true,  "a meeting room is exclusive_use");
   check(desks.exclusive_use === false, "a hot desk is not exclusive_use");
@@ -179,8 +187,8 @@ async function refused(db, sql, args = []) {
 
   // ── shared units: overlap is legal up to capacity ─────────────────────────
   const d1 = (await q(
-    `select * from create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz, 2)`,
-    [desks.id, user.id, T(9), T(17)],
+    `select * from create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz, 2, p_membership_id => $5)`,
+    [desks.id, user.id, T(9), T(17), member.id],
   ))[0];
   check(Number(d1.seats) === 2, "a hot desk reservation can take several seats");
   check(
@@ -189,15 +197,15 @@ async function refused(db, sql, args = []) {
   );
 
   const d2 = (await q(
-    `select * from create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz, 1)`,
-    [desks.id, user.id, T(10), T(12)],
+    `select * from create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz, 1, p_membership_id => $5)`,
+    [desks.id, user.id, T(10), T(12), member.id],
   ))[0];
   check(!!d2.id, "overlapping hot desk reservations are allowed while seats remain");
 
   const overCapacity = await refused(
     db,
-    `select create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz, 1)`,
-    [desks.id, user.id, T(11), T(13)],
+    `select create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz, 1, p_membership_id => $5)`,
+    [desks.id, user.id, T(11), T(13), member.id],
   );
   check(
     overCapacity !== null && /unit_at_capacity/.test(overCapacity),
@@ -281,10 +289,62 @@ async function refused(db, sql, args = []) {
   const D = (ymd) => `${ymd}T00:00:00+07:00`;
   const dayPass = (await q(
     `select * from create_unit_reservation_if_available(
-       $1, null, $2::timestamptz, $3::timestamptz, 2, null, null, 'Tim Hackathon')`,
-    [desks.id, D("2026-12-10"), D("2026-12-13")],
+       $1, null, $2::timestamptz, $3::timestamptz, 2, null, null, 'Tim Hackathon', p_membership_id => $4)`,
+    [desks.id, D("2026-12-10"), D("2026-12-13"), member.id],
   ))[0];
   check(Number(dayPass.total_price) === 600000, `daily total = rate x days x seats (${dayPass.total_price})`);
+  check(dayPass.membership_id === member.id, "the booking is linked to the membership it was made under");
+
+  // ── members only (20261201200000) ─────────────────────────────────────────
+  const typeRule = await q(
+    `select unit_type, requires_membership from lettable_units where id = any($1::uuid[]) order by unit_type`,
+    [[desks.id, room.id, broken.id]]);
+  check(typeRule.find((u) => u.unit_type === "hot_desk").requires_membership === true, "a hot desk always requires membership");
+  check(typeRule.find((u) => u.unit_type === "private_room").requires_membership === true, "a private office always requires membership");
+  check(typeRule.find((u) => u.unit_type === "meeting_room").requires_membership === false, "a meeting room does not, until ticked");
+  const forced = await refused(db, `update lettable_units set requires_membership = false where id = $1`, [desks.id]);
+  check(forced !== null && /generated/i.test(forced), "the type rule cannot be switched off by editing the row (GENERATED)");
+
+  const noMember = await refused(db,
+    `select create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'Bukan Member')`,
+    [desks.id, D("2026-12-20"), D("2026-12-21")]);
+  check(noMember !== null && /members_only/.test(noMember), "a hot desk without a membership is refused by name");
+
+  const otherSite = (await q(`insert into sites (name, slug, status) values ($1, $2, 'active') returning id`, [`Lain ${RUN}`, `lain-${RUN}`]))[0];
+  const elsewhere = (await q(
+    `insert into memberships (membership_code, site_id, member_name, starts_on, ends_on, price, period, status)
+     values ($1, $2, 'Member Lain', '2026-01-01', '2032-12-31', 1, 'monthly', 'active') returning id`, [`MB-LAIN-${RUN}`, otherSite.id]))[0];
+  const pendingM = (await q(
+    `insert into memberships (membership_code, site_id, member_name, starts_on, ends_on, price, period, status)
+     values ($1, $2, 'Belum Aktif', '2026-01-01', '2032-12-31', 1, 'monthly', 'pending') returning id`, [`MB-PEND-${RUN}`, site.id]))[0];
+  const shortM = (await q(
+    `insert into memberships (membership_code, site_id, member_name, starts_on, ends_on, price, period, status)
+     values ($1, $2, 'Masa Pendek', '2026-12-01', '2026-12-20', 1, 'monthly', 'active') returning id`, [`MB-SHORT-${RUN}`, site.id]))[0];
+  for (const [label, mid, from, to] of [
+    ["at another site", elsewhere.id, "2026-12-20", "2026-12-21"],
+    ["not yet active", pendingM.id, "2026-12-20", "2026-12-21"],
+    ["ending before the booking does", shortM.id, "2026-12-20", "2026-12-22"],
+  ]) {
+    const r = await refused(db,
+      `select create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, p_membership_id => $4)`,
+      [desks.id, D(from), D(to), mid]);
+    check(r !== null && /membership_not_valid/.test(r), `a membership ${label} is refused`);
+  }
+  const lastDay = (await q(
+    `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, p_membership_id => $4)`,
+    [desks.id, D("2026-12-20"), D("2026-12-21"), shortM.id]))[0];
+  check(lastDay.tenant_name === "Masa Pendek", "a booking on the membership's last day is accepted, held in the member's name");
+
+  await q(`update lettable_units set members_only = true where id = $1`, [studio.id]);
+  const ticked = await refused(db,
+    `select create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'Umum')`,
+    [studio.id, S("08:00"), S("09:00")]);
+  check(ticked !== null && /members_only/.test(ticked), "ticking members_only on a studio makes it members-only");
+  const memberStudio = (await q(
+    `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, p_membership_id => $4)`,
+    [studio.id, S("08:00"), S("09:00"), member.id]))[0];
+  check(memberStudio.tenant_name === "Anggota Uji" && memberStudio.tenant_contact === "0811-000", "…and a member books it under their own name and contact");
+  await q(`update lettable_units set members_only = false where id = $1`, [studio.id]);
 
   const negotiated = (await q(
     `select * from create_unit_reservation_if_available(

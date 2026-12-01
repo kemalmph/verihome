@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { setSiteAmenityMembersOnly } from "@/lib/actions/member-rules-actions";
 import {
   setSiteAmenities, setUnitAmenities,
   type Amenity, type AmenityAssignments,
@@ -17,7 +18,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 export function AmenityManager({
-  siteId, units, assignments, canEditSite = true, canEditUnits = true,
+  siteId, units, assignments, canEditSite = true, canEditUnits = true, canMemberRules = false,
 }: {
   siteId: string;
   units: { id: string; name: string; unit_type: string }[];
@@ -26,6 +27,8 @@ export function AmenityManager({
   canEditSite?: boolean;
   /** site.units — each unit's amenities. */
   canEditUnits?: boolean;
+  /** site.member_rules — superstaff and above tick a building amenity members-only. */
+  canMemberRules?: boolean;
 }) {
   const router = useRouter();
   const [openUnit, setOpenUnit] = useState<string | null>(null);
@@ -74,11 +77,29 @@ export function AmenityManager({
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-ink mb-1">Seluruh gedung</h3>
-            <p className="text-sm text-ink-2">
-              {assignments.site.length
-                ? assignments.site.map(labelOf).join(" · ")
-                : <span className="text-ink-3">Belum ada</span>}
-            </p>
+            {assignments.site.length ? (
+              <ul className="flex flex-wrap gap-2 mt-1">
+                {assignments.site.map((id) => {
+                  const members = assignments.siteMembersOnly.includes(id);
+                  return (
+                    <li key={id} className="text-sm">
+                      {canMemberRules ? (
+                        <AmenityMembersOnly
+                          siteId={siteId} amenityId={id} label={labelOf(id)} initial={members}
+                          onDone={() => startTransition(() => router.refresh())} onError={setError}
+                        />
+                      ) : (
+                        <span className={`inline-block px-2.5 py-1 rounded-full border ${members ? "bg-brand-soft text-brand-ink border-brand-light" : "border-line text-ink-2"}`}>
+                          {labelOf(id)}{members && " · khusus member"}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-ink-3">Belum ada</p>
+            )}
           </div>
           {canEditSite && !siteOpen && (
             <button
@@ -158,6 +179,38 @@ export function AmenityManager({
         </ul>
       )}
     </section>
+  );
+}
+
+/** One building amenity's members-only checkbox; shown at once, put back if refused. */
+function AmenityMembersOnly({ siteId, amenityId, label, initial, onDone, onError }: {
+  siteId: string; amenityId: string; label: string; initial: boolean;
+  onDone: () => void; onError: (m: string) => void;
+}) {
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <label
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${on ? "bg-brand-soft text-brand-ink border-brand-light" : "border-line-strong text-ink-2"}`}
+      title="Centang bila fasilitas ini hanya untuk member"
+    >
+      {label}
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={busy}
+        onChange={async (e) => {
+          const want = e.target.checked;
+          setOn(want); setBusy(true); onError("");
+          const r = await setSiteAmenityMembersOnly(siteId, amenityId, want);
+          setBusy(false);
+          if (!("success" in r) || !r.success) { setOn(!want); onError(("error" in r && r.error) || "Gagal menyimpan."); return; }
+          onDone();
+        }}
+        className="rounded border-line-strong ml-1"
+      />
+      <span className="text-xs">khusus member</span>
+    </label>
   );
 }
 

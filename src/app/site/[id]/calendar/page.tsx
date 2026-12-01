@@ -7,6 +7,7 @@ import { getSiteCalendar, type CalBooking } from "@/lib/actions/coworking-calend
 import { unitTypeLabel } from "@/lib/coworking/taxonomy";
 import { NewEventForm, EventControls } from "./EventForm";
 import { NewBookingForm } from "./BookingForm";
+import { listMemberships } from "@/lib/actions/membership-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,16 @@ export default async function SiteCalendarPage({
   if (!cal) notFound();
 
   const { site, days, units, bookings, events } = cal;
+
+  // Active members, for booking a members-only unit (the form's member list).
+  // Read only when this viewer can book; listMemberships checks
+  // site.members.view itself.
+  const members = canBook && hasSitePermission(access.perms, "site.members.view")
+    ? (await listMemberships(id)).filter((m) => m.status === "active").map((m) => ({
+        id: m.id, holder: m.holder, member_contact: m.member_contact, plan_name: m.plan_name,
+        starts_on: m.starts_on, ends_on: m.ends_on,
+      }))
+    : [];
 
   // One lookup instead of scanning every booking for every cell.
   const byUnitDay = new Map<string, CalBooking[]>();
@@ -83,6 +94,8 @@ export default async function SiteCalendarPage({
             {canBook && (
               <NewBookingForm
                 siteId={site.id}
+                siteSlug={site.slug}
+                members={members}
                 units={units.filter(
                   (u) => u.status === "available" && (u.letting_mode === "hourly" || u.letting_mode === "daily"),
                 )}

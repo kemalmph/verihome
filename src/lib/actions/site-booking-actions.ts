@@ -52,6 +52,10 @@ function explain(message: string, unitName: string): string {
   }
   if (/unit_not_lettable/.test(message)) return `${unitName} sedang tidak bisa disewakan.`;
   if (/holder_required/.test(message)) return "Nama pemesan harus diisi.";
+  if (/members_only/.test(message)) return `${unitName} khusus member. Pilih member, atau daftarkan dulu di halaman Member.`;
+  if (/membership_not_valid/.test(message)) {
+    return "Membership ini tidak berlaku untuk booking itu: harus aktif, di site ini, dan masa berlakunya mencakup tanggal booking.";
+  }
   if (/invalid_period/.test(message)) return "Waktu selesai harus setelah waktu mulai.";
   if (/invalid_seats|exclusive_unit_takes_one_seat/.test(message)) return "Jumlah kursi tidak valid.";
   return message;
@@ -68,7 +72,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
 
     const [{ data: unit }, { data: site }] = await Promise.all([
       admin.from("lettable_units")
-        .select("id, name, letting_mode, status, exclusive_use, capacity, price")
+        .select("id, name, letting_mode, status, exclusive_use, capacity, price, requires_membership")
         .eq("id", unitId).maybeSingle(),
       admin.from("sites")
         .select("id, slug, opening_time, closing_time")
@@ -82,8 +86,16 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     if (unit.status !== "available") return { error: `${unit.name} sedang tidak bisa disewakan.` };
     if (unit.price === null) return { error: `${unit.name} belum punya harga. Isi harganya dulu di halaman site.` };
 
+    // Members only (owner's rule, 1 Dec 2026): a private office, a hot desk,
+    // or a unit superstaff ticked. The member is chosen, not typed: they
+    // register first, on the Members page. The database checks the
+    // membership again (site, active, dates) — this is the readable message.
+    const membershipId = txt(fd, "membership_id");
+    if (unit.requires_membership && !membershipId) {
+      return { error: `${unit.name} khusus member. Pilih member, atau daftarkan dulu di halaman Member.` };
+    }
     const tenantName = txt(fd, "tenant_name");
-    if (!tenantName) return { error: "Nama pemesan harus diisi." };
+    if (!tenantName && !membershipId) return { error: "Nama pemesan harus diisi." };
 
     let startsAt: string;
     let endsAt: string;
@@ -139,6 +151,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       p_tenant_name: tenantName,
       p_tenant_contact: txt(fd, "tenant_contact"),
       p_notes: txt(fd, "notes"),
+      p_membership_id: membershipId,
     });
     if (error) return { error: explain(error.message, unit.name) };
 
