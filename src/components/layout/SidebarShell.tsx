@@ -10,7 +10,10 @@ export interface ShellItem {
   href: string;
   icon: string;
   label: string;
+  /** The current page. */
   active: boolean;
+  /** The active site in the site switcher: marked, but not the current page. */
+  selected?: boolean;
 }
 export interface ShellGroup {
   label?: string;
@@ -97,14 +100,17 @@ export function SidebarShell({ sections, subtitle, person, labels }: SidebarShel
                       href={item.href}
                       onClick={closeDrawer}
                       title={rail ? item.label : undefined}
-                      aria-current={item.active ? "page" : undefined}
+                      aria-current={item.active ? "page" : item.selected ? "true" : undefined}
+                      data-selected={item.selected ? "" : undefined}
                       className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors ${r("collapsed:justify-center collapsed:px-0")} ${
                         item.active
                           ? "bg-brand text-white font-semibold shadow-brand"
-                          : "text-white/75 hover:text-white hover:bg-white/[.06]"
+                          : item.selected
+                            ? "bg-white/[.08] text-white font-semibold"
+                            : "text-white/75 hover:text-white hover:bg-white/[.06]"
                       }`}
                     >
-                      <span aria-hidden className="material-symbols-outlined text-lg">{item.icon}</span>
+                      <span aria-hidden className={`material-symbols-outlined text-lg ${item.selected && !item.active ? "text-brand-light" : ""}`}>{item.icon}</span>
                       {/* sr-only rather than hidden: the label is the link's
                           accessible name, folded or not. */}
                       <span className={`text-sm font-medium whitespace-nowrap ${r("collapsed:sr-only")}`}>

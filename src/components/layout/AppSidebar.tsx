@@ -1,7 +1,9 @@
 import { SidebarShell, type ShellSection } from "./SidebarShell";
 import { DashboardUserMenu } from "./DashboardUserMenu";
 import { getNavContext } from "@/lib/nav/server";
-import { activeItemHref, buildMenu, flattenMenu } from "@/lib/nav/menu";
+import { cookies } from "next/headers";
+import { activeItemHref, buildMenu, flattenMenu, siteSlugFromPath } from "@/lib/nav/menu";
+import { LAST_SITE_COOKIE } from "@/lib/sidebar/config";
 import { getLocale } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/strings";
 
@@ -19,8 +21,17 @@ import { t } from "@/lib/i18n/strings";
  * entries on one page (/admin/users?tab=admins).
  */
 export async function AppSidebar({ activeHref }: { activeHref: string }) {
-  const [ctx, lang] = await Promise.all([getNavContext(), getLocale()]);
-  const sections = buildMenu(ctx);
+  const [ctx, lang, jar] = await Promise.all([getNavContext(), getLocale(), cookies()]);
+  // The active site: the one this page is inside; off a site page (the site
+  // list, /admin), the last site opened (src/proxy.ts sets the cookie); else
+  // buildMenu falls back to the first.
+  const activeSite = siteSlugFromPath(activeHref) ?? jar.get(LAST_SITE_COOKIE)?.value ?? null;
+  const built = buildMenu({ ...ctx, activeSite });
+  // On a site page the site menu comes first, so the site list is at the top
+  // of the sidebar (owner, 1 Dec 2026) even for staff who also see Admin.
+  const sections = activeHref.startsWith("/site")
+    ? [...built.filter((s) => s.id === "site"), ...built.filter((s) => s.id !== "site")]
+    : built;
   const current = activeItemHref(flattenMenu(sections), activeHref);
 
   const shellSections: ShellSection[] = sections.map((s) => ({
@@ -32,7 +43,8 @@ export async function AppSidebar({ activeHref }: { activeHref: string }) {
         href: i.href,
         icon: i.icon,
         label: i.labelKey ? t(i.labelKey, lang) : i.label,
-        active: i.href === current,
+        active: !i.switcher && i.href === current,
+        selected: !!i.selected,
       })),
     })),
   }));

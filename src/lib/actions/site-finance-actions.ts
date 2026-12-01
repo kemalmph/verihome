@@ -1,0 +1,67 @@
+"use server";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireSiteAccess } from "@/lib/auth/site-access";
+
+/**
+ * Bookings at one site that still have money owed: hourly and daily lets
+ * taken at the front office (contracts are billed by instalment, which the
+ * Finance page reads from getSiteDashboard). Event holds carry no price.
+ *
+ * Permission: site.billing — the same people who take the payment on the
+ * booking's own page. Paid so far is read from the ledger exactly as the
+ * booking page reads it (cash debits of reservation_payment_received).
+ */
+export interface UnpaidBooking {
+  id: string;
+  code: string;
+  who: string;
+  unit_name: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  payment_status: string;
+  total: number;
+  paid: number;
+  outstanding: number;
+}
+
+export async function listUnpaidBookings(siteId: string): Promise<UnpaidBooking[]> {
+  await requireSiteAccess(siteId, "site.billing");
+  const admin = createAdminClient();
+
+  const { data: units } = await admin.from("lettable_units").select("id, name").eq("site_id", siteId);
+  const unitName = new Map((units ?? []).map((u) => [u.id as string, u.name as string]));
+  if (unitName.size === 0) return [];
+
+  const { data: rows } = await admin
+    .from("unit_reservations")
+    .select("id, reservation_code, unit_id, tenant_name, starts_at, ends_at, status, payment_status, total_price, letting_mode")
+    .in("unit_id", [...unitName.keys()])
+    .in("letting_mode", ["hourly", "daily"])
+    .in("status", ["pending", "confirmed", "completed"])
+    .in("payment_status", ["unpaid", "partial", "pending_verification"])
+    .is("event_id", null)
+    .gt("total_price", 0)
+    .order("starts_at");
+  const list = rows ?? [];
+  if (list.length === 0) return [];
+
+  const { data: pays } = await admin
+    .from("ledger_entries").select("reservation_id, amount")
+    .in("reservation_id", list.map((r) => r.id))
+    .eq("event_type", "reservation_payment_received").eq("account", "cash").eq("direction", "debit");
+  const paidBy = new Map<string, number>();
+  for (const p of pays ?? []) paidBy.set(p.reservation_id as string, (paidBy.get(p.reservation_id as string) ?? 0) + Number(p.amount));
+
+  return list.map((r) => {
+    const total = Number(r.total_price);
+    const paid = paidBy.get(r.id) ?? 0;
+    return {
+      id: r.id, code: r.reservation_code, who: r.tenant_name ?? "—",
+      unit_name: unitName.get(r.unit_id) ?? "—",
+      starts_at: r.starts_at, ends_at: r.ends_at, status: r.status, payment_status: r.payment_status,
+      total, paid, outstanding: Math.max(0, total - paid),
+    };
+  });
+}

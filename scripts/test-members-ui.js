@@ -60,13 +60,15 @@ const RUN = Date.now().toString(36);
   await page.waitForTimeout(2500);
 
   const members = `${BASE}/site/${site.id}/members`;
+  // Plans moved from the Member page's Paket tab to Back office › Prices (1 Dec 2026).
+  const prices = `${BASE}/site/${site.id}/prices`;
 
   // ── a plan ────────────────────────────────────────────────────────────────
   await page.goto(members, { waitUntil: "domcontentloaded" });
   check(await page.getByRole("heading", { name: "Member" }).first().isVisible(), "members page renders");
   check(await page.getByText("Belum ada member di site ini.").isVisible(), "empty state shown");
 
-  await page.goto(`${members}?tab=paket`, { waitUntil: "domcontentloaded" });
+  await page.goto(prices, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Tambah paket" }).click();
   const planForm = page.locator("form").filter({ has: page.locator('input[name="day_passes_per_month"]') });
   await planForm.locator('input[name="name"]').fill("Virtual Office 3");
@@ -85,14 +87,14 @@ const RUN = Date.now().toString(36);
   check(plan[0]?.hot_desk_included === true, "plan carries hot desk");
 
   // A second plan, edited and then retired: a retired plan is not offered.
-  await page.goto(`${members}?tab=paket`, { waitUntil: "domcontentloaded" });
+  await page.goto(prices, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Tambah paket" }).click();
   const p2 = page.locator("form").filter({ has: page.locator('input[name="day_passes_per_month"]') });
   await p2.locator('input[name="name"]').fill("Paket Lama");
   await p2.locator('input[name="price"]').fill("100000");
   await p2.getByRole("button", { name: "Simpan paket" }).click();
   await page.waitForTimeout(1500);
-  await page.goto(`${members}?tab=paket`, { waitUntil: "domcontentloaded" });
+  await page.goto(prices, { waitUntil: "domcontentloaded" });
   const oldCard = page.locator('li[data-plan="Paket Lama"]');
   await oldCard.getByRole("button", { name: "Edit" }).click();
   await oldCard.locator('input[name="price"]').fill("125000");
@@ -305,12 +307,16 @@ const RUN = Date.now().toString(36);
   const slugRow = (await q(`select slug from sites where id = $1`, [site.id]))[0];
 
   for (const [label, seg] of [["slug", slugRow.slug], ["uuid", site.id]]) {
-    for (const page_ of ["", "/dashboard", "/calendar", "/members"]) {
+    for (const page_ of ["", "/dashboard", "/front-office", "/facilities", "/calendar", "/finance", "/prices", "/members"]) {
       const r = await page.goto(`${BASE}/site/${seg}${page_}`, { waitUntil: "domcontentloaded" });
       check(r?.status() === 200, `${label}${page_ || " (site)"} → ${r?.status()}`);
     }
   }
 
+  {
+    await page.goto(`${members}?tab=paket`, { waitUntil: "domcontentloaded" });
+    check(page.url().includes("/prices"), `the old Paket tab address lands on Prices (${page.url()})`);
+  }
   const bad = await page.goto(`${BASE}/site/tidak-ada-site-ini/dashboard`, { waitUntil: "domcontentloaded" });
   check(bad?.status() === 404, `an unknown slug is 404, not a crash (${bad?.status()})`);
 
@@ -332,7 +338,8 @@ const RUN = Date.now().toString(36);
   // admin, so nothing would look wrong.
   const oldPaths = [
     ["/admin/coworking", "/site"],
-    [`/admin/coworking/${slugRow.slug}/dashboard`, `/site/${slugRow.slug}/dashboard`],
+    // …/dashboard then forwards to the site page, where the dashboard now lives.
+    [`/admin/coworking/${slugRow.slug}/dashboard`, `/site/${slugRow.slug}`],
     [`/admin/coworking/${slugRow.slug}/calendar`, `/site/${slugRow.slug}/calendar`],
   ];
   for (const [from, to] of oldPaths) {

@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireSitePage } from "@/lib/auth/site-access";
+import { hasSitePermission } from "@/lib/auth/site-permissions";
+import { AppSidebar } from "@/components/layout/AppSidebar";
+import { getSite, listOwnerOptions } from "@/lib/actions/coworking-actions";
+import { SiteDetailForm } from "./SiteDetailForm";
+import { UnitManager } from "./UnitManager";
+import { AmenityManager } from "./AmenityManager";
+import { getAmenityAssignments } from "@/lib/actions/amenity-actions";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Facilities: the building (site details), its units and its amenities.
+ * Was the site's own page until the sidebar was reordered (1 Dec 2026); the
+ * site's address now opens the dashboard. Reading needs site.view; each
+ * editor below checks its own permission, and so does every action.
+ */
+
+interface Props {
+  params: Promise<{ id: string }>;
+}
+
+export default async function FacilitiesPage({ params }: Props) {
+  const { id: param } = await params;
+  // Not-found for "no such site" and "not yours" alike.
+  const access = await requireSitePage(param, "site.view");
+  const id = access.siteId;
+  const can = (p: Parameters<typeof hasSitePermission>[1]) => hasSitePermission(access.perms, p);
+
+  const [result, owners, amenities] = await Promise.all([
+    getSite(id),
+    access.actor.isSuperadmin ? listOwnerOptions() : Promise.resolve(null),
+    getAmenityAssignments(id),
+  ]);
+  if (!result) notFound();
+
+  const { site, units } = result;
+
+  const lettable = units.filter((u) => u.status === "available");
+  const seats = lettable.reduce((n, u) => n + Number(u.capacity ?? 0), 0);
+
+  return (
+    <div className="flex min-h-screen bg-canvas">
+      <AppSidebar activeHref={`/site/${site.slug}/facilities`} />
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+        <nav className="text-sm text-ink-3 mb-4">
+          <Link href="/site" className="hover:underline">Site</Link>
+          <span className="mx-2">/</span>
+          <Link href={`/site/${site.slug}`} className="hover:underline">{site.name}</Link>
+          <span className="mx-2">/</span>
+          <span className="text-ink-2">Facilities</span>
+        </nav>
+
+        <header className="mb-8">
+          <h1 className="text-3xl font-bold text-ink">Facilities</h1>
+          <p className="text-ink-2 mt-1">
+            Data gedung, {units.length} unit · {lettable.length} tersedia · kapasitas {seats}, dan amenity.
+          </p>
+        </header>
+
+        <SiteDetailForm site={site} owners={owners} canEdit={can("site.settings")} />
+
+        <UnitManager
+          siteId={site.id} units={units}
+          canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
+        />
+
+        {(can("site.settings") || can("site.units")) && (
+          <AmenityManager
+            siteId={site.id} units={units} assignments={amenities}
+            canEditSite={can("site.settings")} canEditUnits={can("site.units")}
+            canMemberRules={can("site.member_rules")}
+          />
+        )}
+      </main>
+    </div>
+  );
+}

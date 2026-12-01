@@ -5,9 +5,8 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
-`claude/laughing-thompson-8722qg` (Grup member — membership dikelola massal;
-PR #34; migration `20261201220000_site_member_groups.sql` **sudah di
-produksi**; System Reference versi 38). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+`claude/serene-cannon-7hs4hh` (Sidebar site disusun ulang + halaman Front
+office, Facilities, Finance, Prices; tanpa migration; belum ada PR). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -98,6 +97,52 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Sidebar site disusun ulang + empat halaman baru** (1 Des, permintaan
+  owner). Branch `claude/serene-cannon-7hs4hh`, **belum ada PR**. Tanpa
+  migration.
+  - **Urutan owner**: di atas daftar semua site yang dikelola user (pemilih
+    site, tepat satu aktif), lalu menu site aktif: Dashboard, Front office,
+    Member, Facilities, Bookings & Calendar, Finance, lalu grup Back office
+    (Staff, Prices). Site lain hanya tampil sebagai nama. Di halaman `/site`
+    seksi Site Management digambar paling atas (staf global juga).
+  - **Site aktif**: dari path halaman; di luar halaman site (`/site`,
+    `/admin`) dari cookie `cosystem_site` (slug terakhir, di-set `src/proxy.ts`
+    — hanya preferensi tampilan, tidak memberi akses); kalau tidak ada, site
+    pertama menurut nama. `buildMenu` menerima `activeSite`; entri pemilih
+    (`switcher`) tidak ikut perebutan "halaman aktif".
+  - **Halaman** (izin = daftar `SITE_PAGES` di `menu.ts`):
+    `/site/[id]` kini **Dashboard** (angka, pintasan ke semua fitur, perlu
+    tindakan, unit); `/site/[id]/dashboard` redirect ke sana.
+    `/facilities` (`site.view`) — data site + unit + amenity (dulu halaman
+    utama site). `/front-office` (`site.reservations` atau `site.members`) —
+    "Meja hari ini" (booking per jam/harian + event hari ini), tombol Tambah
+    member (`/members?tambah=1` membuka formnya), Transaksi: jual membership
+    (form yang sama dengan halaman member, kini bisa memilih member), sewa
+    ruangan (form booking yang sama dengan kalender), barang & jasa (tautan
+    ke booking berjalan, `#barang`). `/finance` (`site.billing`) — termin
+    kontrak (pindah dari dashboard), membership belum lunas, booking belum
+    lunas (`listUnpaidBookings`, sisa = total − kas masuk di buku besar);
+    hanya membaca. `/prices` (`site.units` atau `site.catalog`) — harga unit,
+    paket membership (pindah dari tab Paket; `?tab=paket` redirect), katalog
+    barang & jasa + Tambah item.
+  - **Belum**: penjualan barang/jasa tanpa booking (pembeli lewat) — perlu
+    jenis transaksi dan jurnal baru; harga unit masih diubah di Facilities.
+  - **Tes** (setelah `db reset`): `test-site-isolation` 1507/0 (matriks
+    halaman baru, menu per peran, halaman tersembunyi 404, redirect
+    `/dashboard`), `test-admin-nav` 1095/0 (`sidebarFor`: pemilih + satu
+    site aktif), `test-coworking-admin` 43 (+ Finance), `test-front-office-booking`
+    72 (+ halaman Front office), `test-members-ui` 62 (Paket → Prices),
+    `test-coworking-extras-ui` 25, `test-member-groups` 31,
+    `test-staff-permissions` 612, `test-memberships-and-events` 46,
+    `test-membership-ledger` 38, `test-unit-reservations` 120,
+    `test-account-redirect` 45, `test-admin-drawer` 20 — 0 gagal.
+    `test-admin-nav` gagal 2 di run pertama setelah reset (cek listing di
+    `/admin` bergantung `default_commission_pct`, lama). `test-sidebar-collapse`
+    masih gagal di kasus *pemilik* (locale, lama — lihat catatan di bawah).
+  - System Reference **tidak** diubah (read-only): §3 (grup sidebar per
+    site) dan §21 *Access per site* (sidebar per site) kini tidak cocok —
+    disebut ke owner di chat.
 
 - **Grup member — membership dikelola per grup** (1 Des, permintaan owner).
   **PR #34** (di-merge atas permintaan owner); branch

@@ -497,10 +497,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   }
   const PAGES = [
     [`/site/${A.slug}`, ["site.view"]],
-    [`/site/${A.slug}/dashboard`, ["site.view"]],
+    [`/site/${A.slug}/front-office`, ["site.reservations", "site.members"]],
     [`/site/${A.slug}/members`, ["site.members.view"]],
+    [`/site/${A.slug}/facilities`, ["site.view"]],
     [`/site/${A.slug}/calendar`, ["site.reservations.view"]],
+    [`/site/${A.slug}/finance`, ["site.billing"]],
     [`/site/${A.slug}/staff`, ["site.staff"]],
+    [`/site/${A.slug}/prices`, ["site.units", "site.catalog"]],
     [`/site/booking/${A.code}`, ["site.reservations.view"]],
   ];
   for (const [p, need] of PAGES) {
@@ -514,10 +517,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // ── 4. money visibility ────────────────────────────────────────────────
   for (const who of [...A_SIDE, "superadmin", "admin_general", "admin_finance"]) {
     const perms = permsOnA(who);
-    const dash = await page(`/site/${A.slug}/dashboard`, who);
+    const dash = await page(`/site/${A.slug}`, who);
     check(dash.text.includes("Sewa terikat") === perms.includes("site.revenue"), `dashboard "Sewa terikat": ${who} ${perms.includes("site.revenue") ? "sees" : "does not see"} it`);
     check(dash.text.includes("Tagihan belum dibayar") === perms.includes("site.billing"), `dashboard billing tiles: ${who} ${perms.includes("site.billing") ? "sees" : "does not see"} them`);
-    check(dash.text.includes("777.000") === perms.includes("site.billing"), `dashboard instalment amount: ${who} ${perms.includes("site.billing") ? "sees" : "does not see"} it`);
+    // The schedule moved to Finance (1 Dec 2026); that page is site.billing.
+    const fin = await page(`/site/${A.slug}/finance`, who);
+    check(fin.text.includes("777.000") === perms.includes("site.billing"), `finance instalment amount: ${who} ${perms.includes("site.billing") ? "sees" : "does not see"} it`);
+    check(!fin.text.includes("Sewa terikat"), `finance page shows no committed rent to ${who}`);
     const bk = await page(`/site/booking/${A.code}`, who);
     for (const label of ["HPP konsumsi", "Margin", "Barang terjual"]) {
       check(bk.text.includes(label) === perms.includes("site.revenue"), `booking "${label}": ${who} ${perms.includes("site.revenue") ? "sees" : "does not see"} it`);
@@ -716,14 +722,37 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     const chunk = html.slice(i, html.indexOf("</aside>", i));
     return [...chunk.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h.startsWith("/site"));
   };
-  const SITE_PAGES = [["", ["site.view"]], ["/dashboard", ["site.view"]], ["/members", ["site.members.view"]], ["/calendar", ["site.reservations.view"]], ["/staff", ["site.staff"]]];
+  // Owner's order (1 Dec 2026): site names on top (switcher), then the
+  // active site's pages. The switcher entry for A is /site/A, the same href
+  // as A's dashboard.
+  const SITE_PAGES = [
+    ["", ["site.view"]], ["/front-office", ["site.reservations", "site.members"]],
+    ["/members", ["site.members.view"]], ["/facilities", ["site.view"]],
+    ["/calendar", ["site.reservations.view"]], ["/finance", ["site.billing"]],
+    ["/staff", ["site.staff"]], ["/prices", ["site.units", "site.catalog"]],
+  ];
   for (const who of A_SIDE) {
-    const r = await page(`/site/${A.slug}/dashboard`, who);
+    const r = await page(`/site/${A.slug}`, who);
     const hrefs = sidebarHrefs(r.text);
     const expected = SITE_PAGES.filter(([, need]) => canOnA(who, need)).map(([p]) => `/site/${A.slug}${p}`);
     check(sameSet([...new Set(hrefs)], expected), `sidebar for ${who}: exactly ${expected.map((h) => h.replace(`/site/${A.slug}`, "") || "/").join(" ")} (got ${[...new Set(hrefs)].map((h) => h.replace(`/site/${A.slug}`, "") || "/").join(" ")})`);
     check(!hrefs.some((h) => h.includes(B.slug)), `sidebar for ${who}: no link into site B`);
+    check(/data-selected/.test(r.text.slice(r.text.indexOf("data-app-sidebar"))), `sidebar for ${who}: the site is marked active`);
     for (const h of expected) check((await page(h, who)).status === 200, `sidebar link ${h.replace(RUN, "…")} opens for ${who}`);
+    // And the other way: a page left out of the menu is refused by the page.
+    for (const [p, need] of SITE_PAGES) {
+      if (canOnA(who, need)) continue;
+      const st = (await page(`/site/${A.slug}${p}`, who)).status;
+      check(st === 404, `${p} hidden from ${who} is refused when typed (HTTP ${st})`);
+    }
+  }
+  {
+    const old = await page(`/site/${A.slug}/dashboard`, "ownerA");
+    check(old.status === 307 || old.status === 308, `old /dashboard address redirects to the site page (HTTP ${old.status})`);
+    const onB = await page(`/site/${B.slug}`, "superadmin");
+    const hb = sidebarHrefs(onB.text);
+    check(hb.includes(`/site/${B.slug}/staff`) && !hb.includes(`/site/${A.slug}/staff`) && hb.includes(`/site/${A.slug}`),
+      "superadmin on site B: B's pages in the menu, A only as a name in the switcher");
   }
   {
     const r = await page(`/site/${A.slug}`, "superadmin");

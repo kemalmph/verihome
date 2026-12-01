@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { LAST_SITE_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from "@/lib/sidebar/config";
+import { siteSlugFromPath } from "@/lib/nav/menu";
 
 /**
  * /site holds the coworking operator pages. They are staff-only, like /admin,
@@ -59,6 +61,16 @@ export async function proxy(request: NextRequest) {
       redirectUrl.searchParams.set("login", "1");
     }
     return NextResponse.redirect(redirectUrl);
+  }
+
+  // Remember the site last opened, for the sidebar's active site off site
+  // pages (AppSidebar). Set on the response only; a forged value merely picks
+  // which of the viewer's own sites the menu opens on.
+  const siteSlug = user ? siteSlugFromPath(pathname) : null;
+  if (siteSlug && request.cookies.get(LAST_SITE_COOKIE)?.value !== siteSlug) {
+    supabaseResponse.cookies.set(LAST_SITE_COOKIE, siteSlug, {
+      path: "/", maxAge: SIDEBAR_COOKIE_MAX_AGE, sameSite: "lax",
+    });
   }
 
   return supabaseResponse;

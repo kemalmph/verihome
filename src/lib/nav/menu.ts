@@ -37,6 +37,14 @@ export interface NavItem {
   siteRequires?: readonly SitePermission[];
   /** The viewer's permissions on the item's site. */
   sitePerms?: readonly SitePermission[];
+  /**
+   * A site name in the site switcher. It opens that site's dashboard but is
+   * never the "current page": the switcher marks the active SITE (`selected`),
+   * the page items below mark the current page.
+   */
+  switcher?: boolean;
+  /** Switcher entry for the site whose menu is open. */
+  selected?: boolean;
 }
 
 export interface NavGroup {
@@ -158,17 +166,33 @@ export interface NavSite {
 export const SITE_REQUIRES: readonly Permission[] = ["sites.operate_all", "sites.finance_all"];
 
 /**
- * The pages inside one site, and the site permission each page requires
- * (src/app/site/[id]/**: the list passed to requireSitePage). Change both
- * together.
+ * The pages inside one site, in the order the owner set (1 Dec 2026):
+ * Dashboard, Front office, Member, Facilities, Bookings/Calendar, Finance,
+ * then Back office (Staff, Prices) as its own group. Each with the site
+ * permission its page requires (src/app/site/[id]/**: the list passed to
+ * requireSitePage). Change both together.
  */
-export const SITE_PAGES: readonly { path: string; icon: string; label: string; requires: readonly SitePermission[] }[] = [
-  { path: "",           icon: "meeting_room",   label: "Overview",  requires: ["site.view"] },
-  { path: "/dashboard", icon: "monitoring",     label: "Dashboard", requires: ["site.view"] },
-  { path: "/members",   icon: "card_membership", label: "Members",  requires: ["site.members.view"] },
-  { path: "/calendar",  icon: "calendar_month", label: "Calendar",  requires: ["site.reservations.view"] },
-  { path: "/staff",     icon: "badge",          label: "Staff",     requires: ["site.staff"] },
+export const SITE_PAGES: readonly {
+  path: string; icon: string; label: string; requires: readonly SitePermission[]; backOffice?: boolean;
+}[] = [
+  { path: "",              icon: "space_dashboard", label: "Dashboard",          requires: ["site.view"] },
+  { path: "/front-office", icon: "point_of_sale",   label: "Front office",       requires: ["site.reservations", "site.members"] },
+  { path: "/members",      icon: "card_membership", label: "Member",             requires: ["site.members.view"] },
+  { path: "/facilities",   icon: "meeting_room",    label: "Facilities",         requires: ["site.view"] },
+  { path: "/calendar",     icon: "calendar_month",  label: "Bookings & Calendar", requires: ["site.reservations.view"] },
+  { path: "/finance",      icon: "account_balance_wallet", label: "Finance",     requires: ["site.billing"] },
+  { path: "/staff",        icon: "badge",           label: "Staff",              requires: ["site.staff"], backOffice: true },
+  { path: "/prices",       icon: "sell",            label: "Prices",             requires: ["site.units", "site.catalog"], backOffice: true },
 ];
+
+/**
+ * The site a path is inside: "/site/co-co/members" → "co-co". Null for the
+ * site list and for /site/booking/…, whose page names its site itself.
+ */
+export function siteSlugFromPath(path: string): string | null {
+  const m = path.match(/^\/site\/([^/?#]+)/);
+  return m && m[1] !== "booking" ? decodeURIComponent(m[1]) : null;
+}
 
 export interface MenuInput {
   /** Union of the viewer's staff permissions; empty for a non-staff user. */
@@ -180,6 +204,12 @@ export interface MenuInput {
   isOwner: boolean;
   /** From accessibleSites(); already filtered to what the viewer may open. */
   sites: readonly NavSite[];
+  /**
+   * The site whose menu is open (slug or id). Exactly one site is active
+   * whenever the viewer has any: an unknown or absent value falls back to
+   * the first site.
+   */
+  activeSite?: string | null;
 }
 
 function visible(item: NavItem, input: MenuInput): boolean {
@@ -198,24 +228,46 @@ export function buildMenu(input: MenuInput): NavSection[] {
   // reaches more than one site. Someone with exactly one site is sent from
   // /site straight to it, so a list of one is not offered.
   const allSites = hasAnyPermission(input.permissions, SITE_REQUIRES) || input.sites.length > 1;
+  const active = activeSiteOf(input);
+
+  // Owner's order (1 Dec 2026): every site the viewer manages on top, one of
+  // them active; below it, the active site's pages only.
+  const switcher: NavItem[] = input.sites.map((s) => ({
+    href: `/site/${s.slug}`,
+    icon: s === active ? "radio_button_checked" : "radio_button_unchecked",
+    label: s.name,
+    siteRequires: ["site.view"],
+    sitePerms: s.perms,
+    switcher: true,
+    selected: s === active,
+  }));
+  const pageItem = (s: NavSite, p: (typeof SITE_PAGES)[number]): NavItem => ({
+    href: `/site/${s.slug}${p.path}`,
+    icon: p.icon,
+    label: p.label,
+    siteRequires: p.requires,
+    sitePerms: s.perms,
+  });
+
   const siteSection: NavSection = {
     id: "site",
     heading: "Site Management",
     groups: [
-      ...(allSites
-        ? [{ items: [{ href: "/site", icon: "desk", label: "All sites", siteRequires: ["site.view"], sitePerms: ["site.view"] } as NavItem] }]
+      {
+        label: "Sites",
+        items: [
+          ...switcher,
+          ...(allSites
+            ? [{ href: "/site", icon: "desk", label: "All sites", siteRequires: ["site.view"], sitePerms: ["site.view"] } as NavItem]
+            : []),
+        ],
+      },
+      ...(active
+        ? [
+            { label: active.name, items: SITE_PAGES.filter((p) => !p.backOffice).map((p) => pageItem(active, p)) },
+            { label: "Back office", items: SITE_PAGES.filter((p) => p.backOffice).map((p) => pageItem(active, p)) },
+          ]
         : []),
-      // One group per site, its pages filtered by what the viewer may do there.
-      ...input.sites.map((s): NavGroup => ({
-        label: s.name,
-        items: SITE_PAGES.map((p): NavItem => ({
-          href: `/site/${s.slug}${p.path}`,
-          icon: p.icon,
-          label: p.path === "" ? s.name : p.label,
-          siteRequires: p.requires,
-          sitePerms: s.perms,
-        })),
-      })),
     ],
   };
 
@@ -227,6 +279,12 @@ export function buildMenu(input: MenuInput): NavSection[] {
         .filter((g) => g.items.length > 0),
     }))
     .filter((section) => section.groups.length > 0);
+}
+
+/** The site whose menu is open: the one named, else the first. */
+export function activeSiteOf(input: MenuInput): NavSite | null {
+  const want = input.activeSite;
+  return (want && input.sites.find((s) => s.slug === want || s.id === want)) || input.sites[0] || null;
 }
 
 export function flattenMenu(sections: readonly NavSection[]): NavItem[] {
@@ -295,6 +353,8 @@ export function activeItemHref(items: readonly NavItem[], activeHref: string): s
   let best: string | null = null;
   let bestScore = -1;
   for (const item of items) {
+    // Site names mark the active site, not the current page.
+    if (item.switcher) continue;
     const [path, query] = item.href.split("?");
     let score = -1;
     if (activeHref === item.href) score = 1000 + item.href.length;

@@ -195,6 +195,10 @@ kanan; di ponsel tombol jadi lebar penuh.
 `bg-panel`, logo varian `light`. Item: `rounded-xl px-4 py-2.5`, aktif
 `bg-brand text-white font-semibold shadow-brand`, lain `text-white/75
 hover:bg-white/[.06]`. Rail ciut menampilkan "c" + titik oranye.
+Pemilih site (Site Management, paling atas di halaman `/site`): satu baris per
+site dengan ikon `radio_button_unchecked`; site aktif `radio_button_checked`
+ber-`text-brand-light`, baris `bg-white/[.08] text-white font-semibold`
+(`aria-current="true"`) — beda dari item halaman aktif yang oranye penuh.
 
 ### Ikon
 
