@@ -62,6 +62,13 @@ export interface ReservationDetail {
   /** From the ledger, when a paid booking was cancelled: what went back, what was kept. */
   refunded: number | null;
   fee_kept: number | null;
+  /** Money received so far (from the ledger), and what is still owed. */
+  paid_total: number;
+  outstanding: number;
+  payments: { id: string; amount: number; paid_on: string; notes: string | null; instalment_seq: number | null }[];
+  instalments: { id: string; seq: number; due_date: string; amount: number; status: string; paid_at: string | null }[];
+  /** A contract's months: how many, how many recognised as revenue, and how much. Null for a short booking. */
+  months: { total: number; recognised: number; recognised_amount: number } | null;
   starts_at: string;
   ends_at: string;
   status: string;
@@ -155,6 +162,34 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
   const refunded = legs.length ? sumOf("cash") : null;
   const fee_kept = legs.length ? sumOf("revenue_coworking") : null;
 
+  const [{ data: paidRows }, { data: payRows }, { data: instRows }, { data: periodRows }] = await Promise.all([
+    admin.from("ledger_entries").select("amount")
+      .eq("reservation_id", reservationId).eq("event_type", "reservation_payment_received")
+      .eq("account", "cash").eq("direction", "debit"),
+    admin.from("reservation_payments").select("id, amount, paid_on, notes, instalment_id")
+      .eq("reservation_id", reservationId).order("paid_on").order("created_at"),
+    admin.from("reservation_instalments").select("id, seq, due_date, amount, status, paid_at")
+      .eq("reservation_id", reservationId).order("seq"),
+    admin.from("reservation_periods").select("amount, recognised_at").eq("reservation_id", reservationId),
+  ]);
+  const paid_total = (paidRows ?? []).reduce((n, x) => n + Number(x.amount), 0);
+  const instalments = (instRows ?? []).map((i) => ({
+    id: i.id as string, seq: Number(i.seq), due_date: i.due_date as string, amount: Number(i.amount),
+    status: i.status as string, paid_at: (i.paid_at as string | null) ?? null,
+  }));
+  const seqOf = new Map(instalments.map((i) => [i.id, i.seq]));
+  const payments = (payRows ?? []).map((x) => ({
+    id: x.id as string, amount: Number(x.amount), paid_on: x.paid_on as string, notes: (x.notes as string | null) ?? null,
+    instalment_seq: x.instalment_id ? seqOf.get(x.instalment_id as string) ?? null : null,
+  }));
+  const months = (periodRows ?? []).length
+    ? {
+        total: periodRows!.length,
+        recognised: periodRows!.filter((x) => x.recognised_at).length,
+        recognised_amount: periodRows!.filter((x) => x.recognised_at).reduce((n, x) => n + Number(x.amount), 0),
+      }
+    : null;
+
   const cogs = items.reduce((n, i) => n + i.qty * i.cost_price, 0);
   const item_sales = items.reduce((n, i) => n + i.qty * i.sell_price, 0);
   const total = Number(r.total_price);
@@ -176,6 +211,11 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     event_id: r.event_id ?? null,
     refunded,
     fee_kept,
+    paid_total,
+    outstanding: Math.max(0, Number(r.total_price) - paid_total),
+    payments,
+    instalments,
+    months,
     starts_at: r.starts_at,
     ends_at: r.ends_at,
     status: r.status,

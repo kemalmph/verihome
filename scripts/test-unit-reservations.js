@@ -372,6 +372,155 @@ async function refused(db, sql, args = []) {
      values ('reservation_refund_issued', 'cash', 'credit', 300000, $1, 'dobel')`, [full.id]);
   check(dup !== null && /ledger_once_per_reservation/.test(dup), `a second refund posting is refused by the once-only index (${dup})`);
 
+  // ── down payments and part payments (20261201180000) ──────────────────────
+  const acct = async (id, account) => Number((await q(
+    `select coalesce(sum(case when direction='credit' then amount else -amount end),0)::numeric as n
+       from ledger_entries where reservation_id=$1 and account=$2`, [id, account]))[0].n);
+  const rowOf = async (id) => (await q(`select status, payment_status from unit_reservations where id=$1`, [id]))[0];
+
+  // 2 hours of studio = 600000: DP 200000, then the rest.
+  const dp = (await q(
+    `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'Pakai DP')`,
+    [studio.id, "2026-12-04T10:00:00+07:00", "2026-12-04T12:00:00+07:00"]))[0];
+  const p1 = (await q(`select * from record_reservation_payment($1, 200000)`, [dp.id]))[0];
+  check(Number(p1.amount) === 200000 && !!p1.paid_on, "a down payment is recorded as a payment row");
+  let st = await rowOf(dp.id);
+  check(st.payment_status === "partial" && st.status === "confirmed", `a down payment makes it partial + confirmed (${st.payment_status}/${st.status})`);
+  check(await acct(dp.id, "unearned_revenue") === 200000, "the down payment is unearned, not revenue");
+  const overPay = await refused(db, `select record_reservation_payment($1, 400001)`, [dp.id]);
+  check(overPay !== null && /overpayment/.test(overPay), "paying more than is owed is refused");
+  const frac = await refused(db, `select record_reservation_payment($1, 100.5)`, [dp.id]);
+  check(frac !== null && /invalid_amount/.test(frac), "a fraction of a rupiah is refused");
+  const futurePay = await refused(db, `select record_reservation_payment($1, 1000, current_date + 30)`, [dp.id]);
+  check(futurePay !== null && /paid_in_future/.test(futurePay), "a payment dated in the future is refused");
+  await q(`select record_reservation_payment($1)`, [dp.id]);  // the rest, by default
+  st = await rowOf(dp.id);
+  check(st.payment_status === "paid", "paying the rest makes it paid");
+  check((await q(`select count(*)::int n from reservation_payments where reservation_id=$1`, [dp.id]))[0].n === 2, "two payment rows");
+  check(await acct(dp.id, "unearned_revenue") === 600000, "unearned holds the whole 600000");
+  const again2 = await refused(db, `select record_reservation_payment($1)`, [dp.id]);
+  check(again2 !== null && /already_paid/.test(again2), "nothing more can be paid once paid");
+
+  // DP only, then the booking is used: the DP is earned, the rest is still owed
+  // (owner's decision 2) and is revenue the moment it arrives.
+  const dpOnly = (await q(
+    `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'DP Saja')`,
+    [studio.id, "2026-12-05T10:00:00+07:00", "2026-12-05T11:00:00+07:00"]))[0];
+  await q(`select record_reservation_payment($1, 100000)`, [dpOnly.id]);
+  await q(`select settle_unit_reservation_completion($1)`, [dpOnly.id]);
+  st = await rowOf(dpOnly.id);
+  check(st.status === "completed" && st.payment_status === "partial", `a partly paid booking completes and stays partial (${st.status}/${st.payment_status})`);
+  check(await acct(dpOnly.id, "revenue_coworking") === 100000 && await acct(dpOnly.id, "unearned_revenue") === 0,
+    "on completion the DP becomes revenue and nothing stays deferred");
+  await q(`select record_reservation_payment($1)`, [dpOnly.id]);
+  check(await acct(dpOnly.id, "revenue_coworking") === 300000 && await acct(dpOnly.id, "unearned_revenue") === 0,
+    "the rest paid after use goes straight to revenue");
+  check((await rowOf(dpOnly.id)).payment_status === "paid", "…and the booking is paid");
+
+  // A partly paid booking cancelled: only what was paid can go back.
+  const dpCancel = (await q(
+    `select * from create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'DP Batal')`,
+    [studio.id, "2026-12-06T10:00:00+07:00", "2026-12-06T11:00:00+07:00"]))[0];
+  await q(`select record_reservation_payment($1, 120000)`, [dpCancel.id]);
+  const tooBig = await refused(db, `select settle_unit_reservation_cancellation($1, 120001)`, [dpCancel.id]);
+  check(tooBig !== null && /invalid_refund/.test(tooBig), "a refund larger than the DP is refused");
+  await q(`select settle_unit_reservation_cancellation($1, 70000)`, [dpCancel.id]);
+  check(await acct(dpCancel.id, "unearned_revenue") === 0 && await acct(dpCancel.id, "revenue_coworking") === 50000,
+    "cancelling a DP booking: 70000 back, 50000 kept as revenue");
+  const cash = Number((await q(`select coalesce(sum(case when direction='debit' then amount else -amount end),0)::numeric n from ledger_entries where reservation_id=$1 and account='cash'`, [dpCancel.id]))[0].n);
+  check(cash === 50000, `cash nets to what was kept (${cash})`);
+  const payCancelled = await refused(db, `select record_reservation_payment($1, 1000)`, [dpCancel.id]);
+  check(payCancelled !== null && /not_payable/.test(payCancelled), "a cancelled booking takes no payment");
+
+  // ── contracts: instalments and contract months ────────────────────────────
+  const office = (await q(
+    `insert into lettable_units (site_id, name, unit_type, letting_mode, capacity, price, status)
+     values ($1, 'RO Test', 'private_room', 'lease', 1, 4166667, 'available') returning id`, [site.id]))[0];
+  // A year from 31 Jan (the month-end case), Rp50.000.000 in two instalments.
+  const lease = (await q(
+    `insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+     values ($1, $2, 'PT Kontrak', '2026-01-31T00:00:00+07', '2027-01-31T00:00:00+07', 'lease', 4166667, 50000000, true, 'confirmed', 'unpaid') returning id`,
+    [`CW-LEASE-${RUN}`, office.id]))[0];
+  const i1 = (await q(`insert into reservation_instalments(reservation_id, seq, due_date, amount) values ($1,1,'2026-01-31',25000000) returning id`, [lease.id]))[0];
+  const i2 = (await q(`insert into reservation_instalments(reservation_id, seq, due_date, amount) values ($1,2,'2026-07-31',25000000) returning id`, [lease.id]))[0];
+
+  const wrongAmt = await refused(db, `select record_reservation_payment($1, 1000, null, null, $2)`, [lease.id, i1.id]);
+  check(wrongAmt !== null && /instalment_amount_mismatch/.test(wrongAmt), "an instalment is paid in its own amount");
+  await q(`select record_reservation_payment($1, null, '2026-02-02', null, $2)`, [lease.id, i1.id]);
+  const inst1 = (await q(`select status, paid_at::text from reservation_instalments where id=$1`, [i1.id]))[0];
+  check(inst1.status === "paid" && inst1.paid_at === "2026-02-02", `the instalment is marked paid on its date (${inst1.status} ${inst1.paid_at})`);
+  const twiceInst = await refused(db, `select record_reservation_payment($1, null, null, null, $2)`, [lease.id, i1.id]);
+  check(twiceInst !== null && /instalment_not_due/.test(twiceInst), "an instalment cannot be paid twice");
+  check((await rowOf(lease.id)).payment_status === "partial", "half the contract paid: partial");
+  const dated = (await q(`select (entry_date at time zone 'Asia/Jakarta')::date::text d from ledger_entries where reservation_id=$1 and account='cash'`, [lease.id]))[0];
+  check(dated.d === "2026-02-02", `the ledger entry is dated the day the money arrived (${dated.d})`);
+
+  const periods = await q(`select period_no, starts_on::text s, ends_on::text e, amount::numeric a from reservation_periods where reservation_id=$1 order by period_no`, [lease.id]);
+  check(periods.length === 12, `a year is twelve contract months (${periods.length})`);
+  check(periods[0].s === "2026-01-31" && periods[0].e === "2026-02-27" && periods[1].s === "2026-02-28" && periods[2].s === "2026-03-31",
+    `months are anchored to the 31st, not drifting (${periods.slice(0, 3).map((p) => p.s + ".." + p.e).join(", ")})`);
+  check(periods.reduce((n, p) => n + Number(p.a), 0) === 50000000, "the months sum to the contract value exactly");
+  check(periods.every((p) => Math.abs(Number(p.a) - 4166667) <= 1), "each month is a twelfth, within a rupiah");
+
+  // It is now Dec 2026: Jan–Nov contract months have ended (11 months =
+  // 45.833.333) but only 25.000.000 is paid, so only six are recognised.
+  const n1 = (await q(`select recognise_due_reservation_periods() n`))[0].n;
+  const rec1 = await q(`select count(*)::int c, coalesce(sum(amount),0)::numeric a from reservation_periods where reservation_id=$1 and recognised_at is not null`, [lease.id]);
+  check(rec1[0].c === 6 && Number(rec1[0].a) <= 25000000, `revenue never runs ahead of payment: ${rec1[0].c} months, ${rec1[0].a} (call returned ${n1})`);
+  check(await acct(lease.id, "unearned_revenue") === 25000000 - Number(rec1[0].a), "unearned is what was paid less what was earned");
+  const n2 = (await q(`select recognise_due_reservation_periods() n`))[0].n;
+  check(Number(n2) === 0 || (await q(`select count(*)::int c from reservation_periods where reservation_id=$1 and recognised_at is not null`, [lease.id]))[0].c === 6,
+    "running it again recognises nothing new");
+  await q(`select record_reservation_payment($1, null, '2026-08-01', null, $2)`, [lease.id, i2.id]);
+  await q(`select recognise_due_reservation_periods()`);
+  const rec2 = (await q(`select count(*)::int c from reservation_periods where reservation_id=$1 and recognised_at is not null`, [lease.id]))[0];
+  // Computed, not hard-coded: which months have ended depends on today.
+  const ended = (await q(`select count(*)::int c from reservation_periods where reservation_id=$1 and ends_on < (now() at time zone 'Asia/Jakarta')::date`, [lease.id]))[0];
+  check(rec2.c === ended.c, `once paid, every ended month is recognised (${rec2.c} recognised, ${ended.c} ended)`);
+  check((await rowOf(lease.id)).status === (ended.c === 12 ? "completed" : "confirmed"),
+    "a contract stays confirmed while a month is still to serve, and completes after the last");
+  const dupPeriod = await refused(db,
+    `insert into ledger_entries(event_type, account, direction, amount, reservation_id, reservation_period_id)
+     select 'reservation_revenue_earned','revenue_coworking','credit', amount, reservation_id, id
+       from reservation_periods where reservation_id=$1 and period_no=1`, [lease.id]);
+  check(dupPeriod !== null && /ledger_once_per_reservation_period/.test(dupPeriod), "a contract month cannot be recognised twice (index)");
+  const leaseDone = await refused(db, `select settle_unit_reservation_completion($1)`, [lease.id]);
+  check(leaseDone !== null && /contract_uses_periods/.test(leaseDone), "a contract is not completed in one go");
+
+  // A finished contract, fully paid: every month recognised, contract completed.
+  const office2 = (await q(
+    `insert into lettable_units (site_id, name, unit_type, letting_mode, capacity, price, status)
+     values ($1, 'RO Test 2', 'private_room', 'lease', 1, 3500000, 'available') returning id`, [site.id]))[0];
+  const past = (await q(
+    `insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+     values ($1, $2, 'PT Lama', '2026-01-15T00:00:00+07', '2026-03-15T00:00:00+07', 'lease', 3500000, 7000000, true, 'confirmed', 'unpaid') returning id`,
+    [`CW-PAST-${RUN}`, office2.id]))[0];
+  await q(`select record_reservation_payment($1, 7000000, '2026-01-10')`, [past.id]);
+  await q(`select recognise_due_reservation_periods()`);
+  check((await rowOf(past.id)).status === "completed" && await acct(past.id, "revenue_coworking") === 7000000,
+    "a finished, paid contract is completed with all of it recognised");
+
+  // The register import writes a contract's last day at 23:59:59 (RO10: 16 Nov
+  // to 15 Jan). That is two whole months, not one and a bit (20261201190000).
+  const inclusive = (await q(
+    `insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+     values ($1, $2, 'PT Impor', '2028-11-16T00:00:00+07', '2029-01-15T23:59:59+07', 'lease', 3500000, 7000000, true, 'confirmed', 'unpaid') returning id`,
+    [`CW-INCL-${RUN}`, office2.id]))[0];
+  await q(`select generate_reservation_periods($1)`, [inclusive.id]);
+  const ip = await q(`select starts_on::text s, ends_on::text e, amount::numeric a from reservation_periods where reservation_id=$1 order by period_no`, [inclusive.id]);
+  check(ip.length === 2 && ip.every((x) => Number(x.a) === 3500000) && ip[1].e === "2029-01-15",
+    `an end at 23:59:59 includes that day: two whole months (${ip.map((x) => x.s + ".." + x.e + "=" + x.a).join(", ")})`);
+
+  // A part month at the end is weighted by its days.
+  const stub = (await q(
+    `insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+     values ($1, $2, 'PT Stub', '2027-03-01T00:00:00+07', '2027-04-16T00:00:00+07', 'monthly', 3000000, 4500000, true, 'confirmed', 'unpaid') returning id`,
+    [`CW-STUB-${RUN}`, office.id]))[0];
+  await q(`select generate_reservation_periods($1)`, [stub.id]);
+  const sp = await q(`select amount::numeric a, ends_on::text e from reservation_periods where reservation_id=$1 order by period_no`, [stub.id]);
+  check(sp.length === 2 && Number(sp[0].a) + Number(sp[1].a) === 4500000 && Number(sp[1].a) < Number(sp[0].a) && sp[1].e === "2027-04-15",
+    `a part month gets a part share (${sp.map((x) => x.a + " to " + x.e).join(", ")})`);
+
   // ── the money ─────────────────────────────────────────────────────────────
   const payable = (await q(
     `select * from create_unit_reservation_if_available($1, $2, $3::timestamptz, $4::timestamptz)`,
@@ -432,14 +581,17 @@ async function refused(db, sql, args = []) {
   check(doubleComplete !== null && /already_completed/.test(doubleComplete), "completing twice is refused");
 
   // The once-only index, bypassing the functions.
+  // Since 20261201180000 a payment carries its own id, and the index on
+  // that id is what refuses the same payment posted again.
+  const payRow = (await q(`select id from reservation_payments where reservation_id = $1`, [payable.id]))[0];
   const doublePost = await refused(
     db,
-    `insert into ledger_entries (event_type, account, direction, amount, reservation_id)
-     values ('reservation_payment_received', 'cash', 'debit', 150000, $1)`,
-    [payable.id],
+    `insert into ledger_entries (event_type, account, direction, amount, reservation_id, reservation_payment_id)
+     values ('reservation_payment_received', 'cash', 'debit', 150000, $1, $2)`,
+    [payable.id, payRow.id],
   );
   check(
-    doublePost !== null && /ledger_once_per_reservation/.test(doublePost),
+    doublePost !== null && /ledger_once_per_reservation_payment/.test(doublePost),
     "a duplicate posting is refused by the once-only index, not just by the function",
   );
 

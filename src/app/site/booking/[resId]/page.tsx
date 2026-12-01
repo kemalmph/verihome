@@ -11,6 +11,7 @@ import {
 import { CancelBooking } from "./CancelBooking";
 import { MarkPaid } from "./MarkPaid";
 import { RefundCancel } from "./RefundCancel";
+import { Payments } from "./Payments";
 import { BookingItems, UtilitiesToggle } from "./BookingItems";
 import { BookingDocuments } from "./BookingDocuments";
 import { resolveReservationId } from "@/lib/coworking/resolve";
@@ -52,16 +53,20 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   const short = r.letting_mode === "hourly" || r.letting_mode === "daily";
   // Same rules the server applies in cancelSiteReservation; this only decides
   // whether to offer the button.
-  const cancellable = short && can("site.reservations") && !r.event_id &&
-    (r.status === "pending" || r.status === "confirmed") && r.payment_status !== "paid";
-  // Same rules as markReservationPaid (which also refuses a site with an
-  // owner_id until the revenue share is decided).
-  const payable = short && can("site.billing") && !r.event_id && r.total_price > 0 &&
-    (r.status === "pending" || r.status === "confirmed") && r.payment_status !== "paid";
-  // A paid booking that has not happened yet: finance can cancel it with a
-  // refund (cancelPaidReservation applies the same rules server-side).
-  const refundable = short && can("site.billing") && !r.event_id &&
-    (r.status === "pending" || r.status === "confirmed") && r.payment_status === "paid";
+  const active = r.status === "pending" || r.status === "confirmed";
+  // A plain cancel only while nothing has been paid; with money in, it is a
+  // refund (cancelSiteReservation enforces the same).
+  const cancellable = short && can("site.reservations") && !r.event_id && active && r.payment_status === "unpaid";
+  // Taking money: any reservation with a price and a balance, short or
+  // contract, still running or (a short one) already used. The server also
+  // refuses a site with an owner_id until the revenue share is decided.
+  const canTakeMoney = can("site.billing") && !r.event_id && r.total_price > 0 &&
+    (active || (short && r.status === "completed"));
+  const payable = canTakeMoney && r.outstanding > 0;
+  // Money in on a booking that has not happened yet: finance can cancel it
+  // with a refund (cancelPaidReservation applies the same rules).
+  const refundable = short && can("site.billing") && !r.event_id && active &&
+    (r.payment_status === "paid" || r.payment_status === "partial");
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -107,9 +112,9 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           </div>
           {(payable || cancellable || refundable) && (
             <div className="flex flex-wrap items-start gap-2">
-              {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.total_price)} />}
+              {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.outstanding)} />}
               {cancellable && <CancelBooking reservationId={r.id} label={r.reservation_code} />}
-              {refundable && <RefundCancel reservationId={r.id} label={r.reservation_code} total={r.total_price} />}
+              {refundable && <RefundCancel reservationId={r.id} label={r.reservation_code} total={r.paid_total} />}
             </div>
           )}
         </header>
@@ -134,7 +139,8 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           />
           <Stat
             label="Tarif disepakati"
-            value={`${rupiah(r.monthly_rate)}/bln`}
+            value={rupiah(r.monthly_rate)}
+            suffix="/bln"
             hint={
               r.list_price === null ? "price list unit belum diisi"
               // Compared in whole rupiah, like they are shown. Comparing the
@@ -163,6 +169,22 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             />
           )}
         </div>
+
+        {!r.event_id && r.total_price > 0 && (
+          <Payments
+            // Remount after each payment so the amount field starts from the
+            // new balance rather than the one the page first loaded with.
+            key={`${r.paid_total}-${r.payment_status}`}
+            reservationId={r.id}
+            total={r.total_price}
+            paidTotal={r.paid_total}
+            outstanding={r.outstanding}
+            payments={r.payments}
+            instalments={r.instalments}
+            months={r.months}
+            canPay={canTakeMoney}
+          />
+        )}
 
         <div className="bg-white border border-line rounded-2xl p-5 mb-8 shadow-card">
           <UtilitiesToggle reservationId={r.id} included={r.utilities_included} canEdit={can("site.reservations")} />

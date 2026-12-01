@@ -113,7 +113,9 @@ export async function completeDueUnitReservations(): Promise<StepResult> {
     .from("unit_reservations")
     .select("id, reservation_code")
     .eq("status", "confirmed")
-    .eq("payment_status", "paid")
+    // 'partial' too: a booking used with only its down payment earns the
+    // down payment (owner's decision, 1 Dec 2026); the rest stays owed.
+    .in("payment_status", ["paid", "partial"])
     .in("letting_mode", ["hourly", "daily"])
     .lte("ends_at", new Date().toISOString());
 
@@ -152,6 +154,43 @@ export async function completeDueUnitReservations(): Promise<StepResult> {
   // Paid on the row but not in the ledger: left alone, and named, so someone
   // looks at it rather than it vanishing from every report.
   if (skipped.length) r.notes = { paid_without_ledger_entry: skipped };
+  return r;
+}
+
+// ── 2c. Contract months that have been served ───────────────────────────────
+//
+// Monthly and lease contracts earn their value per contract month (owner's
+// decision, 1 Dec 2026). recognise_due_reservation_periods builds any missing
+// schedule, then releases each ended month from unearned_revenue — never more
+// than has been paid — and completes a contract once its last month is in.
+export async function recogniseReservationPeriods(): Promise<StepResult> {
+  const admin = createAdminClient();
+  const r = empty("recognise-contract-months");
+  const { data, error } = await admin.rpc("recognise_due_reservation_periods", { p_actor: null });
+  if (error) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: error.message });
+    return r;
+  }
+  r.candidates = r.succeeded = Number(data ?? 0);
+  return r;
+}
+
+// ── 2d. Membership months that have been served ─────────────────────────────
+//
+// recognise_due_membership_periods has existed since 20261123120000 but
+// nothing called it, so paid membership months stayed in unearned_revenue
+// for good. Wired here on 1 Dec 2026.
+export async function recogniseMembershipPeriods(): Promise<StepResult> {
+  const admin = createAdminClient();
+  const r = empty("recognise-membership-months");
+  const { data, error } = await admin.rpc("recognise_due_membership_periods", { p_actor: null });
+  if (error) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: error.message });
+    return r;
+  }
+  r.candidates = r.succeeded = Number(data ?? 0);
   return r;
 }
 
@@ -231,6 +270,8 @@ export const DAILY_STEPS = [
   expireStaleBookings,
   completeDueBookings,
   completeDueUnitReservations,
+  recogniseReservationPeriods,
+  recogniseMembershipPeriods,
   sendDueReminders,
   expireLapsedCredits,
 ] as const;

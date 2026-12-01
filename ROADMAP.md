@@ -143,19 +143,22 @@ fiturnya tidak dibangun di Fase 3:
     ~~Pembatalan booking yang sudah lunas~~ — **terpasang 1 Des 2026**
     ("Batalkan & kembalikan dana", `cancelPaidReservation`, migration
     `20261201150000`): pengembalian penuh atau sebagian, sisanya jadi biaya
-    pembatalan. Yang belum: pembayaran sebagian / DP;
+    pembatalan. ~~Pembayaran sebagian / DP~~ — **terpasang 1 Des 2026**
+    (migration `20261201180000`, `recordReservationPayment`);
   - memotong kuota member (jam ruang rapat, day pass): kolom
     `unit_reservations.membership_id` dan `membership_usage()` sudah ada,
     tapi form booking belum menautkan booking ke membership;
   - booking oleh penyewa sendiri (self-serve) dari halaman publik;
-  - kontrak bulanan/sewa tetap lewat impor register, bukan form booking.
-- **Menandai cicilan (`reservation_instalments`) lunas** — izin `site.billing`
-  (finance, superstaff, pemilik; global `sites.finance_all`). Dashboard site
-  hanya menampilkan jadwalnya. Terkait keputusan akuntansi cicilan di bawah.
-- **Mengubah status pembayaran reservasi** — izin `site.billing`. Untuk
-  booking per jam/harian sudah lewat "Tandai lunas" (1 Des 2026). Untuk
-  kontrak bulanan/sewa, `unit_reservations.payment_status` masih hanya diisi
-  saat impor — pembayarannya per termin (butir cicilan di atas).
+  - membuat kontrak bulanan/sewa (dan jadwal termin-nya) dari aplikasi —
+    hari ini kontrak dan termin masih lewat impor register; pembayaran dan
+    pengakuan pendapatannya sudah di aplikasi.
+- ~~**Menandai cicilan (`reservation_instalments`) lunas**~~ — **terpasang
+  1 Des 2026**: tombol "Tandai lunas" per termin di halaman booking
+  (`site.billing`), memposting uang masuk; pendapatan kontrak diakui per bulan
+  sewa oleh cron `recognise-contract-months`.
+- ~~**Mengubah status pembayaran reservasi**~~ — **terpasang 1 Des 2026**:
+  `payment_status` kini mengikuti uang yang dicatat (`unpaid` → `partial` →
+  `paid`), untuk booking pendek dan kontrak.
 
 Saat dibangun, ikuti aturan yang sama dengan action site lain: site diambil
 dari record di database (`requireRecordAccess`), siteId dari client hanya
@@ -171,8 +174,11 @@ Bukan fitur, tapi menghalangi beberapa butir di atas:
   bulan keanggotaan**, bukan per bulan kalender. Terpasang — jadwalnya
   dibangun dari tanggal mulai, pembayaran masuk sebagai kewajiban, dan satu
   bulan dilepas jadi pendapatan setiap kali bulan itu selesai dilayani.
-- **Cicilan (`reservation_instalments`) juga belum posting ke buku besar** —
-  keputusan akuntansi yang sama.
+- ~~**Cicilan (`reservation_instalments`) juga belum posting ke buku besar**~~
+  — diputuskan 1 Des 2026: kontrak diakui **per bulan sewa** (dari tanggal
+  mulai kontrak, seperti membership), tidak pernah melebihi uang yang sudah
+  diterima; DP booking pendek yang lewat diakui sebesar yang dibayar, sisanya
+  tetap tagihan. Terpasang (migration `20261201180000`).
 - **Bagi hasil site pihak ketiga** belum ada aturannya.
 - **Harga ruang rapat RO12 (Rp150.000/jam) masih tebakan pasar**, dan 11 harga
   lain masih bertanda ESTIMASI.

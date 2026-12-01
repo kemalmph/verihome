@@ -211,6 +211,76 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     rl.some((l) => l.account === "revenue_coworking" && l.direction === "credit" && Number(l.amount) === 150000),
     `refund posts unearned −600.000, cash −450.000, fee 150.000 (${JSON.stringify(rl)})`);
 
+  // ── down payment, then the rest (20261201180000) ──────────────────────────
+  const dpRes = await one(`select * from create_unit_reservation_if_available($1, null,
+      '2031-07-01T10:00:00+07', '2031-07-01T12:00:00+07', 1, null, null, 'Pakai DP')`, [studio.id]);
+  {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+    await ctx.addCookies([...fjar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => d.accept());
+    await p.goto(`${BASE}/site/booking/${dpRes.reservation_code}`);
+    check(await p.inputValue('input[name="amount"]') === "600.000", "the payment form defaults to what is owed");
+    await p.fill('input[name="amount"]', "200.000");
+    await p.fill('input[name="notes"]', "DP transfer");
+    check(/Sisa setelah ini Rp400\.000/.test(await p.textContent("main")), "the form shows what will still be owed");
+    await p.getByRole("button", { name: "Simpan pembayaran" }).click();
+    await p.waitForFunction(() => document.querySelector("main").textContent.includes("Dibayar sebagian"), null, { timeout: 15000 });
+    const t = await p.textContent("main");
+    check(/sisa Rp400\.000/.test(t) && /DP transfer/.test(t), "after a DP the page shows partial, the balance, and the payment");
+    if (OUT) await p.screenshot({ path: `${OUT}/payment-dp-phone.png`, fullPage: true });
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([...jar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/site/booking/${dpRes.reservation_code}`);
+    check(await p.getByRole("button", { name: "Batalkan booking" }).count() === 0, "front office cannot plain-cancel a booking with a DP");
+    check(await p.getByRole("button", { name: "Simpan pembayaran" }).count() === 0, "front office cannot record payments");
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([...fjar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => d.accept());
+    await p.goto(`${BASE}/site/booking/${dpRes.reservation_code}`);
+    await p.getByRole("button", { name: "Tandai lunas" }).click();
+    await p.waitForFunction(() => /Terkonfirmasi · Lunas/.test(document.querySelector("main").textContent), null, { timeout: 15000 });
+    check(true, "Tandai lunas takes the remaining Rp400.000");
+    await ctx.close();
+  }
+  const dpLegs = (await db.query("select amount::numeric a from ledger_entries where reservation_id=$1 and account='cash' and direction='debit' order by a", [dpRes.id])).rows.map((x) => Number(x.a));
+  check(JSON.stringify(dpLegs) === JSON.stringify([200000, 400000]), `two cash entries, 200.000 and 400.000 (${JSON.stringify(dpLegs)})`);
+
+  // ── a contract instalment ─────────────────────────────────────────────────
+  const ro5 = await one("select id from lettable_units where site_id=$1 and name='RO5'", [site.id]);
+  const contract = await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status, contract_ref)
+    values ($1, $2, 'PT Sewa Tahunan',
+            (date_trunc('day', now() at time zone 'Asia/Jakarta') - interval '200 days') at time zone 'Asia/Jakarta',
+            (date_trunc('day', now() at time zone 'Asia/Jakarta') - interval '200 days' + interval '1 year' - interval '1 second') at time zone 'Asia/Jakarta',
+            'lease', 5000000, 60000000, true, 'confirmed', 'unpaid', $3) returning id, reservation_code`,
+    [`CW-KONTRAK-${RUN}`.toUpperCase(), ro5.id, `KTR-${RUN}`]);
+  await db.query(`insert into reservation_instalments(reservation_id, seq, due_date, amount) values ($1,1,current_date - 200,30000000), ($1,2,current_date - 20,30000000)`, [contract.id]);
+  {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+    await ctx.addCookies([...fjar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => d.accept());
+    await p.goto(`${BASE}/site/booking/${contract.reservation_code}`);
+    await p.locator("tr", { hasText: "Rp30.000.000" }).first().getByRole("button", { name: "Tandai lunas" }).click();
+    await p.waitForFunction(() => /sisa Rp30\.000\.000/.test(document.querySelector("main").textContent), null, { timeout: 15000 });
+    check(true, "termin 1 marked paid from the instalment table; Rp30.000.000 left");
+    check(/Pendapatan kontrak diakui per bulan sewa: 0 dari 12 bulan/.test(await p.textContent("main")), "the contract's 12 months are scheduled, none recognised yet");
+    const w = await p.evaluate(() => document.documentElement.scrollWidth);
+    check(w <= 390, `contract page has no horizontal overflow on a phone (${w})`);
+    if (OUT) await p.screenshot({ path: `${OUT}/payment-contract-phone.png`, fullPage: true });
+    await ctx.close();
+  }
+  const inst1 = await one("select status from reservation_instalments where reservation_id=$1 and seq=1", [contract.id]);
+  check(inst1.status === "paid", "the instalment is paid");
+
   // A row marked paid without any ledger entry (as an import could leave it):
   // the cron must leave it alone.
   const orphan = await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
@@ -233,6 +303,13 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(Number(net.n) === 0, `the booking's entries balance (net ${net.n})`);
     const o = await one("select status from unit_reservations where id=$1", [orphan.id]);
     check(o.status === "confirmed", "the paid-without-ledger row is left as it was");
+    const cm = step && body.steps.find((x) => x.step === "recognise-contract-months");
+    check(!!cm && cm.failed === 0, `cron step recognise-contract-months ran (${JSON.stringify(cm)})`);
+    check(!!body.steps.find((x) => x.step === "recognise-membership-months" && x.failed === 0), "cron step recognise-membership-months ran");
+    const recog = await one("select count(*)::int c, coalesce(sum(amount),0)::numeric a from reservation_periods where reservation_id=$1 and recognised_at is not null", [contract.id]);
+    const rev2 = await one("select coalesce(sum(amount),0)::numeric a from ledger_entries where reservation_id=$1 and account='revenue_coworking' and direction='credit'", [contract.id]);
+    check(recog.c > 0 && Number(recog.a) <= 30000000 && Number(rev2.a) === Number(recog.a),
+      `contract months recognised, never beyond the Rp30.000.000 paid (${recog.c} months, ${recog.a}; ledger ${rev2.a})`);
   } else {
     console.log("  (skip) cron checks: set CRON_SECRET to the value the server was started with");
   }

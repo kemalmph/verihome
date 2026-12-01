@@ -295,7 +295,8 @@ export function MembershipControls({
           onChange={(e) => change(() => setMembershipPayment(siteId, membershipId, e.target.value))}
           className="text-xs border border-line-strong rounded px-1.5 py-1 bg-white"
         >
-          {PAYMENT_STATUSES.filter((s) => s.value !== "refunded").map((s) => (
+          {/* Memberships have no part payment: their CHECK has no 'partial'. */}
+          {PAYMENT_STATUSES.filter((s) => s.value !== "refunded" && s.value !== "partial").map((s) => (
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
         </select>

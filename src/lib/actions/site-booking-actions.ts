@@ -154,8 +154,8 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
  *
  * Refused, by design:
  *   - a booking held for an event — the event owns it; cancel the event.
- *   - a paid booking — cash was received and unearned revenue posted, so
- *     cancelling needs a refund entry, which does not exist yet.
+ *   - a booking with any payment against it — that is a refund
+ *     (cancelPaidReservation), not a cancel.
  *   - a monthly or lease contract — ending a contract is not a cancel button.
  */
 export async function cancelSiteReservation(reservationId: string) {
@@ -177,8 +177,11 @@ export async function cancelSiteReservation(reservationId: string) {
     if (r.status !== "pending" && r.status !== "confirmed") {
       return { error: "Booking ini sudah tidak aktif." };
     }
-    if (r.payment_status === "paid") {
-      return { error: "Booking ini sudah lunas. Pembatalan dengan pengembalian dana belum tersedia." };
+    // Any money received — a down payment included — has to go back through
+    // a refund (cancelPaidReservation, site.billing); a plain cancel would
+    // strand it in unearned_revenue.
+    if (r.payment_status !== "unpaid") {
+      return { error: "Booking ini sudah dibayar (sebagian atau penuh). Pembatalannya lewat \"Batalkan & kembalikan dana\"." };
     }
 
     // Conditional on the status read above, so two clicks (or two people)
@@ -205,76 +208,106 @@ export async function cancelSiteReservation(reservationId: string) {
 }
 
 /**
- * Record that a front-office booking has been paid in full.
+ * Money received against a reservation: a down payment, part of the balance,
+ * an instalment of a contract, or the rest. Shared by recordReservationPayment
+ * (any amount) and markReservationPaid (the rest).
  *
  * Permission: site.billing (finance, superstaff, site owner; global
- * sites.finance_all) — the same split as membership payments: the front desk
- * takes the booking, finance confirms the money.
+ * sites.finance_all) — the front desk takes the booking, finance confirms the
+ * money, the same split as memberships.
  *
- * settle_unit_reservation_payment does the work in one transaction: the row
- * becomes paid (and confirmed, if it was pending), and the ledger gets cash
- * debit / unearned_revenue credit for the stored total. The money is a
- * liability until the booking has been used; the daily cron
- * (completeDueUnitReservations) releases it into revenue_coworking after the
- * booking ends — the same two steps as a property booking (§13).
+ * record_reservation_payment does the work in one transaction: a
+ * reservation_payments row, cash debit / unearned_revenue credit dated to the
+ * day the money arrived, the instalment marked paid when one is named, and
+ * the reservation partial or paid. Revenue follows later: a short booking when
+ * it ends (completeDueUnitReservations), a contract per contract month
+ * (recogniseReservationPeriods) — never ahead of the money.
  *
  * Refused, by design:
- *   - a monthly or lease contract — those are paid by instalment, and settling
- *     the whole contract value at once would post a year of rent as received.
  *   - a booking held for an event — it has no price of its own (total 0).
  *   - a site with an owner_id — every rupiah would be recognised as Cosystem's
  *     own coworking revenue, which is wrong for a site run for someone else
- *     until the revenue share is decided (§20.7; note at the end of
- *     20261121142955_unit_reservation_ledger.sql).
+ *     until the revenue share is decided (§20.7).
  */
+async function takePayment(
+  reservationId: string,
+  opts: { amount: number | null; paidOn: string | null; instalmentId: string | null; notes: string | null },
+) {
+  const access = await requireRecordAccess("reservation", reservationId, "site.billing");
+  const admin = createAdminClient();
+
+  const { data: r } = await admin
+    .from("unit_reservations")
+    .select("id, status, event_id, total_price, lettable_units!inner(sites!inner(slug, owner_id))")
+    .eq("id", reservationId)
+    .maybeSingle();
+  if (!r) return { error: "Not found." };
+
+  const units = r.lettable_units as unknown as
+    { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }
+    | { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }[];
+  const u = Array.isArray(units) ? units[0] : units;
+  const site = Array.isArray(u?.sites) ? u.sites[0] : u?.sites;
+
+  if (r.event_id) return { error: "Booking ini milik sebuah event dan tidak punya tagihan sendiri." };
+  if (r.status === "cancelled" || r.status === "expired") return { error: "Booking ini sudah tidak aktif." };
+  if (Number(r.total_price) <= 0) return { error: "Total booking ini Rp0, tidak ada yang perlu dibayar." };
+  if (site?.owner_id) {
+    return {
+      error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan.",
+    };
+  }
+
+  const { error } = await admin.rpc("record_reservation_payment", {
+    p_reservation_id: reservationId,
+    p_amount: opts.amount,
+    p_paid_on: opts.paidOn,
+    p_actor: access.actor.userId,
+    p_instalment_id: opts.instalmentId,
+    p_notes: opts.notes,
+  });
+  if (error) {
+    const m = error.message;
+    if (/already_paid/.test(m)) return { error: "Booking ini sudah lunas." };
+    if (/nothing_to_pay/.test(m)) return { error: "Total booking ini Rp0, tidak ada yang perlu dibayar." };
+    if (/not_payable/.test(m)) return { error: "Booking ini sudah tidak aktif." };
+    const owed = m.match(/overpayment: ([\d.]+)/);
+    if (owed) return { error: `Melebihi sisa tagihan. Sisa: Rp${Math.round(Number(owed[1])).toLocaleString("id-ID")}.` };
+    if (/invalid_amount/.test(m)) return { error: "Jumlah harus rupiah bulat lebih dari Rp0." };
+    if (/paid_in_future/.test(m)) return { error: "Tanggal bayar tidak boleh di masa depan." };
+    if (/instalment_not_due/.test(m)) return { error: "Cicilan ini sudah lunas atau dibatalkan." };
+    if (/instalment_amount_mismatch/.test(m)) return { error: "Cicilan dibayar sebesar nilainya." };
+    if (/instalment_not_found/.test(m)) return { error: "Not found." };
+    return { error: m };
+  }
+
+  if (site?.slug) {
+    revalidatePath(`/site/${site.slug}/calendar`);
+    revalidatePath(`/site/${site.slug}/dashboard`);
+  }
+  return { success: true as const };
+}
+
+/** The whole remaining balance ("Tandai lunas"). */
 export async function markReservationPaid(reservationId: string) {
+  return siteGuard(() => takePayment(reservationId, { amount: null, paidOn: null, instalmentId: null, notes: null }));
+}
+
+/**
+ * Any amount up to what is still owed — a down payment or a part payment —
+ * or, with instalment_id, one instalment of a contract in its own amount.
+ * Rupiah as typed: "1.500.000", "1500000" and "Rp 1.500.000" are the same.
+ */
+export async function recordReservationPayment(reservationId: string, fd: FormData) {
   return siteGuard(async () => {
-    const access = await requireRecordAccess("reservation", reservationId, "site.billing");
-    const admin = createAdminClient();
-
-    const { data: r } = await admin
-      .from("unit_reservations")
-      .select("id, status, payment_status, event_id, letting_mode, total_price, lettable_units!inner(sites!inner(slug, owner_id))")
-      .eq("id", reservationId)
-      .maybeSingle();
-    if (!r) return { error: "Not found." };
-
-    const units = r.lettable_units as unknown as
-      { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }
-      | { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }[];
-    const u = Array.isArray(units) ? units[0] : units;
-    const site = Array.isArray(u?.sites) ? u.sites[0] : u?.sites;
-
-    if (r.event_id) return { error: "Booking ini milik sebuah event dan tidak punya tagihan sendiri." };
-    if (r.letting_mode !== "hourly" && r.letting_mode !== "daily") {
-      return { error: "Ini kontrak bulanan / sewa. Pembayarannya per termin, bukan sekaligus dari sini." };
-    }
-    if (r.status !== "pending" && r.status !== "confirmed") {
-      return { error: "Booking ini sudah tidak aktif." };
-    }
-    if (r.payment_status === "paid") return { error: "Booking ini sudah lunas." };
-    if (Number(r.total_price) <= 0) return { error: "Total booking ini Rp0, tidak ada yang perlu dibayar." };
-    if (site?.owner_id) {
-      return {
-        error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan.",
-      };
-    }
-
-    const { error } = await admin.rpc("settle_unit_reservation_payment", {
-      p_reservation_id: reservationId,
-      p_actor: access.actor.userId,
-    });
-    if (error) {
-      if (/already_paid/.test(error.message)) return { error: "Booking ini sudah lunas." };
-      if (/nothing_to_pay/.test(error.message)) return { error: "Total booking ini Rp0, tidak ada yang perlu dibayar." };
-      return { error: error.message };
-    }
-
-    if (site?.slug) {
-      revalidatePath(`/site/${site.slug}/calendar`);
-      revalidatePath(`/site/${site.slug}/dashboard`);
-    }
-    return { success: true as const };
+    const instalmentId = txt(fd, "instalment_id");
+    const raw = String(fd.get("amount") ?? "").replace(/[^\d]/g, "");
+    if (!instalmentId && raw === "") return { error: "Isi jumlah yang dibayar." };
+    const amount = raw === "" ? null : Number(raw);
+    if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) return { error: "Jumlah harus lebih dari Rp0." };
+    const paidOn = txt(fd, "paid_on");
+    if (paidOn && !DATE.test(paidOn)) return { error: "Tanggal bayar tidak valid." };
+    return takePayment(reservationId, { amount, paidOn, instalmentId, notes: txt(fd, "notes") });
   });
 }
 
@@ -309,9 +342,15 @@ export async function cancelPaidReservation(reservationId: string, fd: FormData)
     }
     if (r.status === "completed") return { error: "Booking ini sudah selesai dan pendapatannya sudah diakui." };
     if (r.status !== "pending" && r.status !== "confirmed") return { error: "Booking ini sudah tidak aktif." };
-    if (r.payment_status !== "paid") return { error: "Booking ini belum lunas. Batalkan biasa saja." };
+    if (r.payment_status !== "paid" && r.payment_status !== "partial") {
+      return { error: "Belum ada pembayaran pada booking ini. Batalkan biasa saja." };
+    }
 
-    const total = Number(r.total_price);
+    // What can go back is what the booking still holds unearned: the whole
+    // payment, or the down payment.
+    const { data: bal } = await admin.rpc("reservation_unearned_balance", { p_reservation_id: reservationId });
+    const total = Number(bal ?? 0);
+    if (total <= 0) return { error: "Tidak ada dana yang bisa dikembalikan pada booking ini." };
     // Rupiah as typed: "150.000", "150000" and "Rp 150.000" all mean the same.
     const raw = String(fd.get("refund_amount") ?? "").replace(/[^\d]/g, "");
     const refund = raw === "" ? total : Number(raw);
@@ -328,7 +367,8 @@ export async function cancelPaidReservation(reservationId: string, fd: FormData)
     });
     if (error) {
       if (/not_cancellable/.test(error.message)) return { error: "Booking ini sudah tidak aktif." };
-      if (/not_paid/.test(error.message)) return { error: "Booking ini belum lunas. Batalkan biasa saja." };
+      if (/not_paid/.test(error.message)) return { error: "Belum ada pembayaran pada booking ini. Batalkan biasa saja." };
+      if (/nothing_to_refund/.test(error.message)) return { error: "Tidak ada dana yang bisa dikembalikan pada booking ini." };
       if (/invalid_refund/.test(error.message)) return { error: "Jumlah dikembalikan tidak valid." };
       if (/paid_without_ledger_entry/.test(error.message)) {
         return { error: "Pembayaran booking ini tidak tercatat di buku besar, jadi pengembaliannya tidak bisa dijurnal. Hubungi admin keuangan." };
