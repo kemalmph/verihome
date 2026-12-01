@@ -1,0 +1,360 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { looksLikeUuid } from "@/lib/coworking/resolve";
+
+/**
+ * Site members: a Cosystem user who is a member of one site
+ * (site_members, 20261201210000).
+ *
+ * The person — name, email, phone — is the public.users row, one per person
+ * across every site. What this site knows about them (company billed, notes,
+ * active or not) is the site_members row. Memberships, the plans they buy,
+ * point at the site member.
+ *
+ * Every function checks site access itself (§19.6). A member id from the
+ * client is looked up together with the site, so another site's member is
+ * not-found — the same answer as a member that does not exist.
+ */
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const txt = (fd: FormData, k: string) => {
+  const v = ((fd.get(k) as string) ?? "").trim();
+  return v === "" ? null : v;
+};
+
+const jakartaToday = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+
+export interface SiteMemberRow {
+  id: string;
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  company_name: string | null;
+  notes: string | null;
+  status: "active" | "inactive";
+  joined_on: string;
+  /** The membership that matters today: active first, then pending, then the latest. */
+  current: {
+    id: string;
+    code: string;
+    plan_name: string | null;
+    status: string;
+    payment_status: string;
+    period: string;
+    starts_on: string;
+    ends_on: string;
+    days_left: number;
+  } | null;
+  memberships_count: number;
+}
+
+const STATUS_RANK: Record<string, number> = { active: 0, pending: 1, expired: 2, cancelled: 3 };
+
+export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> {
+  await requireSiteAccess(siteId, "site.members.view");
+  const admin = createAdminClient();
+
+  const { data: members } = await admin
+    .from("site_members")
+    .select("id, user_id, status, company_name, notes, joined_on, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+    .eq("site_id", siteId);
+
+  const { data: ms } = await admin
+    .from("memberships")
+    .select("id, site_member_id, membership_code, status, payment_status, period, starts_on, ends_on, membership_plans(name)")
+    .eq("site_id", siteId)
+    .not("site_member_id", "is", null);
+
+  const today = jakartaToday();
+  const byMember = new Map<string, NonNullable<typeof ms>>();
+  for (const m of ms ?? []) {
+    const k = m.site_member_id as string;
+    if (!byMember.has(k)) byMember.set(k, []);
+    byMember.get(k)!.push(m);
+  }
+
+  const rows: SiteMemberRow[] = (members ?? []).map((sm) => {
+    const u = (Array.isArray(sm.users) ? sm.users[0] : sm.users) as
+      { name: string | null; email: string | null; phone_whatsapp: string | null } | null;
+    const list = [...(byMember.get(sm.id) ?? [])].sort((a, b) =>
+      (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) ||
+      String(b.ends_on).localeCompare(String(a.ends_on)));
+    const c = list[0];
+    return {
+      id: sm.id,
+      user_id: sm.user_id,
+      name: u?.name ?? null,
+      email: u?.email ?? null,
+      phone: u?.phone_whatsapp ?? null,
+      company_name: sm.company_name,
+      notes: sm.notes,
+      status: sm.status as "active" | "inactive",
+      joined_on: sm.joined_on,
+      memberships_count: list.length,
+      current: c ? {
+        id: c.id,
+        code: c.membership_code,
+        plan_name: (Array.isArray(c.membership_plans) ? c.membership_plans[0] : c.membership_plans as { name: string } | null)?.name ?? null,
+        status: c.status,
+        payment_status: c.payment_status,
+        period: c.period,
+        starts_on: c.starts_on,
+        ends_on: c.ends_on,
+        days_left: Math.round(
+          (Date.parse(`${c.ends_on}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000,
+        ),
+      } : null,
+    };
+  });
+
+  return rows.sort((a, b) =>
+    (a.status === b.status ? 0 : a.status === "active" ? -1 : 1) ||
+    (a.name ?? a.email ?? "").localeCompare(b.name ?? b.email ?? "", "id"));
+}
+
+/** One member of this site, or null — another site's member is null too. */
+export async function getSiteMember(siteId: string, memberId: string): Promise<SiteMemberRow | null> {
+  await requireSiteAccess(siteId, "site.members.view");
+  if (!looksLikeUuid(memberId)) return null;
+  const all = await listSiteMembers(siteId);
+  return all.find((m) => m.id === memberId) ?? null;
+}
+
+/**
+ * Whether the person behind a user id is ONLY a member — no staff role, no
+ * site staff seat, no owner account. Site staff may correct a member's name
+ * and phone; they may not rename a colleague or an owner by making them a
+ * member first.
+ */
+async function isPlainMember(userId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  const [staff, siteStaff, owner] = await Promise.all([
+    admin.from("staff_roles").select("user_id").eq("user_id", userId).limit(1),
+    admin.from("site_staff").select("user_id").eq("user_id", userId).limit(1),
+    admin.from("owners").select("id").eq("user_id", userId).limit(1),
+  ]);
+  return !(staff.data?.length || siteStaff.data?.length || owner.data?.length);
+}
+
+/**
+ * Add a member: find the Cosystem user by email, or create one, then assign
+ * them to this site.
+ *
+ * A new account is created without a password and with the email
+ * unconfirmed; nothing is sent. The person claims it later through the normal
+ * sign-in (password reset or magic link) on that address.
+ */
+export async function addSiteMember(siteId: string, fd: FormData) {
+  return siteGuard(async () => {
+    const access = await requireSiteAccess(siteId, "site.members");
+    const admin = createAdminClient();
+
+    const name = txt(fd, "name");
+    const email = (txt(fd, "email") ?? "").toLowerCase();
+    const phone = txt(fd, "phone");
+    if (!name) return { error: "Nama member harus diisi." };
+    if (!EMAIL.test(email)) return { error: "Email tidak valid — setiap member adalah akun Cosystem dengan email." };
+
+    const joined_on = txt(fd, "joined_on") ?? jakartaToday();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(joined_on)) return { error: "Tanggal bergabung tidak valid." };
+
+    // public.users carries the email (handle_new_user copies it), and
+    // service_role cannot read auth.users (§19.21).
+    const { data: existing } = await admin
+      .from("users").select("id, name, phone_whatsapp")
+      // Case-insensitive equality: ilike with the pattern characters escaped,
+      // so "a_b@x.id" cannot match "axb@x.id".
+      .ilike("email", email.replace(/[\\%_]/g, (c) => `\\${c}`))
+      .limit(2);
+    if ((existing ?? []).length > 1) {
+      return { error: "Ada lebih dari satu akun dengan email ini. Hubungi admin Cosystem." };
+    }
+
+    let userId: string;
+    let created = false;
+    if (existing && existing.length === 1) {
+      userId = existing[0].id as string;
+      // Fill blanks only. An existing person's profile is theirs; we do not
+      // overwrite a name they chose with what the front desk typed.
+      const patch: Record<string, string> = {};
+      if (!existing[0].name) patch.name = name;
+      if (!existing[0].phone_whatsapp && phone) patch.phone_whatsapp = phone;
+      if (Object.keys(patch).length) await admin.from("users").update(patch).eq("id", userId);
+    } else {
+      const { data: au, error: authErr } = await admin.auth.admin.createUser({
+        email,
+        email_confirm: false,
+        user_metadata: { full_name: name },
+      });
+      if (authErr || !au?.user) return { error: authErr?.message ?? "Akun tidak bisa dibuat." };
+      userId = au.user.id;
+      created = true;
+      // handle_new_user made the row; upsert in case the trigger is late or gone.
+      await admin.from("users").upsert(
+        { id: userId, name, email, phone_whatsapp: phone },
+        { onConflict: "id" },
+      );
+    }
+
+    const { data: sm, error } = await admin
+      .from("site_members")
+      .insert({
+        site_id: siteId,
+        user_id: userId,
+        company_name: txt(fd, "company_name"),
+        notes: txt(fd, "notes"),
+        joined_on,
+        added_by: access.actor.userId,
+      })
+      .select("id")
+      .single();
+
+    if (error) {
+      if (error.code === "23505") return { error: "Orang ini sudah menjadi member di site ini." };
+      return { error: error.message };
+    }
+
+    revalidatePath(`/site/${siteId}/members`);
+    return { success: true as const, id: sm.id as string, created };
+  });
+}
+
+export async function updateSiteMember(siteId: string, memberId: string, fd: FormData) {
+  return siteGuard(async () => {
+    await requireSiteAccess(siteId, "site.members");
+    if (!looksLikeUuid(memberId)) return { error: "Not found." };
+    const admin = createAdminClient();
+
+    const { data: sm } = await admin
+      .from("site_members").select("id, user_id").eq("id", memberId).eq("site_id", siteId).maybeSingle();
+    if (!sm) return { error: "Not found." };
+
+    const status = txt(fd, "status") ?? "active";
+    if (!["active", "inactive"].includes(status)) return { error: "Status tidak dikenal." };
+    const joined_on = txt(fd, "joined_on");
+    if (joined_on && !/^\d{4}-\d{2}-\d{2}$/.test(joined_on)) return { error: "Tanggal bergabung tidak valid." };
+
+    const { error } = await admin
+      .from("site_members")
+      .update({
+        status,
+        company_name: txt(fd, "company_name"),
+        notes: txt(fd, "notes"),
+        ...(joined_on ? { joined_on } : {}),
+      })
+      .eq("id", memberId)
+      .eq("site_id", siteId);
+    if (error) return { error: error.message };
+
+    // Name and phone belong to the person. Only a plain member's may be
+    // corrected from here; email is their sign-in and is never changed here.
+    let note: string | null = null;
+    const name = txt(fd, "name");
+    const phone = txt(fd, "phone");
+    if (name !== null || fd.has("phone")) {
+      if (await isPlainMember(sm.user_id as string)) {
+        const patch: Record<string, string | null> = { phone_whatsapp: phone };
+        if (name) patch.name = name;
+        await admin.from("users").update(patch).eq("id", sm.user_id);
+      } else {
+        note = "Nama dan telepon tidak diubah: akun ini juga staf atau pemilik, profilnya diatur di tempat lain.";
+      }
+    }
+
+    revalidatePath(`/site/${siteId}/members`);
+    revalidatePath(`/site/${siteId}/members/${memberId}`);
+    return { success: true as const, note };
+  });
+}
+
+// ─── Plans ──────────────────────────────────────────────────────────────────
+
+const num = (fd: FormData, k: string, dflt = 0) => {
+  const v = ((fd.get(k) as string) ?? "").trim();
+  if (v === "") return dflt;
+  const n = Number(v.replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) ? n : dflt;
+};
+const bool = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";
+
+/**
+ * A plan this caller may change: this site's own, or — for someone whose
+ * catalog permission is global — a plan sold at every site.
+ */
+async function editablePlan(siteId: string, planId: string) {
+  const access = await requireSiteAccess(siteId, "site.catalog");
+  if (!looksLikeUuid(planId)) return null;
+  const admin = createAdminClient();
+  const { data: plan } = await admin.from("membership_plans").select("id, site_id").eq("id", planId).maybeSingle();
+  if (!plan) return null;
+  if (plan.site_id === siteId) return plan;
+  if (plan.site_id === null && access.actor.global.includes("site.catalog")) return plan;
+  return null;
+}
+
+/**
+ * Edit a plan. Memberships already sold keep the entitlements they were sold
+ * with (copied at purchase), so this changes what is sold from now on only.
+ */
+export async function updatePlan(siteId: string, planId: string, fd: FormData) {
+  return siteGuard(async () => {
+    const plan = await editablePlan(siteId, planId);
+    if (!plan) return { error: "Not found." };
+
+    const name = txt(fd, "name");
+    if (!name) return { error: "Nama paket harus diisi." };
+    const period = (fd.get("period") as string) ?? "monthly";
+    if (!["monthly", "yearly"].includes(period)) return { error: "Periode tidak dikenal." };
+    const price = num(fd, "price", -1);
+    if (price < 0) return { error: "Harga harus diisi dan tidak boleh negatif." };
+    const discount = num(fd, "discount_pct");
+    if (discount < 0 || discount > 100) return { error: "Diskon harus antara 0 dan 100." };
+    const passes = Math.trunc(num(fd, "day_passes_per_month"));
+    const hours = num(fd, "meeting_room_hours_per_month");
+    if (passes < 0 || hours < 0) return { error: "Kuota tidak boleh negatif." };
+
+    const admin = createAdminClient();
+    const { error } = await admin.from("membership_plans").update({
+      name,
+      price,
+      period,
+      day_passes_per_month: passes,
+      meeting_room_hours_per_month: hours,
+      hot_desk_included: bool(fd, "hot_desk_included"),
+      discount_pct: discount,
+      mail_handling: bool(fd, "mail_handling"),
+      address_use: bool(fd, "address_use"),
+      notes: txt(fd, "notes"),
+    }).eq("id", plan.id);
+    if (error) return { error: error.message };
+
+    revalidatePath(`/site/${siteId}/members`);
+    return { success: true as const };
+  });
+}
+
+/**
+ * Retire a plan (no longer sold) or bring it back. Never deleted: memberships
+ * point at it, and a deleted plan would leave them unnamed.
+ */
+export async function setPlanStatus(siteId: string, planId: string, status: string) {
+  return siteGuard(async () => {
+    // Access first: a caller without it gets not-found, never a validation hint.
+    const plan = await editablePlan(siteId, planId);
+    if (!plan) return { error: "Not found." };
+    if (!["active", "retired"].includes(status)) return { error: "Status tidak dikenal." };
+    const admin = createAdminClient();
+    const { error } = await admin.from("membership_plans").update({ status }).eq("id", plan.id);
+    if (error) return { error: error.message };
+    revalidatePath(`/site/${siteId}/members`);
+    return { success: true as const };
+  });
+}

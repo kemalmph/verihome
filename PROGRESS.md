@@ -4,10 +4,11 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-11-28 · branch kerja
-`claude/site-management-phase-3-inventory-uyamoo` (Fase 3 — Site Management
-per pemilik site & staf site; PR #9 di-merge ke `main` atas persetujuan owner;
-migration `20261128120000_site_staff_invites.sql` **sudah di produksi**). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+Terakhir diperbarui: 2026-12-01 · branch kerja
+`claude/laughing-thompson-8722qg` (Site member: user Cosystem per site,
+halaman Member, kelola paket — PR #33; migration
+`20261201210000_site_members.sql` **sudah di produksi**; System Reference
+versi 37). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -98,6 +99,82 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Site member — halaman Member di dashboard site** (1 Des, permintaan
+  owner). **PR #33** (di-merge atas permintaan owner); branch
+  `claude/laughing-thompson-8722qg`.
+  - **Definisi owner**: "site member" adalah **user Cosystem** yang
+    di-assign sebagai member di satu site. Sebelumnya membership hanya
+    menyimpan nama ketikan (`member_name`).
+  - **Migration `20261201210000_site_members.sql` — sudah di produksi**
+    (`apply_migration`, versi tercatat `20261201105510`; diverifikasi: RLS
+    on, anon/authenticated tanpa grant). Tabel `site_members` (site, user,
+    `status` active/inactive, `company_name`, `notes`, `joined_on`,
+    `added_by`; unik per site+user). `memberships.site_member_id` dengan FK
+    komposit `(site_member_id, site_id)` → membership tidak bisa milik member
+    site lain. Nullable: membership lama yang hanya bernama tetap jalan dan
+    tampil di bagian "Membership tanpa akun". Nama/email/telepon tinggal di
+    `public.users`; perusahaan & catatan di `site_members`.
+  - **Actions** (`src/lib/actions/site-member-actions.ts`):
+    `listSiteMembers`, `getSiteMember`, `addSiteMember` (cari akun lewat
+    email, case-insensitive dengan wildcard ilike di-escape; kalau belum ada,
+    `auth.admin.createUser` tanpa kata sandi dan email belum terkonfirmasi —
+    **tidak ada email terkirim**; akun yang sudah ada tidak ditimpa namanya),
+    `updateSiteMember` (nama/telepon hanya bisa diubah untuk akun yang
+    *murni* member — bukan staf, staf site, atau pemilik; email tidak pernah
+    diubah dari sini), `updatePlan`, `setPlanStatus` (active/retired; paket
+    tidak pernah dihapus). Izin: `site.members` untuk member, `site.catalog`
+    untuk paket; paket "semua site" hanya bisa diubah staf global.
+  - `createMembership` kini **wajib `site_member_id`** (member harus aktif,
+    di site yang sama); `user_id`, `member_name`, `member_contact` diisi dari
+    akun (fungsi booking membaca `member_name`). Paket yang dipensiunkan
+    ditolak.
+  - **Tampilan**: `/site/[id]/members` — tab Member/Paket (`?tab=paket`),
+    kartu angka (member aktif, membership aktif, segera berakhir, belum
+    lunas — yang terakhir hanya untuk `site.billing`), "Perlu tindakan"
+    (dilipat), cari + filter (Aktif / Segera berakhir / Tanpa membership
+    aktif / Nonaktif / Semua). Halaman detail baru
+    `/site/[id]/members/[memberId]`: edit profil, daftar membership dengan
+    kuota & kontrol status/bayar, buat membership. Tab Paket: kartu per
+    paket dengan Edit dan Pensiunkan/Jual lagi. Halaman memakai token
+    desain (hex lama di halaman ini dibuang).
+  - **"Segera berakhir"** kini 7 hari untuk paket bulanan, 30 hari untuk
+    tahunan (`membershipEndsSoon` di `taxonomy.ts`) — dengan ambang 30 hari
+    semua membership bulanan selalu "segera berakhir".
+  - **25 member dummy Co&Co Lokalima — di lokal dan produksi** (atas
+    persetujuan owner). `scripts/dev-seed/dummy-members.sql` (idempoten,
+    tanggal relatif hari ini) dan `dummy-members-cleanup.sql` (satu
+    transaksi; menolak kalau ada jurnal). Penanda: email
+    `@dev.cosystem.co` + `raw_app_meta_data.dev_seed`, paket berakhiran
+    " · dummy" (4 paket), kode `MB-DEV-01..21`. Sebaran: 17 membership aktif
+    (3 segera berakhir, 2 tahunan Virtual Office), 2 menunggu, 2 berakhir, 2
+    tanpa membership, 2 member nonaktif dengan membership dibatalkan.
+    **Tidak ada yang ditandai lunas** (buku besar append-only); terverifikasi
+    0 jurnal, 0 peran staf. Di produksi akun dummy **tidak bisa login**
+    (tanpa kata sandi). Lokal: `node scripts/seed-dummy-members.js`
+    (membuat site Co&Co Lokalima kalau belum ada; kata sandi lokal
+    `LocalMember!123`), `--cleanup` untuk menghapus. Hapus di produksi:
+    jalankan isi `dummy-members-cleanup.sql` lewat MCP `execute_sql`.
+  - **Tes** (setelah `db reset`): `test-members-ui` 53/0 (ditulis ulang
+    untuk alur baru: paket edit/pensiun, tambah member akun baru & akun yang
+    ada, duplikat ditolak, profil staf tidak bisa diubah, membership dari
+    halaman detail, cari/filter, member nonaktif), `test-site-isolation`
+    1220/0 (action & halaman baru masuk matriks dan uji lintas site),
+    `test-coworking-admin` 42, `test-coworking-extras-ui` 25,
+    `test-staff-permissions` 612, `test-memberships-and-events` 46,
+    `test-membership-ledger` 38, `test-unit-reservations` 120,
+    `test-front-office-booking` 66 (butuh env `SERVICE`, `ANON`, `OUT`;
+    cek cron dilewati tanpa `CRON_SECRET`) — semua 0 gagal.
+  - **System Reference versi 37** (atas permintaan owner): §21 bagian baru
+    *Site members* (definisi, tambah/edit member, membership wajib member,
+    paket, "segera berakhir", catatan 25 member dummy di produksi) dan catatan
+    di *Tenants without accounts*; §2 tabel `site_members`, FK komposit dari
+    `memberships`, baris RLS; masthead (22 migration), lede §20, footer
+    (baris skema + catatan revisi PR #33).
+  - Belum: kedaluwarsa membership otomatis (status masih diubah tangan),
+    penegakan kuota & diskon saat booking, mengedit membership yang sudah
+    dibuat (tanggal/harga), member mengklaim akunnya sendiri (alur undangan
+    / "lupa kata sandi" belum diuji untuk akun yang dibuat dari sini).
 
 - **Unit & fasilitas khusus member** (1 Des, permintaan owner). **PR #32**.
   - **Aturan owner**: sewa private office dan pemakaian hot desk wajib member,

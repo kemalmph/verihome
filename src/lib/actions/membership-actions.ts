@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireRecordAccess, requireSiteAccess } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { looksLikeUuid } from "@/lib/coworking/resolve";
 
 /**
  * Memberships and the plans they are sold from.
@@ -32,6 +33,7 @@ export interface PlanRow {
 
 export interface MembershipRow {
   id: string;
+  site_member_id: string | null;
   membership_code: string;
   plan_name: string | null;
   holder: string;
@@ -84,15 +86,16 @@ export async function listPlans(siteId: string): Promise<PlanRow[]> {
   })) as PlanRow[];
 }
 
-export async function listMemberships(siteId: string): Promise<MembershipRow[]> {
+export async function listMemberships(siteId: string, siteMemberId?: string): Promise<MembershipRow[]> {
   await requireSiteAccess(siteId, "site.members.view");
   const admin = createAdminClient();
 
-  const { data } = await admin
+  let query = admin
     .from("memberships")
     .select("*, membership_plans(name)")
-    .eq("site_id", siteId)
-    .order("ends_on", { ascending: false });
+    .eq("site_id", siteId);
+  if (siteMemberId) query = query.eq("site_member_id", siteMemberId);
+  const { data } = await query.order("ends_on", { ascending: false });
 
   const rows = data ?? [];
   const today = new Date();
@@ -114,6 +117,7 @@ export async function listMemberships(siteId: string): Promise<MembershipRow[]> 
 
     out.push({
       id: m.id,
+      site_member_id: m.site_member_id ?? null,
       membership_code: m.membership_code,
       plan_name: (m.membership_plans as { name: string } | null)?.name ?? null,
       holder: m.member_name ?? (m.user_id ? "Akun terdaftar" : "—"),
@@ -184,8 +188,25 @@ export async function createMembership(siteId: string, fd: FormData) {
   try { await requireSiteAccess(siteId, "site.members"); } catch { return { error: "Not found." }; }
   const admin = createAdminClient();
 
-  const member_name = txt(fd, "member_name");
-  if (!member_name) return { error: "Nama member harus diisi — member adalah orang, bukan perusahaan." };
+  // The holder is a site member — a Cosystem user assigned to this site
+  // (site_members, 20261201210000). Looked up with the site, so another
+  // site's member is not-found.
+  const siteMemberId = txt(fd, "site_member_id");
+  if (!siteMemberId) return { error: "Pilih member. Tambahkan orangnya sebagai member site lebih dulu." };
+  const { data: sm } = looksLikeUuid(siteMemberId)
+    ? await admin
+        .from("site_members")
+        .select("id, user_id, status, company_name, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+        .eq("id", siteMemberId).eq("site_id", siteId).maybeSingle()
+    : { data: null };
+  if (!sm) return { error: "Not found." };
+  if (sm.status !== "active") return { error: "Member ini nonaktif. Aktifkan lagi sebelum membuat membership." };
+  const person = (Array.isArray(sm.users) ? sm.users[0] : sm.users) as
+    { name: string | null; email: string | null; phone_whatsapp: string | null } | null;
+  // Kept on the membership for the booking function, which names the holder
+  // of a members-only booking from these (20261201200000).
+  const member_name = person?.name ?? person?.email ?? null;
+  const member_contact = person?.phone_whatsapp ?? person?.email ?? null;
 
   const starts_on = txt(fd, "starts_on");
   const ends_on = txt(fd, "ends_on");
@@ -213,6 +234,7 @@ export async function createMembership(siteId: string, fd: FormData) {
     // This site's plan, or one sold at every site. Another site's plan is
     // not-found — the same as a plan that does not exist.
     if (!plan || (plan.site_id !== null && plan.site_id !== siteId)) return { error: "Not found." };
+    if (plan.status !== "active") return { error: "Paket ini sudah tidak dijual." };
     snapshot = {
       price: num(fd, "price") || Number(plan.price),
       period: plan.period,
@@ -231,7 +253,7 @@ export async function createMembership(siteId: string, fd: FormData) {
     .from("memberships")
     .select("membership_code, starts_on, ends_on")
     .eq("site_id", siteId)
-    .eq("member_name", member_name)
+    .eq("site_member_id", sm.id)
     .in("status", ["pending", "active"])
     .lte("starts_on", ends_on)
     .gte("ends_on", starts_on);
@@ -245,9 +267,12 @@ export async function createMembership(siteId: string, fd: FormData) {
       membership_code: code,
       site_id: siteId,
       plan_id,
+      site_member_id: sm.id,
+      user_id: sm.user_id,
       member_name,
-      member_contact: txt(fd, "member_contact"),
-      company_name: txt(fd, "company_name"),
+      member_contact,
+      // Billed to the company the form names, else the one on the member.
+      company_name: txt(fd, "company_name") ?? sm.company_name,
       starts_on,
       ends_on,
       status: (fd.get("status") as string) || "pending",

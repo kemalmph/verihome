@@ -64,8 +64,9 @@ const RUN = Date.now().toString(36);
   // ── a plan ────────────────────────────────────────────────────────────────
   await page.goto(members, { waitUntil: "domcontentloaded" });
   check(await page.getByRole("heading", { name: "Member" }).first().isVisible(), "members page renders");
-  check(await page.getByText("Belum ada member").isVisible(), "empty state shown");
+  check(await page.getByText("Belum ada member di site ini.").isVisible(), "empty state shown");
 
+  await page.goto(`${members}?tab=paket`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Tambah paket" }).click();
   const planForm = page.locator("form").filter({ has: page.locator('input[name="day_passes_per_month"]') });
   await planForm.locator('input[name="name"]').fill("Virtual Office 3");
@@ -83,38 +84,136 @@ const RUN = Date.now().toString(36);
   check(Number(plan[0]?.meeting_room_hours_per_month) === 5, `plan carries 5 meeting hours (${plan[0]?.meeting_room_hours_per_month})`);
   check(plan[0]?.hot_desk_included === true, "plan carries hot desk");
 
-  // ── a member ──────────────────────────────────────────────────────────────
+  // A second plan, edited and then retired: a retired plan is not offered.
+  await page.goto(`${members}?tab=paket`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Tambah paket" }).click();
+  const p2 = page.locator("form").filter({ has: page.locator('input[name="day_passes_per_month"]') });
+  await p2.locator('input[name="name"]').fill("Paket Lama");
+  await p2.locator('input[name="price"]').fill("100000");
+  await p2.getByRole("button", { name: "Simpan paket" }).click();
+  await page.waitForTimeout(1500);
+  await page.goto(`${members}?tab=paket`, { waitUntil: "domcontentloaded" });
+  const oldCard = page.locator('li[data-plan="Paket Lama"]');
+  await oldCard.getByRole("button", { name: "Edit" }).click();
+  await oldCard.locator('input[name="price"]').fill("125000");
+  await oldCard.locator('input[name="meeting_room_hours_per_month"]').fill("3");
+  await oldCard.getByRole("button", { name: "Simpan paket" }).click();
+  await page.waitForTimeout(1500);
+  const edited = (await q(`select * from membership_plans where site_id = $1 and name = 'Paket Lama'`, [site.id]))[0];
+  check(Number(edited?.price) === 125000 && Number(edited?.meeting_room_hours_per_month) === 3,
+    `plan edited in place (price ${edited?.price}, hours ${edited?.meeting_room_hours_per_month})`);
+  page.once("dialog", (d) => d.accept());
+  await page.locator('li[data-plan="Paket Lama"]').getByRole("button", { name: "Pensiunkan" }).click();
+  await page.waitForTimeout(1500);
+  check((await q(`select status from membership_plans where id = $1`, [edited.id]))[0]?.status === "retired",
+    "plan retired (kept, not deleted)");
+
+  // ── a member: a Cosystem user assigned to this site ──────────────────────
+  const email = `budi-${RUN}@test.invalid`;
   await page.goto(members, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Tambah member" }).click();
-  const mForm = page.locator("form").filter({ has: page.locator('input[name="member_name"]') });
-  await mForm.locator('input[name="member_name"]').fill("Budi Santoso");
+  const mForm = page.locator("form").filter({ has: page.locator('input[name="email"]') });
+  await mForm.locator('input[name="name"]').fill("Budi Santoso");
+  await mForm.locator('input[name="email"]').fill(email.toUpperCase());
+  await mForm.locator('input[name="phone"]').fill("0812-0000-1111");
   await mForm.locator('input[name="company_name"]').fill("PT Contoh Nusantara");
-  await mForm.locator('select[name="plan_id"]').selectOption({ index: 1 });
+  await mForm.getByRole("button", { name: "Simpan member" }).click();
+  await page.waitForURL(/\/members\/[0-9a-f-]{36}/, { timeout: 10000 }).catch(() => {});
+  check(/\/members\/[0-9a-f-]{36}\?baru=akun/.test(page.url()), `a new account → the member's page (${page.url().slice(BASE.length)})`);
+
+  const sm = (await q(
+    `select sm.*, u.name, u.email, u.phone_whatsapp from site_members sm join users u on u.id = sm.user_id where sm.site_id = $1`,
+    [site.id]))[0];
+  check(sm?.email === email && sm?.name === "Budi Santoso" && sm?.phone_whatsapp === "0812-0000-1111",
+    "an account was created for the email (lower-cased) with name and phone");
+  check(sm?.company_name === "PT Contoh Nusantara" && sm?.status === "active", "the site member carries the company and is active");
+  // GoTrue stores a random hash when no password is given: nobody knows it.
+  const authRow = (await q(`select email_confirmed_at from auth.users where id = $1`, [sm.user_id]))[0];
+  check(authRow && !authRow.email_confirmed_at, "the new account's email is unconfirmed (nothing was sent, nothing claimed)");
+
+  // The same email again is refused with a sentence.
+  await page.goto(members, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Tambah member" }).click();
+  const dup = page.locator("form").filter({ has: page.locator('input[name="email"]') });
+  await dup.locator('input[name="name"]').fill("Budi Lagi");
+  await dup.locator('input[name="email"]').fill(email);
+  await dup.getByRole("button", { name: "Simpan member" }).click();
+  await page.waitForTimeout(1500);
+  check(await page.getByText("sudah menjadi member di site ini").isVisible(), "the same person twice is refused");
+
+  // An existing account is reused, not duplicated, and its name is not overwritten.
+  const existing = (await q(
+    `select id, email from users where email = 'admin@verihome.id'`))[0];
+  await dup.locator('input[name="name"]').fill("Nama Tempelan");
+  await dup.locator('input[name="email"]').fill(existing.email);
+  await dup.getByRole("button", { name: "Simpan member" }).click();
+  await page.waitForURL(/\?baru=1/, { timeout: 10000 }).catch(() => {});
+  check(/\?baru=1/.test(page.url()), "an existing account is assigned as a member");
+  const adminRow = (await q(`select name from users where id = $1`, [existing.id]))[0];
+  check(adminRow?.name !== "Nama Tempelan", `an existing account keeps its own name (${adminRow?.name})`);
+  // …and, being staff, its profile cannot be edited from the member page.
+  await page.locator('input[name="name"]').fill("Diganti Front Desk");
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  await page.waitForTimeout(1500);
+  check(await page.getByText("akun ini juga staf atau pemilik").isVisible()
+    && (await q(`select name from users where id = $1`, [existing.id]))[0]?.name !== "Diganti Front Desk",
+    "a staff account's name is not changed from a member page");
+
+  // ── edit a member ─────────────────────────────────────────────────────────
+  const detail = `${members}/${sm.id}`;
+  await page.goto(detail, { waitUntil: "domcontentloaded" });
+  await page.locator('input[name="phone"]').fill("0813-2222-3333");
+  await page.locator('textarea[name="notes"]').fill("Suka ruang rapat pagi.");
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  await page.waitForTimeout(1500);
+  const sm2 = (await q(`select sm.notes, u.phone_whatsapp from site_members sm join users u on u.id = sm.user_id where sm.id = $1`, [sm.id]))[0];
+  check(sm2?.phone_whatsapp === "0813-2222-3333" && sm2?.notes === "Suka ruang rapat pagi.", "member edited: phone on the user, notes on the site member");
+
+  // ── a membership, from the member's page ─────────────────────────────────
+  await page.goto(detail, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Buat membership" }).click();
+  const msForm = page.locator("form").filter({ has: page.locator('input[name="starts_on"]') });
+  const planOptions = await msForm.locator('select[name="plan_id"] option').allInnerTexts();
+  check(!planOptions.some((t) => t.includes("Paket Lama")), "a retired plan is not offered");
+  await msForm.locator('select[name="plan_id"]').selectOption({ label: planOptions.find((t) => t.includes("Virtual Office 3")) });
   const today = new Date().toISOString().slice(0, 10);
   const nextYear = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
-  await mForm.locator('input[name="starts_on"]').fill(today);
-  await mForm.locator('input[name="ends_on"]').fill(nextYear);
-  await mForm.locator('select[name="status"]').selectOption("active");
-  await mForm.getByRole("button", { name: "Simpan member" }).click();
+  await msForm.locator('input[name="starts_on"]').fill(today);
+  await msForm.locator('input[name="ends_on"]').fill(nextYear);
+  await msForm.locator('select[name="status"]').selectOption("active");
+  await msForm.getByRole("button", { name: "Simpan membership" }).click();
   await page.waitForTimeout(2000);
 
   const mb = (await q(`select * from memberships where site_id = $1`, [site.id]))[0];
   check(!!mb, "membership written to the database");
+  check(mb?.site_member_id === sm.id && mb?.user_id === sm.user_id, "the membership belongs to the site member and their account");
   check(mb?.member_name === "Budi Santoso" && mb?.company_name === "PT Contoh Nusantara",
-    "member is a person, billed to a company");
+    "member is a person, billed to the company on their profile");
   check(Number(mb?.meeting_room_hours_per_month) === 5,
     `entitlements copied from the plan, not referenced (${mb?.meeting_room_hours_per_month})`);
   check(Number(mb?.price) === 7200000, `price taken from the plan (${mb?.price})`);
+  check(mb?.payment_status === "unpaid", "a new membership is unpaid");
 
-  // A name is required: a membership belonging to nobody must be refused at
-  // the form, with a sentence, not a constraint violation.
+  // ── list: search and filter ───────────────────────────────────────────────
   await page.goto(members, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Tambah member" }).click();
-  const m2 = page.locator("form").filter({ has: page.locator('input[name="member_name"]') });
-  await m2.locator('input[name="starts_on"]').fill(today);
-  await m2.locator('input[name="ends_on"]').fill(today);
-  const nameInput = m2.locator('input[name="member_name"]');
-  check(await nameInput.getAttribute("required") !== null, "the member name field is required");
+  check((await page.locator("tr[data-member-row]").count()) === 2, "both members listed");
+  await page.getByLabel("Cari member").fill("contoh nusantara");
+  check((await page.locator("tr[data-member-row]").count()) === 1, "search by company finds one");
+  await page.getByLabel("Cari member").fill("");
+  await page.getByRole("tab", { name: "Tanpa membership aktif" }).click();
+  const noPlan = await page.locator("tr[data-member-row]").allInnerTexts();
+  check(noPlan.length === 1 && !noPlan[0].includes("Budi"), "filter: members without an active membership");
+
+  // Deactivated: no new membership can be made.
+  await page.goto(detail, { waitUntil: "domcontentloaded" });
+  await page.locator('select[name="status"]').first().selectOption("inactive");
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  await page.waitForTimeout(1500);
+  await page.goto(detail, { waitUntil: "domcontentloaded" });
+  check(await page.getByRole("button", { name: "Buat membership" }).count() === 0, "an inactive member offers no new membership");
+  await page.locator('select[name="status"]').first().selectOption("active");
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  await page.waitForTimeout(1500);
 
   // ── the number that matters ───────────────────────────────────────────────
   //
@@ -135,7 +234,7 @@ const RUN = Date.now().toString(36);
   const dbUsage = (await q(`select * from membership_usage($1, (now() at time zone 'Asia/Jakarta')::date)`, [mb.id]))[0];
   check(Number(dbUsage.meeting_room_hours) === 2, `database says 2 hours used (${dbUsage.meeting_room_hours})`);
 
-  await page.goto(members, { waitUntil: "domcontentloaded" });
+  await page.goto(detail, { waitUntil: "domcontentloaded" });
   const rowText = await page.locator("tbody tr").first().innerText();
   check(
     /2\s*\/\s*5/.test(rowText.replace(/\s+/g, " ")),
@@ -154,7 +253,7 @@ const RUN = Date.now().toString(36);
        from lettable_units u where u.id = $1`,
     [room.id, mb.id, `CW-UI2-${RUN}`],
   );
-  await page.goto(members, { waitUntil: "domcontentloaded" });
+  await page.goto(detail, { waitUntil: "domcontentloaded" });
   const overText = (await page.locator("tbody tr").first().innerText()).replace(/\s+/g, " ");
   check(/9\s*\/\s*5/.test(overText), `going over quota is shown, not clamped (${overText.slice(0, 90)})`);
 

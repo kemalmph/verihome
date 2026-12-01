@@ -129,3 +129,17 @@ export const isPaymentStatus = (v: unknown): v is PaymentStatus =>
 /** What a price means, given how the unit is let. Shown next to every amount. */
 export const pricePeriodLabel = (mode: string) =>
   ({ hourly: "/jam", daily: "/hari", monthly: "/bulan", lease: "/bulan" } as Record<string, string>)[mode] ?? "";
+
+/** Membership status labels (memberships_status_check). */
+export const MEMBERSHIP_STATUS_LABEL: Record<string, string> = {
+  pending: "Menunggu", active: "Aktif", expired: "Berakhir", cancelled: "Dibatalkan",
+};
+
+/**
+ * "Ending soon": a renewal worth chasing. A monthly membership is always
+ * within 30 days of its end, so 30 days would flag every one of them; it gets
+ * a week. A yearly one gets a month.
+ */
+export function membershipEndsSoon(period: string, daysLeft: number): boolean {
+  return daysLeft >= 0 && daysLeft <= (period === "yearly" ? 30 : 7);
+}
