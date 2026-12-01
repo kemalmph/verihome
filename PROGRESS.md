@@ -99,6 +99,13 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Aturan tata letak dashboard di `DESIGN.md` §3** (1 Des, permintaan
+  owner, susulan PR #25): `<main>` dashboard wajib `min-w-0`; tabel lebar
+  wajib dibungkus `overflow-x-auto` di dalam kartunya; item grid berisi teks
+  panjang diberi `min-w-0`. **Artifact Cosystem Design System versi 5**
+  memuat aturan yang sama (README "Bentuk dan ruang" dan komponen Card).
+  Belum ada PR.
+
 - **Latar dashboard belang karena tabel melebar** (1 Des, permintaan
   owner, branch `claude/elegant-knuth-26kni8`). Penyebab: `<main>` di shell
   dashboard adalah flex item `flex-1` tanpa `min-w-0`, jadi `min-width:auto`
