@@ -6,7 +6,8 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
 `claude/serene-cannon-7hs4hh` (Sidebar site disusun ulang + halaman Front
-office, Facilities, Finance, Prices; tanpa migration; belum ada PR). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+office, Facilities, Finance, Prices; penjualan lepas — migration
+`20261201230000_site_sales.sql` **sudah di produksi**; belum ada PR). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -97,6 +98,48 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Penjualan lepas (barang & jasa tanpa booking)** (1 Des, permintaan
+  owner). Branch `claude/serene-cannon-7hs4hh`, **belum ada PR**.
+  - **Migration `20261201230000_site_sales.sql` — sudah di produksi**
+    (`apply_migration`, versi tercatat `20261201145417`; sebelum diterapkan,
+    CHECK akun/event dan isi `post_ledger_entries` di produksi dicocokkan
+    persis dengan yang ditulis ulang; sesudahnya diverifikasi: RLS on, tanpa
+    grant anon/authenticated, fungsi hanya service_role). Tabel
+    `site_sales` (kode `PJ-YYYYMMDD-XXXX`, pembeli bebas atau `site_member_id`
+    dengan FK komposit ke site yang sama, `status` unpaid/paid/void dengan
+    CHECK `paid_at`/`voided_at`) dan `site_sale_items` (salinan nama, satuan,
+    harga jual, HPP dari katalog saat dijual). Akun buku besar baru
+    **`revenue_sales`**, event **`site_sale_payment_received`**, kolom
+    `ledger_entries.site_sale_id` + indeks sekali-saja.
+    `settle_site_sale_payment` menghitung ulang total dari baris, lalu kas
+    Dr / `revenue_sales` Cr dalam satu transaksi. Pendapatan diakui saat
+    bayar (barang diserahkan di meja). HPP hanya disimpan di baris, tidak
+    diposting (sama seperti item di booking; belum ada akun persediaan).
+  - **Alur**: front office (`site.reservations`) mencatat penjualan di
+    Front office → belum lunas, tanpa jurnal; batal hanya selama belum lunas
+    (front office atau finance). Finance (`site.billing`) menandai lunas di
+    halaman Finance (bagian baru "Penjualan lepas belum lunas" + kartu
+    angka). Site ber-`owner_id` ditolak pembayarannya (§20.7), sama seperti
+    booking. Harga selalu dibaca dari katalog di database; item/member site
+    lain dijawab "Not found.". Refund penjualan yang sudah lunas **belum
+    ada** (ditolak, bukan setengah jadi).
+  - Kode: `src/lib/actions/site-sale-actions.ts` (`createSiteSale`,
+    `listSiteSales`, `settleSiteSale`, `voidSiteSale`), jenis record
+    `sale` di `siteIdOf`, `front-office/SaleForms.tsx` (form kasir multi-
+    baris, pembeli umum/member, daftar penjualan hari ini).
+  - **Tes**: `test-walk-in-sales` 29/0 (baru: harga dari katalog, jurnal
+    tepat sekali, batal, site pihak ketiga, tak terbaca anon/authenticated),
+    `test-site-isolation` 1605/0 (+6 aksi lintas site, +4 matriks, halaman
+    baru lintas site), lalu di DB bersih: `test-coworking-admin` 43,
+    `test-membership-ledger` 38, `test-unit-reservations` 120,
+    `test-memberships-and-events` 46, `test-front-office-booking` 72,
+    `test-members-ui` 62, `test-coworking-extras-ui` 25,
+    `test-member-groups` 31, `test-staff-permissions` 612, `test-admin-nav`
+    1623 — 0 gagal. `check-migration-completeness --baseline` OK.
+  - System Reference tidak diubah: §2 (dua tabel, kolom ledger), §13 (akun
+    `revenue_sales`, event baru) dan §20.7 kini tidak lengkap — disebut ke
+    owner di chat.
 
 - **Sidebar site disusun ulang + empat halaman baru** (1 Des, permintaan
   owner). Branch `claude/serene-cannon-7hs4hh`, **belum ada PR**. Tanpa

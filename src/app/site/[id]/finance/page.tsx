@@ -6,6 +6,8 @@ import { getSiteDashboard, type DashboardInstalment } from "@/lib/actions/cowork
 import { listMemberships } from "@/lib/actions/membership-actions";
 import { listUnpaidBookings } from "@/lib/actions/site-finance-actions";
 import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
+import { listSiteSales } from "@/lib/actions/site-sale-actions";
+import { SaleControls } from "../front-office/SaleForms";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,10 @@ const tanggal = (iso: string) =>
 
 /**
  * Finance for one site: everything still owed, in one place (owner's choice,
- * 1 Dec 2026) — contract instalments, memberships not yet paid, and front-
- * office bookings with a balance. Payment is still taken where it always
+ * 1 Dec 2026) — contract instalments, memberships not yet paid, front-
+ * office bookings with a balance, and walk-in sales not yet paid. Walk-in
+ * sales are the one kind settled here (settleSiteSale): they have no page of
+ * their own. Payment is still taken where it always
  * was: on the booking's page and on the member's page, so each kind keeps
  * its one posting path to the ledger. This page reads; it posts nothing.
  *
@@ -29,9 +33,10 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
   const access = await requireSitePage(param, "site.billing");
   const id = access.siteId;
 
-  const [d, memberships, bookings] = await Promise.all([
-    getSiteDashboard(id), listMemberships(id), listUnpaidBookings(id),
+  const [d, memberships, bookings, sales] = await Promise.all([
+    getSiteDashboard(id), listMemberships(id), listUnpaidBookings(id), listSiteSales(id, { status: "unpaid", limit: 200 }),
   ]);
+  const salesOwed = sales.reduce((n, x) => n + x.total, 0);
   if (!d) notFound();
   const { site, instalments } = d;
 
@@ -63,7 +68,7 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
           </p>
         </header>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <Stat
             label="Termin kontrak terbuka"
             value={rupiah(instalments?.outstanding_total ?? 0)}
@@ -74,6 +79,8 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
             tone={unpaidMemberships.length ? "warn" : undefined} />
           <Stat label="Booking belum lunas" value={rupiah(bookingsOwed)} hint={`${bookings.length} booking`}
             tone={bookings.length ? "warn" : undefined} />
+          <Stat label="Penjualan belum lunas" value={rupiah(salesOwed)} hint={`${sales.length} penjualan`}
+            tone={sales.length ? "warn" : undefined} />
           <Stat label="Termin sudah diterima" value={rupiah(instalments?.paid_total ?? 0)} hint="Total termin lunas" />
         </div>
 
@@ -168,6 +175,33 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
             </div>
           )}
           <Foot>Bayar penuh, DP, atau cicilan dicatat di halaman booking.</Foot>
+        </Card>
+
+        {/* ── walk-in sales ───────────────────────────────────────────── */}
+        <Card title={`Penjualan lepas belum lunas (${sales.length})`} id="penjualan">
+          {sales.length === 0 ? (
+            <Empty>Tidak ada penjualan lepas yang belum lunas.</Empty>
+          ) : (
+            <ul className="divide-y divide-line">
+              {sales.map((x) => (
+                <li key={x.id} className="px-5 py-3 text-sm flex flex-wrap items-start justify-between gap-3" data-sale={x.sale_code}>
+                  <div className="min-w-0">
+                    <div className="font-medium text-ink">
+                      {x.buyer} <span className="text-ink-3 font-normal">· {x.sale_code} · {tanggal(x.created_at)}</span>
+                    </div>
+                    <div className="text-xs text-ink-3">
+                      {x.lines.map((l) => `${l.qty.toLocaleString("id-ID")}× ${l.name}`).join(", ")}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="tabular-nums font-semibold text-ink whitespace-nowrap">{rupiah(x.total)}</span>
+                    <SaleControls saleId={x.id} canSettle canVoid />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Foot>Tandai lunas setelah uangnya diterima: kas dan pendapatan penjualan masuk buku besar sekaligus.</Foot>
         </Card>
       </main>
     </div>

@@ -10,6 +10,11 @@ import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { NewBookingForm } from "../calendar/BookingForm";
 import { NewMembershipForm } from "../members/MemberForms";
 import { pill } from "@/components/brand/styles";
+import { listItems } from "@/lib/actions/reservation-detail-actions";
+import { listSiteSales } from "@/lib/actions/site-sale-actions";
+import { NewSaleForm, SaleControls } from "./SaleForms";
+
+const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +25,8 @@ const jam = (iso: string) =>
  * The front office: the desk's page (owner, 1 Dec 2026). Today at the top —
  * who is booked in, what events run — then the counter, where transactions
  * are recorded: selling a membership, renting a room, and goods or services
- * sold with a booking. Adding a member is one link away.
+ * (a walk-in sale, 20261201230000, or an item on a running booking).
+ * Adding a member is one link away.
  *
  * Every form here is the same one used elsewhere (member page, calendar,
  * booking page) calling the same action, so the rules and the ledger paths
@@ -42,11 +48,16 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
   const { site, days, units, bookings, events } = cal;
   const today = days.find((d) => d.is_today) ?? days[0];
 
-  const [members, plans, memberships] = await Promise.all([
-    canSellMembership ? listSiteMembers(id) : Promise.resolve([]),
+  const [members, plans, memberships, catalog, sales] = await Promise.all([
+    can("site.members.view") ? listSiteMembers(id) : Promise.resolve([]),
     canSellMembership ? listPlans(id) : Promise.resolve([]),
     canBook && can("site.members.view") ? listMemberships(id) : Promise.resolve([]),
+    canBook ? listItems(id) : Promise.resolve([]),
+    canBook ? listSiteSales(id, { limit: 100 }) : Promise.resolve([]),
   ]);
+  // Today's walk-in sales (Jakarta day), newest first.
+  const jktDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(iso));
+  const todaysSales = sales.filter((x) => jktDay(x.created_at) === today.ymd);
 
   // The desk's day: bookings of rooms and desks let by the hour or the day.
   // Monthly offices and leases run for months and are not today's traffic.
@@ -188,32 +199,72 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
           )}
 
           {canBook && (
-            <Counter icon="shopping_bag" title="Barang & jasa" text="Konsumsi, cetak, atau jasa lain dicatat pada booking yang sedang berjalan.">
-              {forItems.length === 0 ? (
-                <p className="text-sm text-ink-3">Tidak ada booking berjalan hari ini untuk ditambahi barang atau jasa.</p>
-              ) : (
-                <ul className="flex flex-wrap gap-2">
-                  {forItems.map((b) => (
-                    <li key={b.id}>
-                      <Link href={`/site/booking/${b.code}#barang`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-canvas">
-                        <span aria-hidden className="material-symbols-outlined text-base">add</span>
-                        {b.who} · {unitName(b.unit_id)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+            <Counter icon="shopping_bag" title="Barang & jasa"
+              text="Penjualan lepas — tanpa booking — ke pembeli umum atau member. Pembayarannya dicatat bagian keuangan.">
+              <NewSaleForm
+                siteId={site.id}
+                catalog={catalog.map((c) => ({ id: c.id, name: c.name, unit: c.unit, sell_price: c.sell_price, kind: c.kind }))}
+                members={activeMembers}
+              />
+
+              {todaysSales.length > 0 && (
+                <div className="mt-5 border border-line rounded-2xl overflow-hidden">
+                  <h4 className="px-4 py-2.5 bg-canvas text-xs font-semibold uppercase tracking-wide text-ink-3">
+                    Penjualan hari ini ({todaysSales.length})
+                  </h4>
+                  <ul className="divide-y divide-line">
+                    {todaysSales.map((x) => (
+                      <li key={x.id} className="px-4 py-3 text-sm flex flex-wrap items-start justify-between gap-3" data-sale={x.sale_code}>
+                        <div className="min-w-0">
+                          <div className="font-medium text-ink">
+                            {x.buyer} <span className="text-ink-3 font-normal">· {x.sale_code} · {jam(x.created_at)}</span>
+                          </div>
+                          <div className="text-xs text-ink-3">
+                            {x.lines.map((l) => `${l.qty.toLocaleString("id-ID")}× ${l.name}`).join(", ")}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="tabular-nums font-semibold text-ink whitespace-nowrap">{rupiah(x.total)}</span>
+                          <SaleStatus status={x.status} />
+                          {x.status === "unpaid" && <SaleControls saleId={x.id} canSettle={false} canVoid />}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              <p className="mt-3 text-xs text-ink-3">
-                Penjualan tanpa booking (pembeli lewat) belum bisa dicatat: belum ada jenis transaksi dan
-                jurnalnya.
-              </p>
+
+              {forItems.length > 0 && (
+                <div className="mt-5">
+                  <p className="text-xs text-ink-3 mb-2">Untuk tamu yang sedang booking, barang &amp; jasa bisa juga dicatat di booking-nya:</p>
+                  <ul className="flex flex-wrap gap-2">
+                    {forItems.map((b) => (
+                      <li key={b.id}>
+                        <Link href={`/site/booking/${b.code}#barang`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-canvas">
+                          <span aria-hidden className="material-symbols-outlined text-base">add</span>
+                          {b.who} · {unitName(b.unit_id)}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </Counter>
           )}
         </div>
       </main>
     </div>
   );
+}
+
+function SaleStatus({ status }: { status: "unpaid" | "paid" | "void" }) {
+  const [cls, label] = status === "paid"
+    ? ["bg-success-soft text-success-ink", "Lunas"]
+    : status === "void"
+      ? ["bg-canvas text-ink-3", "Dibatalkan"]
+      : ["bg-amber-50 text-amber-900 border border-amber-200", "Belum lunas"];
+  return <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${cls}`}>{label}</span>;
 }
 
 function Counter({ icon, title, text, children }: { icon: string; title: string; text: string; children: React.ReactNode }) {

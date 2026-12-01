@@ -1,0 +1,201 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { createSiteSale, settleSiteSale, voidSiteSale } from "@/lib/actions/site-sale-actions";
+import { flow } from "@/components/checkout/styles";
+import { pill } from "@/components/brand/styles";
+
+const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
+const smallBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 " +
+  "text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50";
+
+export interface CatalogOption { id: string; name: string; unit: string; sell_price: number; kind: string }
+export interface MemberOption { id: string; label: string }
+
+interface Line { key: number; itemId: string; qty: string }
+
+/**
+ * A walk-in sale at the counter: a buyer (a name, or a member), lines from
+ * the catalog, the total. Prices shown here are the catalog's; the server
+ * reads them again from the database and stores its own.
+ */
+export function NewSaleForm({ siteId, catalog, members }: {
+  siteId: string; catalog: CatalogOption[]; members: MemberOption[];
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [, startTransition] = useTransition();
+  const [buyerKind, setBuyerKind] = useState<"walkin" | "member">("walkin");
+  const [lines, setLines] = useState<Line[]>([{ key: 1, itemId: catalog[0]?.id ?? "", qty: "1" }]);
+  const byId = useMemo(() => new Map(catalog.map((c) => [c.id, c])), [catalog]);
+
+  const total = lines.reduce((n, l) => {
+    const c = byId.get(l.itemId);
+    const q = Number(l.qty.replace(",", "."));
+    return c && Number.isFinite(q) && q > 0 ? n + c.sell_price * q : n;
+  }, 0);
+
+  const setLine = (key: number, patch: Partial<Line>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(""); setBusy(true);
+    const fd = new FormData(e.currentTarget);
+    fd.set("lines", JSON.stringify(lines
+      .filter((l) => l.itemId)
+      .map((l) => ({ item_id: l.itemId, qty: Number(l.qty.replace(",", ".")) }))));
+    if (buyerKind === "walkin") fd.delete("site_member_id");
+    const res = await createSiteSale(siteId, fd);
+    setBusy(false);
+    if (!("success" in res)) { setError(res.error ?? "Penjualan gagal disimpan."); return; }
+    setDone(`${res.code} tersimpan · ${rupiah(res.total ?? 0)} · belum lunas`);
+    setOpen(false);
+    setLines([{ key: Date.now(), itemId: catalog[0]?.id ?? "", qty: "1" }]);
+    startTransition(() => router.refresh());
+  }
+
+  if (catalog.length === 0) {
+    return (
+      <p className="text-sm text-ink-3">
+        Katalog barang &amp; jasa site ini masih kosong. Tambahkan item di Back office › Prices.
+      </p>
+    );
+  }
+
+  if (!open) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => { setOpen(true); setDone(""); }} className={pill.primarySm}>
+          Penjualan baru
+        </button>
+        {done && <span className="text-sm text-success-ink">{done}</span>}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="border border-line rounded-2xl p-5 bg-cream-2">
+      <div className="flex flex-wrap gap-2 mb-4" role="radiogroup" aria-label="Pembeli">
+        {([["walkin", "Pembeli umum"], ["member", "Member"]] as const).map(([v, label]) => (
+          <button key={v} type="button" role="radio" aria-checked={buyerKind === v}
+            onClick={() => setBuyerKind(v)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${buyerKind === v ? "bg-ink text-white" : "bg-white border border-line text-ink-3"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        {buyerKind === "walkin" ? (
+          <label className="block">
+            <span className={flow.label}>Nama pembeli</span>
+            <input name="buyer_name" className={flow.field} placeholder="Opsional" />
+          </label>
+        ) : (
+          <label className="block">
+            <span className={flow.label}>Member</span>
+            <select name="site_member_id" required defaultValue="" className={flow.field}>
+              <option value="" disabled>— pilih member —</option>
+              {members.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="block">
+          <span className={flow.label}>Catatan</span>
+          <input name="notes" className={flow.field} placeholder="Opsional" />
+        </label>
+      </div>
+
+      <div className="space-y-2">
+        {lines.map((l) => {
+          const c = byId.get(l.itemId);
+          const q = Number(l.qty.replace(",", "."));
+          return (
+            <div key={l.key} className="flex flex-wrap sm:flex-nowrap items-end gap-2" data-sale-line>
+              <label className="block flex-1 min-w-48">
+                <span className="sr-only">Item</span>
+                <select value={l.itemId} onChange={(e) => setLine(l.key, { itemId: e.target.value })} className={flow.field} aria-label="Item">
+                  {catalog.map((o) => <option key={o.id} value={o.id}>{o.name} · {rupiah(o.sell_price)}/{o.unit}</option>)}
+                </select>
+              </label>
+              <label className="block w-24">
+                <span className="sr-only">Jumlah</span>
+                <input value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} inputMode="decimal"
+                  aria-label="Jumlah" className={`${flow.field} text-right`} />
+              </label>
+              <span className="w-28 text-right tabular-nums text-sm text-ink-2 whitespace-nowrap pb-3.5">
+                {c && Number.isFinite(q) && q > 0 ? rupiah(c.sell_price * q) : "—"}
+              </span>
+              <button type="button" aria-label="Hapus baris" disabled={lines.length === 1}
+                onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                className="pb-3 text-ink-3 hover:text-red-700 disabled:opacity-30">
+                <span aria-hidden className="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className={`${smallBtn} mt-3`}
+        onClick={() => setLines((ls) => [...ls, { key: Date.now(), itemId: catalog[0].id, qty: "1" }])}>
+        + Tambah baris
+      </button>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <div className="text-sm text-ink-3">
+          Total <span className="ml-2 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink" data-sale-total>{rupiah(total)}</span>
+        </div>
+        <div className="flex gap-3">
+          <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>Batal</button>
+          <button type="submit" disabled={busy || total <= 0} className={pill.primarySm}>
+            {busy ? "Menyimpan…" : "Simpan penjualan"}
+          </button>
+        </div>
+      </div>
+      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+    </form>
+  );
+}
+
+/** Void (unpaid only) and, for finance, mark paid. */
+export function SaleControls({ saleId, canSettle, canVoid }: { saleId: string; canSettle: boolean; canVoid: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [, startTransition] = useTransition();
+
+  async function run(fn: () => Promise<{ error?: string } | { success: true }>) {
+    setError(""); setBusy(true);
+    const res = await fn();
+    setBusy(false);
+    if ("error" in res && res.error) { setError(res.error); return; }
+    startTransition(() => router.refresh());
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {canSettle && (
+        <button type="button" disabled={busy} className={pill.primarySm}
+          onClick={() => run(() => settleSiteSale(saleId))}>
+          Tandai lunas
+        </button>
+      )}
+      {canVoid && (
+        <button type="button" disabled={busy} className={smallBtn}
+          onClick={() => {
+            if (!confirm("Batalkan penjualan ini?")) return;
+            const fd = new FormData();
+            run(() => voidSiteSale(saleId, fd));
+          }}>
+          Batalkan
+        </button>
+      )}
+      {error && <span className="basis-full text-right text-xs text-red-700">{error}</span>}
+    </div>
+  );
+}

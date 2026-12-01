@@ -163,6 +163,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.shortRes = (await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
       values ($1,$2,'Tamu ${tag}', '2031-01-01T09:00:00+07', '2031-01-01T10:00:00+07', 'hourly', 150000, 150000, true, 'pending', 'unpaid') returning id`, [`CW-ISOH${tag}-${RUN}`.toUpperCase(), S.room])).id;
     S.item = (await one("insert into items(site_id, name, cost_price, sell_price) values ($1,$2,1000,5000) returning id", [S.id, `Air ${tag}`])).id;
+    // A walk-in sale (20261201230000), unpaid, with one line.
+    S.sale = (await one("insert into site_sales(site_id, sale_code, buyer_name, total) values ($1,$2,$3,10000) returning id", [S.id, `PJ-ISO${tag}-${RUN}`, `Pembeli ${tag}`])).id;
+    await q("insert into site_sale_items(sale_id, item_id, name, qty, sell_price, cost_price) values ($1,$2,'Air',2,5000,1000)", [S.sale, S.item]);
     S.resItem = (await one("insert into reservation_items(reservation_id, item_id, name, qty, cost_price, sell_price) values ($1,$2,'Air',3,1000,5000) returning id", [S.res, S.item])).id;
     await q("insert into reservation_instalments(reservation_id, seq, due_date, amount, status) values ($1,1,current_date - 3, 777000,'due')", [S.res]);
     S.plan = (await one("insert into membership_plans(site_id, name, price) values ($1,$2,300000) returning id", [S.id, `Paket ${tag}`])).id;
@@ -270,6 +273,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from site_staff_invites where site_id=$1 order by id", [B.id]),
       q("select * from reservation_instalments where reservation_id=$1 order by id", [B.res]),
       q("select p.* from reservation_payments p join unit_reservations r on r.id=p.reservation_id join lettable_units u on u.id=r.unit_id where u.site_id=$1 order by p.id", [B.id]),
+      q("select * from site_sales where site_id=$1 order by id", [B.id]),
+      q("select i.* from site_sale_items i join site_sales s on s.id=i.sale_id where s.site_id=$1 order by i.id", [B.id]),
+      q("select * from ledger_entries where site_sale_id=$1 order by id", [B.sale]),
     ]);
     return JSON.stringify(parts);
   }
@@ -354,6 +360,12 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["recordReservationPayment(contractB)", "recordReservationPayment", [B.res, F({ amount: "1000" })]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
     ["setEventStatus(B, eB)", "setEventStatus", [B.id, B.event, "cancelled"]],
+    ["listSiteSales(B)", "listSiteSales", [B.id]],
+    ["createSiteSale(B)", "createSiteSale", [B.id, F({ lines: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
+    ["createSiteSale(A, item B)", "createSiteSale", [A.id, F({ lines: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
+    ["createSiteSale(A, member B)", "createSiteSale", [A.id, F({ site_member_id: B.sm, lines: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
+    ["settleSiteSale(saleB)", "settleSiteSale", [B.sale]],
+    ["voidSiteSale(saleB)", "voidSiteSale", [B.sale, F({ reason: "HACK" })]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
     ["revokeSiteStaffRoleForm(B)", "revokeSiteStaffRoleForm", [null, F({ site_id: B.id, user_id: users.staffB.id, role: "front_office" })]],
     ["revokeSiteStaffInviteForm(B)", "revokeSiteStaffInviteForm", [null, F({ invite_id: B.invite })]],
@@ -386,7 +398,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // A's reservation claiming site B — the record wins, so an A person with documents still gets 404.
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
-  const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`];
+  const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
+    `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -464,6 +477,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       values ($1,$2,'Tmp', $3, $4, 'hourly', 150000, 150000, true, 'pending', 'unpaid') returning id`,
       [`CW-TMP-${crypto.randomUUID().slice(0, 8)}`.toUpperCase(), A.room, ...(() => { const h = Math.floor(Math.random() * 1e6); const t = Date.UTC(2032, 0, 1) + h * 3600000; return [new Date(t).toISOString(), new Date(t + 3600000).toISOString()]; })()])).id], ["site.reservations"]],
     ["removeDocument", async () => [A.res, await freshDoc()], ["site.documents"]],
+    // Walk-in sales. Empty lines: validation after the guard, nothing written.
+    ["listSiteSales", [A.id], ["site.reservations", "site.billing"]],
+    ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],
+    // Site A has an owner: allowed callers get the revenue-share refusal.
+    ["settleSiteSale", [A.sale], ["site.billing"]],
+    // A fresh unpaid sale each time, so each allowed caller really voids one.
+    ["voidSiteSale", async () => [(await one("insert into site_sales(site_id, sale_code) values ($1,$2) returning id", [A.id, `PJ-TMP-${crypto.randomUUID().slice(0, 8)}`])).id, F()], ["site.reservations", "site.billing"]],
     ["inviteSiteStaffForm", [null, F({ site_id: A.id, role: "finance", email: "not-an-email" })], ["site.staff"]],
     ["revokeSiteStaffInviteForm", async () => [null, F({ invite_id: await freshInvite() })], ["site.staff"]],
     ["revokeSiteStaffRoleForm", async () => [null, F({ site_id: A.id, user_id: await freshFo2(), role: "front_office" })], ["site.staff"]],
