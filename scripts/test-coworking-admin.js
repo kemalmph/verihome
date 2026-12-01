@@ -172,6 +172,11 @@ const RUN_ID = Date.now().toString(36);
   const typed = await q("select site_type from sites where id = $1", [site.id]);
   check(typed[0]?.site_type === "coworking", `site created with site_type coworking (got ${typed[0]?.site_type})`);
 
+  // Detail site is shown as data first (1 Dec 2026); the form opens on Ubah.
+  check(await page.locator('form select[name="site_type"]').count() === 0, "site details are read-only until Ubah");
+  await page.locator("section", { has: page.getByRole("heading", { name: "Detail site" }) })
+    .getByRole("button", { name: "Ubah" }).click();
+
   const typeSelect = page.locator('form select[name="site_type"]');
   check(await typeSelect.count() === 1, "detail form offers exactly one site_type select");
   const offered = await typeSelect.locator("option").evaluateAll((os) => os.map((o) => o.value));
@@ -185,6 +190,7 @@ const RUN_ID = Date.now().toString(36);
   await page.waitForTimeout(1500);
   const afterSave = await q("select site_type from sites where id = $1", [site.id]);
   check(afterSave[0]?.site_type === "coworking", "site_type survives a detail-form save");
+  check(await page.getByText("Tersimpan.").isVisible(), "saving returns to the read view with a confirmation");
 
   // A value the dropdown cannot offer must still be refused server-side,
   // because the action is a separately addressable endpoint (§19.6).

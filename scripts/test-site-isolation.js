@@ -157,6 +157,11 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.code = `CW-ISO${tag}-${RUN}`.toUpperCase();
     S.res = (await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status, utilities_included)
       values ($1,$2,'Penyewa ${tag}', now() - interval '10 days', now() + interval '60 days', 'monthly', 1000000, 2000000, true, 'confirmed', 'unpaid', false) returning id`, [S.code, S.unit])).id;
+    // A meeting room by the hour, and a pending front-office booking on it:
+    // what createSiteReservation / cancelSiteReservation work on.
+    S.room = (await one("insert into lettable_units(site_id, name, unit_type, letting_mode, capacity, price) values ($1,'Ruang Rapat','meeting_room','hourly',6,150000) returning id", [S.id])).id;
+    S.shortRes = (await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+      values ($1,$2,'Tamu ${tag}', '2031-01-01T09:00:00+07', '2031-01-01T10:00:00+07', 'hourly', 150000, 150000, true, 'pending', 'unpaid') returning id`, [`CW-ISOH${tag}-${RUN}`.toUpperCase(), S.room])).id;
     S.item = (await one("insert into items(site_id, name, cost_price, sell_price) values ($1,$2,1000,5000) returning id", [S.id, `Air ${tag}`])).id;
     S.resItem = (await one("insert into reservation_items(reservation_id, item_id, name, qty, cost_price, sell_price) values ($1,$2,'Air',3,1000,5000) returning id", [S.res, S.item])).id;
     await q("insert into reservation_instalments(reservation_id, seq, due_date, amount, status) values ($1,1,current_date - 3, 777000,'due')", [S.res]);
@@ -296,6 +301,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createEvent(B)", "createEvent", [B.id, F({ title: "HACK", starts_at: "2030-01-01T09:00", ends_at: "2030-01-01T10:00" })]],
     ["bookRoomForEvent(A, eB, uA)", "bookRoomForEvent", [A.id, B.event, A.unit, T1, T2, 0]],
     ["bookRoomForEvent(B, eB, uB)", "bookRoomForEvent", [B.id, B.event, B.unit, T1, T2, 0]],
+    ["createSiteReservation(B, roomB)", "createSiteReservation", [B.id, F({ unit_id: B.room, tenant_name: "HACK", date: "2031-02-01", start_time: "10:00", end_time: "11:00" })]],
+    ["createSiteReservation(A, roomB)", "createSiteReservation", [A.id, F({ unit_id: B.room, tenant_name: "HACK", date: "2031-02-01", start_time: "10:00", end_time: "11:00" })]],
+    ["cancelSiteReservation(shortB)", "cancelSiteReservation", [B.shortRes]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
     ["setEventStatus(B, eB)", "setEventStatus", [B.id, B.event, "cancelled"]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
@@ -374,6 +382,11 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createEvent", [A.id, F()], ["site.events"]],
     ["bookRoomForEvent", [A.id, A.event, A.retired, T1, T2, 0], ["site.events"]],
     ["setEventStatus", [A.id, A.event, "bogus"], ["site.events"]],
+    // Missing name: reaches validation after the guard and writes nothing.
+    ["createSiteReservation", [A.id, F({ unit_id: A.room, date: "2031-03-01", start_time: "10:00", end_time: "11:00" })], ["site.reservations"]],
+    ["cancelSiteReservation", async () => [(await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+      values ($1,$2,'Tmp', $3, $4, 'hourly', 150000, 150000, true, 'pending', 'unpaid') returning id`,
+      [`CW-TMP-${crypto.randomUUID().slice(0, 8)}`.toUpperCase(), A.room, ...(() => { const h = Math.floor(Math.random() * 1e6); const t = Date.UTC(2032, 0, 1) + h * 3600000; return [new Date(t).toISOString(), new Date(t + 3600000).toISOString()]; })()])).id], ["site.reservations"]],
     ["removeDocument", async () => [A.res, await freshDoc()], ["site.documents"]],
     ["inviteSiteStaffForm", [null, F({ site_id: A.id, role: "finance", email: "not-an-email" })], ["site.staff"]],
     ["revokeSiteStaffInviteForm", async () => [null, F({ invite_id: await freshInvite() })], ["site.staff"]],

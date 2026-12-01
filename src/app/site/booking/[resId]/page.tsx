@@ -5,7 +5,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getReservationDetail, listItems } from "@/lib/actions/reservation-detail-actions";
-import { unitTypeLabel, paymentStatusLabel, reservationStatusLabel } from "@/lib/coworking/taxonomy";
+import {
+  unitTypeLabel, paymentStatusLabel, reservationStatusLabel, pricePeriodLabel,
+} from "@/lib/coworking/taxonomy";
+import { CancelBooking } from "./CancelBooking";
 import { BookingItems, UtilitiesToggle } from "./BookingItems";
 import { BookingDocuments } from "./BookingDocuments";
 import { resolveReservationId } from "@/lib/coworking/resolve";
@@ -41,6 +44,15 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 
   const catalog = can("site.reservations") || can("site.catalog") ? await listItems(r.site_id) : [];
 
+  // A short booking (per hour / per day) versus a contract (per month /
+  // lease). The money reads differently: a total and a rate per hour or day,
+  // not a contract value and a monthly rate.
+  const short = r.letting_mode === "hourly" || r.letting_mode === "daily";
+  // Same rules the server applies in cancelSiteReservation; this only decides
+  // whether to offer the button.
+  const cancellable = short && can("site.reservations") && !r.event_id &&
+    (r.status === "pending" || r.status === "confirmed") && r.payment_status !== "paid";
+
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/site" />
@@ -55,7 +67,8 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           <span className="text-ink-2">{r.reservation_code}</span>
         </nav>
 
-        <header className="mb-8">
+        <header className="mb-8 flex items-start justify-between gap-6 flex-wrap">
+          <div className="min-w-0">
           <h1 className="text-3xl font-bold text-ink">{r.who}</h1>
           <p className="text-ink-2 mt-1">
             {r.unit_name} · {unitTypeLabel(r.unit_type)} · {waktu(r.starts_at)} – {waktu(r.ends_at)}
@@ -67,10 +80,31 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             {r.event_title && ` · untuk event: ${r.event_title}`}
             {r.membership_holder && ` · kuota member: ${r.membership_holder}`}
           </p>
+          {(r.tenant_contact || r.seats > 1) && (
+            <p className="text-sm text-ink-2 mt-1">
+              {r.tenant_contact && `Kontak: ${r.tenant_contact}`}
+              {r.tenant_contact && r.seats > 1 && " · "}
+              {r.seats > 1 && `${r.seats} kursi`}
+            </p>
+          )}
+          {r.notes && <p className="text-sm text-ink-3 mt-1 whitespace-pre-line">{r.notes}</p>}
+          </div>
+          {cancellable && <CancelBooking reservationId={r.id} label={r.reservation_code} />}
         </header>
 
         {/* ── the money ───────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+          {short ? (
+            <>
+              <Stat label="Total" value={rupiah(r.total_price)} hint={paymentStatusLabel(r.payment_status)} />
+              <Stat
+                label="Tarif"
+                value={rupiah(r.monthly_rate)}
+                suffix={pricePeriodLabel(r.letting_mode)}
+                hint={r.seats > 1 ? `× ${r.seats} kursi` : "tarif unit saat dipesan"}
+              />
+            </>
+          ) : (<>
           <Stat
             label="Nilai kontrak"
             value={rupiah(r.total_price)}
@@ -93,6 +127,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
                 ? "cost" : undefined
             }
           />
+          </>)}
           {/* Item sales, COGS and margin: site.revenue only (global finance)
               until the revenue-share decision (§20.7). Null otherwise. */}
           {r.item_sales !== null && <Stat label="Barang terjual" value={rupiah(r.item_sales)} />}
@@ -143,9 +178,12 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 }
 
 function Stat({
-  label, value, hint, tone,
+  label, value, suffix, hint, tone,
 }: {
-  label: string; value: string; hint?: string; tone?: "good" | "alert" | "cost";
+  label: string; value: string;
+  /** A period after the amount ("/jam"), set smaller so the figure fits a phone-width card. */
+  suffix?: string;
+  hint?: string; tone?: "good" | "alert" | "cost";
 }) {
   const colour =
     tone === "alert" ? "text-[#8c3a2c]"
@@ -153,9 +191,14 @@ function Stat({
     : tone === "cost" ? "text-[#8a6416]"
     : "text-ink";
   return (
-    <div className="bg-white border border-line rounded-2xl p-5 shadow-card">
+    <div className="min-w-0 bg-white border border-line rounded-2xl p-5 shadow-card">
       <div className="text-xs uppercase tracking-wide text-ink-3">{label}</div>
-      <div className={`text-xl font-bold mt-1 tabular-nums ${colour}`}>{value}</div>
+      <div className={`text-xl font-bold mt-1 tabular-nums ${colour}`}>
+        {value}
+        {/* <wbr> lets "/jam" drop to the next line whole on a narrow card,
+            instead of the amount overflowing or the word splitting. */}
+        {suffix && <><wbr /><span className="text-sm font-medium text-ink-3 whitespace-nowrap">{suffix}</span></>}
+      </div>
       {hint && <div className="text-xs text-ink-3 mt-1">{hint}</div>}
     </div>
   );

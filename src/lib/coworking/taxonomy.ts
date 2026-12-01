@@ -17,6 +17,7 @@ export const UNIT_TYPES = [
   { value: "private_room",   label: "Ruang privat",    hint: "Ruang tertutup untuk tim kecil" },
   { value: "meeting_room",   label: "Ruang rapat",     hint: "Dipesan per sesi" },
   { value: "event_space",    label: "Ruang acara",     hint: "Aula atau area serbaguna" },
+  { value: "studio",         label: "Studio",          hint: "Studio rekaman / podcast, dipesan per jam" },
   { value: "retail_lot",     label: "Lot ritel",       hint: "Disewakan ke penyewa ritel" },
   { value: "cafe",           label: "Kafe",            hint: "Area kafe di dalam gedung" },
   { value: "storage",        label: "Gudang / loker",  hint: "Penyimpanan" },

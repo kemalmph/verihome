@@ -99,6 +99,44 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Studio, Lounge, dan booking dari Site Management** (1 Des, permintaan
+  owner). Belum ada PR.
+  - **Migration `20261201120000_studio_lounge_front_office_booking.sql`
+    — sudah di produksi** (lewat `apply_migration`, versi produksi dicap saat
+    apply seperti migration lain). Isinya: tipe unit `studio` (CHECK
+    dilebarkan DROP+ADD, §19.9; `exclusive_use` otomatis true); fasilitas
+    `lounge` "Lounge bersama", label `pantry` jadi "Dapur / pantry bersama";
+    `create_unit_reservation_if_available` di-DROP dan dibuat ulang dengan
+    `p_tenant_name`, `p_tenant_contact`, `p_notes` (pemesan tanpa akun), error
+    `holder_required`, dan **total = tarif × lama × kursi** (per jam, boleh
+    pecahan; per hari, dibulatkan ke atas). Sebelumnya 2 jam ruang rapat
+    dihitung 1 jam. `p_expires_hours` NULL = tidak kedaluwarsa. Fungsi ini
+    belum dipanggil kode mana pun sebelum PR ini, jadi apply lebih dulu dari
+    deploy aman.
+  - **Booking baru di Kalender** (`/site/[id]/calendar`, izin
+    `site.reservations`): unit per jam (ruang rapat, studio) dan harian (hot
+    desk, dengan jumlah kursi). Cek jam operasional site, perkiraan harga,
+    pesan error yang bisa dibaca (bentrok, kapasitas penuh). Setelah simpan
+    langsung ke halaman booking. Unit bulanan/sewa tidak ditawarkan.
+    "Tambah event" jadi tombol sekunder di sampingnya.
+  - **Batalkan booking** di halaman booking: hanya booking per jam/harian,
+    belum lunas, bukan milik event. Halaman booking kini menampilkan Total +
+    Tarif per jam/hari (bukan "nilai kontrak /bln"), kontak, catatan, kursi.
+  - **Data Co&Co Lokalima di produksi** (atas jawaban owner): unit
+    "Coworking Desk" (hot desk, harian, 25 kursi, Rp75.000), unit "Studio"
+    (studio, per jam, 4 orang, Rp300.000), RO12 kapasitas 1 → 6, paket member
+    "Coworking Bulanan" Rp1.000.000/bulan (hot desk termasuk), fasilitas
+    gedung Dapur/pantry bersama + Lounge bersama.
+  - Tes: `test-unit-reservations` 56/0 (11 baru: studio, pemesan tanpa akun,
+    harga per jam/hari, override harga); `test-site-isolation` 997/0 (baris
+    baru create/cancel lintas site dan matriks); skrip baru
+    `scripts/test-front-office-booking.js` 23/0 (desktop + iPhone 13);
+    `test-coworking-admin` (disesuaikan dengan tombol Ubah detail site),
+    `test-coworking-extras-ui`, `test-members-ui`, `test-staff-permissions`,
+    `test-memberships-and-events`, `test-membership-ledger` — semua 0 gagal,
+    setelah `supabase db reset` lokal.
+  - Belum: pembayaran booking dan pemotongan kuota member (lihat ROADMAP §7).
+
 - **Daftar unit di `/site/[id]` rapi di ponsel** (1 Des, laporan owner
   dengan screenshot iPhone). Daftar unit di `UnitManager` bukan `<table>`,
   tapi baris flex satu garis: di ponsel kolom nama dipaksa menyusut hampir nol

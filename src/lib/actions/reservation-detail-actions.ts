@@ -53,6 +53,12 @@ export interface ReservationDetail {
   unit_type: string;
   who: string;
   contract_ref: string | null;
+  /** How the unit was let when this was booked (snapshot on the row). */
+  letting_mode: string;
+  seats: number;
+  tenant_contact: string | null;
+  notes: string | null;
+  event_id: string | null;
   starts_at: string;
   ends_at: string;
   status: string;
@@ -90,8 +96,8 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
   const { data: r } = await admin
     .from("unit_reservations")
     .select(`
-      id, reservation_code, unit_id, tenant_name, user_id, contract_ref,
-      starts_at, ends_at, status, payment_status, total_price, unit_price, utilities_included,
+      id, reservation_code, unit_id, tenant_name, tenant_contact, notes, user_id, contract_ref,
+      letting_mode, seats, starts_at, ends_at, status, payment_status, total_price, unit_price, utilities_included,
       event_id, membership_id,
       lettable_units!inner(name, unit_type, site_id, price, sites!inner(id, name, slug)),
       events(title),
@@ -147,6 +153,11 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     unit_type: unit.unit_type,
     who: r.tenant_name ?? (r.user_id ? "Akun terdaftar" : "—"),
     contract_ref: r.contract_ref,
+    letting_mode: r.letting_mode,
+    seats: Number(r.seats ?? 1),
+    tenant_contact: r.tenant_contact ?? null,
+    notes: r.notes ?? null,
+    event_id: r.event_id ?? null,
     starts_at: r.starts_at,
     ends_at: r.ends_at,
     status: r.status,
