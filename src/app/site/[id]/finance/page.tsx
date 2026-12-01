@@ -44,7 +44,7 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
   const { site, instalments } = d;
 
   const unpaidMemberships = memberships.filter(
-    (m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid" && m.price > 0,
+    (m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid" && m.price > 0 && !m.on_folio,
   );
   const membershipsOwed = unpaidMemberships.reduce((n, m) => n + m.price, 0);
   const bookingsOwed = bookings.reduce((n, b) => n + b.outstanding, 0);

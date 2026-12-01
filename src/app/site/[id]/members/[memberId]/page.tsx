@@ -116,7 +116,7 @@ export default async function SiteMemberPage({ params, searchParams }: {
         </section>
 
         {can("site.members") && member.status === "active" && (
-          <NewMembershipForm siteId={site.id} siteMemberId={member.id} plans={plans} defaultCompany={member.company_name} />
+          <NewMembershipForm siteId={site.id} siteMemberId={member.id} plans={plans} defaultCompany={member.company_name} groupName={member.group?.name ?? null} />
         )}
         {member.status !== "active" && (
           <p className="text-sm text-ink-3">Member nonaktif tidak bisa dibuatkan membership baru.</p>
@@ -173,6 +173,7 @@ function Row({ m, siteId, canStatus, canPayment }: {
           membershipId={m.id}
           status={m.status}
           paymentStatus={m.payment_status}
+          onFolio={m.on_folio}
           canStatus={canStatus}
           canPayment={canPayment}
         />

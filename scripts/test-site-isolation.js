@@ -180,6 +180,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // membership billed to it — what the group actions work on.
     S.group = (await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [S.id, `Grup ${tag}`])).id;
     S.sm = (await one("insert into site_members(site_id, user_id, company_name, group_id) values ($1,$2,$3,$4) returning id", [S.id, users.nobody.id, `Perusahaan ${tag}`, S.group])).id;
+    // A walk-in sale charged to the member's folio (20261202090000): a posted
+    // charge for adjustFolioCharge to aim at.
+    {
+      const sale = (await one("insert into site_sales(site_id, sale_code) values ($1,$2) returning id", [S.id, `PJ-FOL${tag}-${RUN}`])).id;
+      await q("insert into site_sale_items(sale_id, name, qty, sell_price) values ($1,'Kopi',1,30000)", [sale]);
+      S.charge = (await one("select (charge_sale_to_folio($1,$2,null,null)).id", [sale, S.sm])).id;
+    }
     S.gmem = (await one(`insert into memberships(membership_code, site_id, site_member_id, group_id, member_name, starts_on, ends_on, price, period, status, payment_status)
       values ($1,$2,$3,$4,'Member grup ${tag}', current_date, current_date + 30, 300000, 'monthly', 'pending', 'unpaid') returning id`, [`MB-ISOG${tag}-${RUN}`, S.id, S.sm, S.group])).id;
     S.mem = (await one(`insert into memberships(membership_code, site_id, plan_id, member_name, starts_on, ends_on, price, period, status, payment_status)
@@ -383,6 +390,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["recordFolioPayment(A, smB)", "recordFolioPayment", [A.id, F({ holder_kind: "member", holder_id: B.sm, amount: "1000" })]],
     ["setCreditLimit(B, smB)", "setCreditLimit", [B.id, F({ holder_kind: "member", holder_id: B.sm, credit_limit: "1" })]],
     ["setCreditLimit(A, smB)", "setCreditLimit", [A.id, F({ holder_kind: "member", holder_id: B.sm, credit_limit: "1" })]],
+    ["adjustFolioCharge(B, chargeB)", "adjustFolioCharge", [B.id, F({ charge_id: B.charge, kind: "correction", amount: "1000", reason: "HACK" })]],
+    ["adjustFolioCharge(A, chargeB)", "adjustFolioCharge", [A.id, F({ charge_id: B.charge, kind: "correction", amount: "1000", reason: "HACK" })]],
+    ["getFolioStatement(A, smB)", "getFolioStatement", [A.id, { kind: "member", id: B.sm }, "2020-01-01", "2040-01-01"]],
+    ["createMembership(A, folio, member B)", "createMembership", [A.id, F({ site_member_id: B.sm, folio: "member", starts_on: "2030-01-01", ends_on: "2030-02-01" })]],
     ["createSiteSale(A, folio smB)", "createSiteSale", [A.id, F({ site_member_id: B.sm, folio: "member", lines: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
     ["createBundle(B)", "createBundle", [B.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
     ["createBundle(A, item B)", "createBundle", [A.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
@@ -425,7 +436,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     "route POST reservation A claiming site B: back_office → 404");
   const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
     `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`,
-    `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`];
+    `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
+    `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -513,6 +525,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["listFolios", [A.id], ["site.billing", "site.members"]],
     ["recordFolioPayment", [A.id, F({ holder_kind: "member", holder_id: A.sm, amount: "1000" })], ["site.billing"]],
     ["setCreditLimit", [A.id, F({ holder_kind: "member", holder_id: A.sm, credit_limit: "" })], ["site.billing"]],
+    // No reason: refused after the guard (or the revenue-share sentence, site
+    // A has an owner); nothing written.
+    ["adjustFolioCharge", [A.id, F({ charge_id: A.charge, kind: "correction", amount: "1000", reason: "" })], ["site.billing"]],
     ["createBundle", [A.id, F({ price: "1" })], ["site.catalog"]],
     ["setBundleStatus", [A.goodsBundle, "bogus"], ["site.catalog"]],
     ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],
@@ -562,6 +577,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     [`/site/${A.slug}/prices`, ["site.units", "site.catalog"]],
     [`/site/${A.slug}/folio`, ["site.billing", "site.members"]],
     [`/site/${A.slug}/folio/m-${A.sm}`, ["site.billing", "site.members"]],
+    [`/site/${A.slug}/folio/m-${A.sm}/tagihan`, ["site.billing", "site.members"]],
     [`/site/booking/${A.code}`, ["site.reservations.view"]],
   ];
   for (const [p, need] of PAGES) {

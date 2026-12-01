@@ -215,6 +215,24 @@ export async function recogniseMembershipPeriods(): Promise<StepResult> {
   return r;
 }
 
+// ── 2e. Folio membership months that have been served ───────────────────────
+//
+// A membership on a member folio (20261202120000) is charged per month:
+// each month posts to the folio (receivable / revenue_membership) the night
+// after it ends, as a hotel posts a night once it is spent.
+export async function postFolioMembershipMonths(): Promise<StepResult> {
+  const admin = createAdminClient();
+  const r = empty("post-folio-membership-months");
+  const { data, error } = await admin.rpc("post_due_folio_membership_periods", { p_actor: null });
+  if (error) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: error.message });
+    return r;
+  }
+  r.candidates = r.succeeded = Number(data ?? 0);
+  return r;
+}
+
 // ── 3. Reminders ────────────────────────────────────────────────────────────
 export async function sendDueReminders(): Promise<StepResult> {
   const admin = createAdminClient();
@@ -293,6 +311,7 @@ export const DAILY_STEPS = [
   completeDueUnitReservations,
   recogniseReservationPeriods,
   recogniseMembershipPeriods,
+  postFolioMembershipMonths,
   sendDueReminders,
   expireLapsedCredits,
 ] as const;

@@ -205,6 +205,86 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       "another site's group cannot hold this site's charge");
   }
 
+  // ── 6. corrections, refunds, memberships, the statement (20261202120000) ─
+  {
+    const { ctx, p } = await open(fin, `/site/${slug}/folio/m-${sm.id}`);
+    // The charged sale from §4 (Rp30.000, open): correct 10.000 off it.
+    const open30 = await one("select c.id, s.sale_code from folio_charges c join site_sales s on s.id=c.sale_id where c.site_member_id=$1 and c.status='open'", [sm.id]);
+    const row = p.locator(`[data-charge="${open30.sale_code}"]`);
+    await row.getByRole("button", { name: "Koreksi / refund" }).click();
+    const f = row.locator("[data-adjust-form]");
+    await f.locator('select[name="kind"]').selectOption("correction");
+    await f.locator('input[name="amount"]').fill("10000");
+    await f.locator('input[name="reason"]').fill("Salah hitung");
+    await f.getByRole("button", { name: "Simpan" }).click();
+    await p.waitForTimeout(1800);
+    const c1 = await one("select adjusted_amount, status from folio_charges where id=$1", [open30.id]);
+    const legs = await all("select account, direction, amount, reversed_by from ledger_entries where folio_adjustment_id in (select id from folio_adjustments where charge_id=$1)", [open30.id]);
+    check(Number(c1.adjusted_amount) === 10000 && c1.status === "open"
+      && legs.some((l) => l.account === "revenue_sales" && l.direction === "debit" && Number(l.amount) === 10000)
+      && legs.some((l) => l.account === "accounts_receivable" && l.direction === "credit") && legs.every((l) => l.reversed_by),
+      "correction: revenue_sales Dr / receivable Cr 10.000, naming the original entry");
+    check(/correction_exceeds_owed/.test(await err("select adjust_folio_charge($1,'correction',50000,'x',null)", [open30.id])), "a correction cannot exceed what is owed");
+    check(/reason_required/.test(await err("select adjust_folio_charge($1,'correction',1000,'  ',null)", [open30.id])), "a reason is required");
+
+    // Refund 20.000 of the first sale (paid 60.000 in §3).
+    const paid60 = await one("select c.id, s.sale_code from folio_charges c join site_sales s on s.id=c.sale_id where c.site_member_id=$1 and c.amount=60000", [sm.id]);
+    await p.reload();
+    const r2 = p.locator(`[data-charge="${paid60.sale_code}"]`);
+    await r2.getByRole("button", { name: "Koreksi / refund" }).click();
+    const f2 = r2.locator("[data-adjust-form]");
+    await f2.locator('select[name="kind"]').selectOption("refund");
+    await f2.locator('input[name="amount"]').fill("20000");
+    await f2.locator('input[name="reason"]').fill("Kopi tumpah");
+    await f2.getByRole("button", { name: "Simpan" }).click();
+    await p.waitForTimeout(1800);
+    const rl = await all("select account, direction, amount from ledger_entries where folio_adjustment_id in (select id from folio_adjustments where charge_id=$1 and kind='refund')", [paid60.id]);
+    check(rl.length === 2 && rl.some((l) => l.account === "revenue_sales" && l.direction === "debit") && rl.some((l) => l.account === "cash" && l.direction === "credit" && Number(l.amount) === 20000),
+      "refund: revenue_sales Dr / cash Cr 20.000");
+    check(/refund_exceeds_paid/.test(await err("select adjust_folio_charge($1,'refund',50000,'x',null)", [paid60.id])), "a refund cannot exceed what was paid and not yet refunded");
+    await ctx.close();
+  }
+  {
+    // A membership on the folio, from the member's page.
+    const plan = await one("insert into membership_plans(site_id, name, price, period) values ($1,'Bulanan F',500000,'monthly') returning id", [site.id]);
+    const jkt = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(d);
+    const start = jkt(new Date(Date.now() - 40 * 86400000)), end = jkt(new Date(Date.now() + 50 * 86400000));
+    const { ctx, p } = await open(fo, `/site/${slug}/members/${sm.id}`);
+    await p.getByRole("button", { name: "Buat membership" }).click();
+    await p.selectOption('select[name="plan_id"]', plan.id);
+    await p.fill('input[name="starts_on"]', start);
+    await p.fill('input[name="ends_on"]', end);
+    await p.selectOption('select[name="folio"]', "member");
+    await p.getByRole("button", { name: "Simpan membership" }).click();
+    await p.waitForTimeout(2000);
+    const m2 = await one("select id, status, payment_status from memberships where site_member_id=$1 and plan_id=$2", [sm.id, plan.id]);
+    const months = m2 ? await all("select fc.status, fc.amount from folio_charges fc join membership_periods mp on mp.id=fc.membership_period_id where mp.membership_id=$1 order by mp.period_no", [m2.id]) : [];
+    check(!!m2 && m2.status === "active" && months.length >= 3 && months.every((x) => x.status === "pending"),
+      `membership on the folio: active, one pending charge per month (${months.length})`);
+    check(/on_folio/.test(await err("select settle_membership_payment($1, null)", [m2.id])), "its cash settle refuses it (on_folio)");
+    check(await p.locator("text=Di folio").count() >= 1, "member page marks it Di folio");
+    await ctx.close();
+
+    const n = Number((await one("select post_due_folio_membership_periods(null) n")).n);
+    const posted = await all("select fc.status from folio_charges fc join membership_periods mp on mp.id=fc.membership_period_id where mp.membership_id=$1 and fc.status='open'", [m2.id]);
+    const ml = await one("select sum(amount) s from ledger_entries where account='revenue_membership' and folio_charge_id in (select fc.id from folio_charges fc join membership_periods mp on mp.id=fc.membership_period_id where mp.membership_id=$1)", [m2.id]);
+    check(n >= 1 && posted.length === 1 && Number(ml.s) === 500000, `the served month posted: receivable / revenue_membership 500.000 (${n})`);
+    check(Number((await one("select post_due_folio_membership_periods(null) n")).n) === 0, "posting again posts nothing");
+    await db.query("update memberships set status='cancelled' where id=$1", [m2.id]);
+    const left = await all("select fc.status from folio_charges fc join membership_periods mp on mp.id=fc.membership_period_id where mp.membership_id=$1", [m2.id]);
+    check(left.filter((x) => x.status === "void").length === left.length - 1, "cancelling voids the months not yet served, keeps the served one");
+  }
+  {
+    // The statement: from the first day, its closing balance is what is owed.
+    const { ctx, p } = await open(fin, `/site/${slug}/folio/m-${sm.id}/tagihan?from=2020-01-01`);
+    const owed = Number((await one("select coalesce(sum(amount-paid_amount-adjusted_amount),0) s from folio_charges where site_member_id=$1 and status='open'", [sm.id])).s);
+    const closing = (await p.locator("[data-statement-closing]").textContent()).replace(/[^\d]/g, "");
+    check(Number(closing) === owed, `statement closing ${closing} equals what is owed ${owed}`);
+    check(await p.locator('[data-statement-line="refund"]').count() === 1 && await p.locator('[data-statement-line="correction"]').count() === 1,
+      "statement lists the correction and the refund");
+    await ctx.close();
+  }
+
   // ── 5. the books agree with the folios ───────────────────────────────────
   {
     const ar = await one("select coalesce(sum(case when direction='debit' then amount else -amount end),0) s from ledger_entries where account='accounts_receivable' and (folio_charge_id in (select id from folio_charges where site_id=$1) or folio_payment_id in (select id from folio_payments where site_id=$1))", [site.id]);

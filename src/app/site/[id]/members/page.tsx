@@ -49,7 +49,7 @@ export default async function MembersPage({ params, searchParams }: {
   // Who has not paid is billing information (site.billing); front office
   // handles members, not their payments.
   const unpaid = can("site.billing")
-    ? memberships.filter((m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid")
+    ? memberships.filter((m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid" && !m.on_folio)
     : [];
   const view = tab === "grup" ? "groups" : "members";
   const base = `/site/${site.slug}/members`;

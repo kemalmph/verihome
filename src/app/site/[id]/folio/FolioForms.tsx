@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { recordFolioPayment, setCreditLimit } from "@/lib/actions/folio-actions";
+import { recordFolioPayment, setCreditLimit, adjustFolioCharge } from "@/lib/actions/folio-actions";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 
@@ -78,6 +78,69 @@ export function CreditLimitForm({ siteId, kind, id, limit }: { siteId: string; k
         {busy ? "Menyimpan…" : "Simpan batas"}
       </button>
       {error && <span className="text-sm text-red-700">{error}</span>}
+    </form>
+  );
+}
+
+/**
+ * Correct (take off what is still owed) or refund (pay back what was paid)
+ * one posted charge. A reversing entry on the server; the reason is kept.
+ */
+export function AdjustChargeForm({ siteId, chargeId, owed, refundable }: {
+  siteId: string; chargeId: string; owed: number; refundable: number;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [kind, setKind] = useState<"correction" | "refund">(owed > 0 ? "correction" : "refund");
+  const [, startTransition] = useTransition();
+  if (owed <= 0 && refundable <= 0) return null;
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)}
+        className="text-xs font-semibold text-brand-ink hover:underline whitespace-nowrap">
+        Koreksi / refund
+      </button>
+    );
+  }
+  const max = kind === "correction" ? owed : refundable;
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true); setError("");
+        const res = await adjustFolioCharge(siteId, new FormData(e.currentTarget));
+        setBusy(false);
+        if (!("success" in res)) { setError(res.error ?? "Gagal menyimpan."); return; }
+        setOpen(false);
+        startTransition(() => router.refresh());
+      }}
+      className="mt-2 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end bg-cream-2 border border-line rounded-xl p-3 min-w-[320px]"
+      data-adjust-form
+    >
+      <input type="hidden" name="charge_id" value={chargeId} />
+      <label className="block">
+        <span className={flow.label}>Jenis</span>
+        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={flow.field}>
+          {owed > 0 && <option value="correction">Koreksi (kurangi tagihan)</option>}
+          {refundable > 0 && <option value="refund">Refund (kembalikan uang)</option>}
+        </select>
+      </label>
+      <label className="block">
+        <span className={flow.label}>Jumlah (maks {max.toLocaleString("id-ID")})</span>
+        <input name="amount" required inputMode="numeric" defaultValue={String(max)} className={flow.field} />
+      </label>
+      <label className="block sm:col-span-2">
+        <span className={flow.label}>Alasan</span>
+        <input name="reason" required className={flow.field} placeholder="Salah input, komplain, batal, dll." />
+      </label>
+      <div className="sm:col-span-4 flex gap-2">
+        <button type="submit" disabled={busy} className={pill.primarySm}>{busy ? "Menyimpan…" : "Simpan"}</button>
+        <button type="button" onClick={() => { setOpen(false); setError(""); }}
+          className="rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-canvas">Batal</button>
+      </div>
+      {error && <p className="sm:col-span-4 text-sm text-red-700">{error}</p>}
     </form>
   );
 }

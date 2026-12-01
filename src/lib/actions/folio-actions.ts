@@ -24,11 +24,24 @@ import { NotFoundError } from "@/lib/auth/guards";
 
 export type FolioHolder = { kind: "member" | "group"; id: string };
 
+export interface FolioAdjustment {
+  id: string;
+  kind: "correction" | "refund";
+  amount: number;
+  reason: string;
+  created_at: string;
+}
+
 export interface FolioCharge {
   id: string;
   description: string;
   amount: number;
   paid_amount: number;
+  /** Taken off by corrections (20261202120000). */
+  adjusted_amount: number;
+  /** Paid back by refunds. */
+  refunded_amount: number;
+  adjustments: FolioAdjustment[];
   status: "pending" | "open" | "paid" | "void";
   created_at: string;
   posted_at: string | null;
@@ -88,7 +101,7 @@ export async function getFolio(siteId: string, holder: FolioHolder): Promise<Fol
   const admin = createAdminClient();
   const [{ data: charges }, { data: payments }] = await Promise.all([
     admin.from("folio_charges")
-      .select("id, description, amount, paid_amount, status, created_at, posted_at, unit_reservations(reservation_code), site_sales(sale_code, site_sale_items(name, qty))")
+      .select("id, description, amount, paid_amount, adjusted_amount, refunded_amount, status, created_at, posted_at, unit_reservations(reservation_code), site_sales(sale_code, site_sale_items(name, qty)), folio_adjustments(id, kind, amount, reason, created_at)")
       .eq("site_id", siteId).eq(holderCol(holder), holder.id)
       .order("created_at", { ascending: false }),
     admin.from("folio_payments").select("id, amount, paid_on, notes")
@@ -100,6 +113,10 @@ export async function getFolio(siteId: string, holder: FolioHolder): Promise<Fol
     const s = one<{ sale_code: string; site_sale_items: { name: string; qty: number }[] }>(c.site_sales);
     return {
       id: c.id, description: c.description, amount: Number(c.amount), paid_amount: Number(c.paid_amount),
+      adjusted_amount: Number(c.adjusted_amount), refunded_amount: Number(c.refunded_amount),
+      adjustments: ((c.folio_adjustments ?? []) as { id: string; kind: "correction" | "refund"; amount: number; reason: string; created_at: string }[])
+        .map((a) => ({ ...a, amount: Number(a.amount) }))
+        .sort((a, z) => a.created_at.localeCompare(z.created_at)),
       status: c.status as FolioCharge["status"], created_at: c.created_at, posted_at: c.posted_at,
       booking_code: r?.reservation_code ?? null, sale_code: s?.sale_code ?? null,
       detail: s ? s.site_sale_items.map((l) => `${Number(l.qty).toLocaleString("id-ID")}× ${l.name}`).join(", ") : null,
@@ -107,7 +124,7 @@ export async function getFolio(siteId: string, holder: FolioHolder): Promise<Fol
   });
   return {
     holder, ...info,
-    owed: list.filter((c) => c.status === "open").reduce((n, c) => n + c.amount - c.paid_amount, 0),
+    owed: list.filter((c) => c.status === "open").reduce((n, c) => n + c.amount - c.paid_amount - c.adjusted_amount, 0),
     pending: list.filter((c) => c.status === "pending").reduce((n, c) => n + c.amount, 0),
     charges: list,
     payments: (payments ?? []).map((p) => ({ id: p.id, amount: Number(p.amount), paid_on: p.paid_on, notes: p.notes })),
@@ -119,14 +136,14 @@ export async function listFolios(siteId: string): Promise<FolioSummary[]> {
   await requireSiteAccess(siteId, ["site.billing", "site.members"]);
   const admin = createAdminClient();
   const { data } = await admin.from("folio_charges")
-    .select("site_member_id, group_id, amount, paid_amount, status")
+    .select("site_member_id, group_id, amount, paid_amount, adjusted_amount, status")
     .eq("site_id", siteId).in("status", ["pending", "open"]);
   const acc = new Map<string, { holder: FolioHolder; owed: number; pending: number }>();
   for (const c of data ?? []) {
     const holder: FolioHolder = c.site_member_id ? { kind: "member", id: c.site_member_id } : { kind: "group", id: c.group_id! };
     const key = `${holder.kind}:${holder.id}`;
     const a = acc.get(key) ?? { holder, owed: 0, pending: 0 };
-    if (c.status === "open") a.owed += Number(c.amount) - Number(c.paid_amount);
+    if (c.status === "open") a.owed += Number(c.amount) - Number(c.paid_amount) - Number(c.adjusted_amount);
     else a.pending += Number(c.amount);
     acc.set(key, a);
   }
@@ -151,7 +168,14 @@ const explainFolio = (m: string) => {
   if (owed) return `Melebihi tagihan folio. Sisa: Rp${Math.round(Number(owed[1])).toLocaleString("id-ID")}.`;
   if (/invalid_amount/.test(m)) return "Jumlah harus rupiah bulat lebih dari Rp0.";
   if (/paid_in_future/.test(m)) return "Tanggal bayar tidak boleh di masa depan.";
-  if (/already_partly_paid/.test(m)) return "Booking ini sudah ada pembayarannya; tidak bisa dipindah ke folio.";
+  if (/already_partly_paid/.test(m)) return "Sudah ada pembayaran tercatat; tidak bisa dipindah ke folio.";
+  if (/already_on_folio/.test(m)) return "Sudah ditagihkan ke folio.";
+  if (/charge_not_posted/.test(m)) return "Tagihan ini belum jatuh (tertunda). Batalkan booking atau membership-nya bila tidak jadi.";
+  if (/reason_required/.test(m)) return "Isi alasan koreksi atau refund.";
+  const ce = m.match(/correction_exceeds_owed: ([\d.]+)/);
+  if (ce) return `Koreksi melebihi sisa tagihan (Rp${Math.round(Number(ce[1])).toLocaleString("id-ID")}).`;
+  const re = m.match(/refund_exceeds_paid: ([\d.]+)/);
+  if (re) return `Refund melebihi yang sudah dibayar (Rp${Math.round(Number(re[1])).toLocaleString("id-ID")}).`;
   return m;
 };
 
@@ -209,4 +233,90 @@ export async function setCreditLimit(siteId: string, fd: FormData) {
     if (!data?.length) return { error: "Not found." };
     return { success: true as const };
   });
+}
+
+/**
+ * Correct a posted charge (take off part or all of what is still owed) or
+ * refund money received on it. A reversing entry each time (20261202120000);
+ * the reason is required and kept. site.billing.
+ */
+export async function adjustFolioCharge(siteId: string, fd: FormData) {
+  return siteGuard(async () => {
+    const access = await requireSiteAccess(siteId, "site.billing");
+    const chargeId = String(fd.get("charge_id") ?? "");
+    const admin = createAdminClient();
+    const { data: c } = /^[0-9a-f-]{36}$/.test(chargeId)
+      ? await admin.from("folio_charges").select("id, site_id").eq("id", chargeId).maybeSingle()
+      : { data: null };
+    if (!c || c.site_id !== siteId) return { error: "Not found." };
+    const { data: site } = await admin.from("sites").select("owner_id, slug").eq("id", siteId).maybeSingle();
+    if (site?.owner_id) {
+      return { error: "Site ini milik pihak lain. Koreksi belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
+    }
+    const kind = String(fd.get("kind") ?? "");
+    if (kind !== "correction" && kind !== "refund") return { error: "Jenis tidak dikenal." };
+    const raw = String(fd.get("amount") ?? "").replace(/[^\d]/g, "");
+    if (!raw) return { error: "Isi jumlahnya." };
+    const { error } = await admin.rpc("adjust_folio_charge", {
+      p_charge_id: chargeId, p_kind: kind, p_amount: Number(raw),
+      p_reason: String(fd.get("reason") ?? "").trim(), p_actor: access.actor.userId,
+    });
+    if (error) return { error: explainFolio(error.message) };
+    revalidatePath(`/site/${site?.slug ?? siteId}/folio`);
+    return { success: true as const };
+  });
+}
+
+export interface StatementLine {
+  date: string;
+  kind: "charge" | "payment" | "correction" | "refund";
+  description: string;
+  /** Effect on what the holder owes: + charge, − payment / correction, 0 refund. */
+  amount: number;
+  effect: number;
+}
+
+export interface FolioStatement {
+  folio: Folio;
+  from: string;
+  to: string;
+  opening: number;
+  lines: StatementLine[];
+  closing: number;
+  /** Charges not yet due (bookings not used, membership months not served). */
+  upcoming: { description: string; amount: number }[];
+}
+
+/**
+ * A statement for printing (20261202120000): opening balance, every movement
+ * between from and to (Jakarta dates, inclusive), closing balance. Built from
+ * the folio's own rows, which mirror its ledger entries one for one.
+ */
+export async function getFolioStatement(siteId: string, holder: FolioHolder, from: string, to: string): Promise<FolioStatement> {
+  const folio = await getFolio(siteId, holder);
+  const day = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(iso));
+  const all: StatementLine[] = [];
+  for (const c of folio.charges) {
+    if (c.posted_at) {
+      all.push({ date: day(c.posted_at), kind: "charge", description: c.detail ? `${c.description} — ${c.detail}` : c.description, amount: c.amount, effect: c.amount });
+    }
+    for (const a of c.adjustments) {
+      all.push({
+        date: day(a.created_at), kind: a.kind,
+        description: `${a.kind === "correction" ? "Koreksi" : "Refund"} ${c.description}: ${a.reason}`,
+        amount: a.amount, effect: a.kind === "correction" ? -a.amount : 0,
+      });
+    }
+  }
+  for (const p of folio.payments) {
+    all.push({ date: p.paid_on, kind: "payment", description: p.notes ? `Pembayaran — ${p.notes}` : "Pembayaran", amount: p.amount, effect: -p.amount });
+  }
+  all.sort((a, z) => a.date.localeCompare(z.date) || (a.kind === "payment" ? 1 : 0) - (z.kind === "payment" ? 1 : 0));
+  const opening = all.filter((l) => l.date < from).reduce((n, l) => n + l.effect, 0);
+  const lines = all.filter((l) => l.date >= from && l.date <= to);
+  const closing = opening + lines.reduce((n, l) => n + l.effect, 0);
+  return {
+    folio, from, to, opening, lines, closing,
+    upcoming: folio.charges.filter((c) => c.status === "pending").map((c) => ({ description: c.description, amount: c.amount })),
+  };
 }

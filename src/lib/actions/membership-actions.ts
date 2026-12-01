@@ -57,6 +57,8 @@ export interface MembershipRow {
   used_hours: number;
   used_passes: number;
   days_left: number;
+  /** Charged to a member folio month by month (20261202120000): paid through the folio. */
+  on_folio: boolean;
 }
 
 const txt = (fd: FormData, k: string) => {
@@ -101,6 +103,15 @@ export async function listMemberships(siteId: string, siteMemberId?: string): Pr
   const { data } = await query.order("ends_on", { ascending: false });
 
   const rows = data ?? [];
+  // Memberships on a folio (20261202120000): any month charged there.
+  const { data: folioRows } = rows.length
+    ? await admin.from("folio_charges").select("membership_periods!inner(membership_id)")
+        .eq("site_id", siteId).neq("status", "void").not("membership_period_id", "is", null)
+    : { data: [] };
+  const onFolio = new Set((folioRows ?? []).map((r) => {
+    const mp = (Array.isArray(r.membership_periods) ? r.membership_periods[0] : r.membership_periods) as { membership_id: string };
+    return mp.membership_id;
+  }));
   const today = new Date();
   const jkt = (d: Date) =>
     new Intl.DateTimeFormat("en-CA", {
@@ -143,6 +154,7 @@ export async function listMemberships(siteId: string, siteMemberId?: string): Pr
       days_left: Math.round(
         (Date.parse(`${m.ends_on}T00:00:00Z`) - Date.parse(`${todayYmd}T00:00:00Z`)) / 86400000,
       ),
+      on_folio: onFolio.has(m.id),
     });
   }
   return out;
@@ -246,8 +258,33 @@ export async function createMembership(siteId: string, fd: FormData) {
   });
   // Whatever the form sends for payment_status is ignored on purpose: the row
   // is always unpaid (membershipRow), and settling posts to the ledger.
+  // Pay later on a folio (20261202120000): the member's own, or their
+  // group's. Checked before the row is written.
+  const folio = txt(fd, "folio");
+  if (folio && folio !== "member" && folio !== "group") return { error: "Folio tidak dikenal." };
+  if (folio === "group" && !sm.group_id) return { error: "Member ini tidak tergabung dalam grup." };
+  if (folio) {
+    const { data: own } = await admin.from("sites").select("owner_id").eq("id", siteId).maybeSingle();
+    if (own?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
+  }
+
   const { data: created, error } = await admin.from("memberships").insert(row).select("id").single();
   if (error) return { error: error.message };
+
+  if (folio) {
+    const { error: fe } = await admin.rpc("charge_membership_to_folio", {
+      p_membership_id: created.id,
+      p_site_member_id: folio === "member" ? sm.id : null,
+      p_group_id: folio === "group" ? sm.group_id : null,
+      p_actor: null,
+    });
+    if (fe) {
+      // Nothing posted (the function is one transaction); its months go with it.
+      await admin.from("memberships").delete().eq("id", created.id);
+      const { explainFolioError } = await import("@/lib/actions/folio-actions");
+      return { error: await explainFolioError(fe.message) };
+    }
+  }
 
   revalidatePath(`/site/${siteId}/members`);
   return {
@@ -292,7 +329,10 @@ export async function setMembershipPayment(siteId: string, membershipId: string,
     const { data, error } = await admin.rpc("settle_membership_payment", {
       p_membership_id: membershipId,
     });
-    if (error) return { error: error.message };
+    if (error) {
+      if (/on_folio/.test(error.message)) return { error: "Membership ini ditagihkan ke folio. Catat pembayarannya di folio." };
+      return { error: error.message };
+    }
     revalidatePath(`/site/${siteId}/members`);
     return {
       success: true,

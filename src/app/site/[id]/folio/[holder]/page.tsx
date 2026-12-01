@@ -5,7 +5,7 @@ import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFolio, type FolioHolder } from "@/lib/actions/folio-actions";
-import { FolioPaymentForm, CreditLimitForm } from "../FolioForms";
+import { FolioPaymentForm, CreditLimitForm, AdjustChargeForm } from "../FolioForms";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +64,8 @@ export default async function FolioPage({ params }: { params: Promise<{ id: stri
           <p className="text-ink-2 mt-1">
             {folio.sub && <>{holder.kind === "member" ? "Grup: " : "Tagihan: "}{folio.sub} · </>}
             <Link href={profile} className="text-brand-ink hover:underline">{holder.kind === "member" ? "Profil member" : "Halaman grup"}</Link>
+            {" · "}
+            <Link href={`${base}/folio/${raw}/tagihan`} className="text-brand-ink hover:underline" data-statement-link>Cetak tagihan</Link>
           </p>
         </header>
 
@@ -97,7 +99,7 @@ export default async function FolioPage({ params }: { params: Promise<{ id: stri
               <table className="w-full min-w-max text-sm">
                 <thead className="text-left">
                   <tr className="border-b border-line">
-                    {["Tanggal", "Tagihan", "Status", "Jumlah", "Dibayar"].map((h, i) => (
+                    {["Tanggal", "Tagihan", "Status", "Jumlah", "Dibayar", "Koreksi", "Refund"].map((h, i) => (
                       <th key={h} className={`px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3 ${i >= 3 ? "text-right" : ""}`}>{h}</th>
                     ))}
                   </tr>
@@ -111,12 +113,24 @@ export default async function FolioPage({ params }: { params: Promise<{ id: stri
                           ? <Link href={`/site/booking/${c.booking_code}`} className="text-brand-ink hover:underline">{c.description}</Link>
                           : <span className="text-ink">{c.description}</span>}
                         {c.detail && <div className="text-xs text-ink-3">{c.detail}</div>}
+                        {c.adjustments.map((a) => (
+                          <div key={a.id} className="text-xs text-ink-3">
+                            {a.kind === "correction" ? "Koreksi" : "Refund"} {rupiah(a.amount)} · {tgl(a.created_at)} · {a.reason}
+                          </div>
+                        ))}
+                        {canPay && (c.status === "open" || c.status === "paid") && (
+                          <AdjustChargeForm siteId={access.siteId} chargeId={c.id}
+                            owed={c.amount - c.paid_amount - c.adjusted_amount}
+                            refundable={c.paid_amount - c.refunded_amount} />
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${STATUS[c.status][1]}`}>{STATUS[c.status][0]}</span>
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-ink whitespace-nowrap">{rupiah(c.amount)}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-ink-2 whitespace-nowrap">{c.paid_amount ? rupiah(c.paid_amount) : "—"}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-ink-2 whitespace-nowrap">{c.adjusted_amount ? `−${rupiah(c.adjusted_amount)}` : "—"}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-ink-2 whitespace-nowrap">{c.refunded_amount ? rupiah(c.refunded_amount) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>

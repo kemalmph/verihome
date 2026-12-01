@@ -5,9 +5,10 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
-`claude/serene-cannon-7hs4hh` (folio member / guest ledger + paket bundling +
-daftar harga Co&Co; migration `20261201235000_site_bundles.sql` dan
-`20261202090000_member_folios.sql` **sudah di produksi**; belum ada PR). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+`claude/serene-cannon-7hs4hh` (folio: koreksi/refund, cetak tagihan,
+membership ke folio — di atas folio member, paket bundling, daftar harga
+Co&Co; migration `20261201235000`, `20261202090000`, `20261202120000`
+**sudah di produksi**; belum ada PR). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -98,6 +99,55 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Folio lanjutan: koreksi/refund, cetak tagihan, membership ke folio**
+  (1 Des, permintaan owner). Branch `claude/serene-cannon-7hs4hh`,
+  **belum ada PR**.
+  - **Migration `20261202120000_folio_adjustments_memberships.sql` — sudah
+    di produksi** (`apply_migration`, versi tercatat `20261201224220`).
+    Sebelumnya md5 `post_ledger_entries`, `folio_balance`,
+    `record_folio_payment`, `settle_membership_period_payment` dan tiga
+    CHECK dicocokkan dengan produksi — identik. Sesudahnya: RLS on, tanpa
+    grant anon/authenticated, fungsi baru hanya service_role, satu versi
+    per fungsi.
+  - **Koreksi & refund** (`adjust_folio_charge`, aksi `adjustFolioCharge`,
+    `site.billing`, alasan wajib): tabel `folio_adjustments`, kolom
+    `adjusted_amount`/`refunded_amount` di `folio_charges`, event
+    `folio_charge_adjusted` (Dr pendapatan / Cr piutang) dan
+    `folio_refund_issued` (Dr pendapatan / Cr kas); akun pendapatan sesuai
+    sumber (`revenue_sales` / `revenue_coworking` / `revenue_membership`);
+    jurnal balik mengisi `reversed_by` dengan debit aslinya; kolom ledger
+    `folio_adjustment_id` + indeks sekali-saja. Koreksi ≤ sisa tagihan,
+    refund ≤ yang sudah dibayar & belum direfund; hanya tagihan yang sudah
+    diposting. Penjualan yang dikoreksi habis tanpa pernah dibayar → void.
+  - **Membership ke folio** (`charge_membership_to_folio`): satu tagihan
+    `pending` per bulan keanggotaan (semua dihitung ke batas kredit),
+    membership langsung aktif; cron baru `post-folio-membership-months`
+    (`post_due_folio_membership_periods`) memposting bulan yang sudah
+    dijalani: Dr piutang / Cr `revenue_membership`. Jalur tunai
+    (`settle_membership_period_payment`) menolak bulan di folio
+    (`on_folio`); batal membership → bulan pending void (trigger); semua
+    bulan lunas → `payment_status` paid. UI: pilihan "Pembayaran" di form
+    membership (profil member & Front office), chip "Di folio", daftar
+    belum-lunas di Finance & Member mengecualikan membership folio.
+  - **Cetak tagihan**: `/site/[id]/folio/m-<id>|g-<id>/tagihan?from=&to=`
+    — kop site, kepada (nama tagihan perusahaan untuk grup), saldo awal,
+    tagihan/pembayaran/koreksi/refund per tanggal (refund ditampilkan, tidak
+    mengubah saldo), saldo akhir, daftar "akan ditagihkan"; cetak/simpan PDF
+    lewat `PrintButton` + `PRINT_CSS` (pola §15). Tautan dari halaman folio.
+  - **Tes** (DB bersih): `test-folio` 42/0 (+13: koreksi, refund, batas,
+    membership folio & posting bulanan, batal, saldo akhir tagihan =
+    terutang), `test-site-isolation` 1862/0 (+4 lintas site, +1 matriks,
+    halaman tagihan), `test-admin-nav` 1975/0, `test-bundles` 22,
+    `test-walk-in-sales` 29, `test-front-office-booking` 72,
+    `test-members-ui` 62, `test-coworking-admin` 43,
+    `test-coworking-extras-ui` 25, `test-member-groups` 31,
+    `test-membership-ledger` 38, `test-unit-reservations` 120,
+    `test-memberships-and-events` 46, `test-staff-permissions` 612 — 0
+    gagal. Cron diuji lewat fungsinya (endpoint butuh `CRON_SECRET`).
+  - **Belum**: membership grup massal ke folio perusahaan (bisa satu per
+    satu), kirim tagihan lewat email/WA otomatis (sekarang cetak/PDF),
+    System Reference (§2, §13, §14, §17, §20.7, §21).
 
 - **Folio member — guest ledger, bayar belakangan** (1 Des, keputusan
   owner: dibukukan seperti hotel; barang/jasa + booking; folio pribadi dan
