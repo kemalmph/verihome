@@ -11,6 +11,7 @@ const smallBtn =
   "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 " +
   "text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50";
 
+/** A catalog item, or a bundle without a unit (id prefixed "b:"). */
 export interface CatalogOption { id: string; name: string; unit: string; sell_price: number; kind: string }
 export interface MemberOption { id: string; label: string }
 
@@ -49,7 +50,10 @@ export function NewSaleForm({ siteId, catalog, members }: {
     const fd = new FormData(e.currentTarget);
     fd.set("lines", JSON.stringify(lines
       .filter((l) => l.itemId)
-      .map((l) => ({ item_id: l.itemId, qty: Number(l.qty.replace(",", ".")) }))));
+      .map((l) => {
+        const qty = Number(l.qty.replace(",", "."));
+        return l.itemId.startsWith("b:") ? { bundle_id: l.itemId.slice(2), qty } : { item_id: l.itemId, qty };
+      })));
     if (buyerKind === "walkin") fd.delete("site_member_id");
     const res = await createSiteSale(siteId, fd);
     setBusy(false);

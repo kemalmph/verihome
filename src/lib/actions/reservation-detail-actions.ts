@@ -250,7 +250,7 @@ export async function listItems(siteId: string) {
   const admin = createAdminClient();
   const { data } = await admin
     .from("items")
-    .select("id, name, unit, cost_price, sell_price, kind")
+    .select("id, name, unit, cost_price, sell_price, kind, notes")
     .or(`site_id.eq.${siteId},site_id.is.null`)
     .eq("status", "active")
     .order("name");

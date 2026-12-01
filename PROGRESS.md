@@ -5,10 +5,9 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
-`claude/serene-cannon-7hs4hh` (Sidebar site disusun ulang + halaman Front
-office, Facilities, Finance, Prices; penjualan lepas — migration
-`20261201230000_site_sales.sql` **sudah di produksi**; **PR #35**;
-System Reference versi 39). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+`claude/serene-cannon-7hs4hh` (paket bundling + daftar harga Co&Co + katalog
+dummy; migration `20261201235000_site_bundles.sql` **sudah di produksi**;
+belum ada PR — PR #35 sebelumnya sudah di-merge). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -99,6 +98,53 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Paket bundling, daftar harga Co&Co, katalog dummy** (1 Des, permintaan
+  owner). Branch `claude/serene-cannon-7hs4hh` (dimulai ulang dari `main`
+  setelah PR #35), **belum ada PR**.
+  - **Migration `20261201235000_site_bundles.sql` — sudah di produksi**
+    (`apply_migration`, versi tercatat `20261201153302`; diverifikasi: RLS
+    on, tanpa grant anon/authenticated). `site_bundles` (nama unik per site,
+    harga, opsional `unit_id` + `unit_qty` jam/hari dengan FK komposit
+    `(unit_id, site_id)` → constraint baru `lettable_units_id_site_key`),
+    `site_bundle_items`, `site_sale_items.bundle_id`,
+    `unit_reservations.bundle_id`.
+  - **Cara jual**: paket tanpa unit = satu baris penjualan lepas (harga
+    paket, HPP = jumlah HPP isinya; lunas → `revenue_sales`). Paket dengan
+    unit = booking: unit dan lama sewa dari paket, total = harga paket ×
+    kursi, isi paket dicatat sebagai `reservation_items` *termasuk* (harga
+    jual 0, HPP tetap). Uangnya ikut jalur booking (`revenue_coworking`
+    seluruhnya; belum ada aturan alokasi per akun). Harga/isi disalin saat
+    dijual; mempensiunkan paket tidak mengubah yang sudah terjual.
+  - Kode: `src/lib/actions/bundle-actions.ts` (`listBundles`,
+    `createBundle`, `setBundleStatus` — guard dulu baru validasi),
+    `createSiteSale` menerima `{bundle_id, qty}`, `createSiteReservation`
+    menerima `bundle_id`; jenis record `bundle` di `siteIdOf`. UI: bagian
+    "Paket bundling" di Prices (form dengan harga satuan dijumlah & hemat),
+    pilihan "Paket" di form booking (Front office & Kalender; jam selesai /
+    tanggal terakhir dihitung), paket tanpa unit di form penjualan lepas.
+    Catatan item tampil di tabel katalog Prices.
+  - **Data di produksi (dan skrip, idempoten)**:
+    `scripts/data/coco-lokalima-price-list.sql` — 6 jasa pendirian usaha
+    (PT PMDN/PMA, + perizinan, CV, CV + SABU; HPP 0, catatan isi & syarat)
+    dan paket membership Virtual Office 1/2/3 (tahunan; "Flex 2/5" dibaca
+    sebagai day pass/bulan; diskon member belum ada angkanya → 0 + catatan).
+    `scripts/dev-seed/dummy-catalog.sql` — 8 item " · dummy" (print BW &
+    warna, extra bandwidth/jam, cappuccino, specialty coffee, snack box,
+    tumbler, t-shirt) dan 3 paket dummy (Meeting 3 jam RO12, Podcast 2 jam
+    Studio, Ngopi + Print). `dummy-catalog-cleanup.sql` menghapusnya dan
+    menolak bila ada yang sudah terjual.
+  - **Tes** (DB bersih): `test-bundles` 22/0 (baru), `test-site-isolation`
+    1676/0 (+7 lintas site, +3 matriks), `test-admin-nav` 1799/0,
+    `test-walk-in-sales` 29, `test-front-office-booking` 72,
+    `test-members-ui` 62 (tombol "Tambah paket" kini dicari exact),
+    `test-coworking-admin` 43, `test-coworking-extras-ui` 25,
+    `test-member-groups` 31, `test-membership-ledger` 38,
+    `test-unit-reservations` 120, `test-memberships-and-events` 46,
+    `test-staff-permissions` 612 — 0 gagal.
+  - System Reference belum diubah untuk ini: §2 (dua tabel, dua kolom
+    `bundle_id`), §13 (paket di booking diakui seluruhnya sebagai
+    `revenue_coworking`), §21 (paket, halaman Prices, form booking).
 
 - **Penjualan lepas (barang & jasa tanpa booking)** (1 Des, permintaan
   owner). **PR #35** (di-merge atas permintaan owner); branch

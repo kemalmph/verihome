@@ -166,6 +166,11 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // A walk-in sale (20261201230000), unpaid, with one line.
     S.sale = (await one("insert into site_sales(site_id, sale_code, buyer_name, total) values ($1,$2,$3,10000) returning id", [S.id, `PJ-ISO${tag}-${RUN}`, `Pembeli ${tag}`])).id;
     await q("insert into site_sale_items(sale_id, item_id, name, qty, sell_price, cost_price) values ($1,$2,'Air',2,5000,1000)", [S.sale, S.item]);
+    // A bundle with the meeting room (20261201235000), and one of goods only.
+    S.bundle = (await one("insert into site_bundles(site_id, name, price, unit_id, unit_qty) values ($1,$2,200000,$3,1) returning id", [S.id, `Paket ${tag}`, S.room])).id;
+    await q("insert into site_bundle_items(bundle_id, item_id, qty) values ($1,$2,2)", [S.bundle, S.item]);
+    S.goodsBundle = (await one("insert into site_bundles(site_id, name, price) values ($1,$2,9000) returning id", [S.id, `Paket barang ${tag}`])).id;
+    await q("insert into site_bundle_items(bundle_id, item_id, qty) values ($1,$2,2)", [S.goodsBundle, S.item]);
     S.resItem = (await one("insert into reservation_items(reservation_id, item_id, name, qty, cost_price, sell_price) values ($1,$2,'Air',3,1000,5000) returning id", [S.res, S.item])).id;
     await q("insert into reservation_instalments(reservation_id, seq, due_date, amount, status) values ($1,1,current_date - 3, 777000,'due')", [S.res]);
     S.plan = (await one("insert into membership_plans(site_id, name, price) values ($1,$2,300000) returning id", [S.id, `Paket ${tag}`])).id;
@@ -276,6 +281,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from site_sales where site_id=$1 order by id", [B.id]),
       q("select i.* from site_sale_items i join site_sales s on s.id=i.sale_id where s.site_id=$1 order by i.id", [B.id]),
       q("select * from ledger_entries where site_sale_id=$1 order by id", [B.sale]),
+      q("select * from site_bundles where site_id=$1 order by id", [B.id]),
+      q("select bi.* from site_bundle_items bi join site_bundles b on b.id=bi.bundle_id where b.site_id=$1 order by bi.id", [B.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -365,6 +372,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createSiteSale(A, item B)", "createSiteSale", [A.id, F({ lines: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
     ["createSiteSale(A, member B)", "createSiteSale", [A.id, F({ site_member_id: B.sm, lines: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
     ["settleSiteSale(saleB)", "settleSiteSale", [B.sale]],
+    ["listBundles(B)", "listBundles", [B.id]],
+    ["createBundle(B)", "createBundle", [B.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
+    ["createBundle(A, item B)", "createBundle", [A.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
+    ["createBundle(A, unit B)", "createBundle", [A.id, F({ name: "HACK", price: "1", unit_id: B.room, unit_qty: "1", components: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
+    ["setBundleStatus(bundleB)", "setBundleStatus", [B.bundle, "retired"]],
+    ["createSiteSale(A, bundle B)", "createSiteSale", [A.id, F({ lines: JSON.stringify([{ bundle_id: B.goodsBundle, qty: 1 }]) })]],
+    ["createSiteReservation(A, bundle B)", "createSiteReservation", [A.id, F({ bundle_id: B.bundle, tenant_name: "HACK", date: "2031-02-02", start_time: "10:00" })]],
     ["voidSiteSale(saleB)", "voidSiteSale", [B.sale, F({ reason: "HACK" })]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
     ["revokeSiteStaffRoleForm(B)", "revokeSiteStaffRoleForm", [null, F({ site_id: B.id, user_id: users.staffB.id, role: "front_office" })]],
@@ -479,6 +493,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["removeDocument", async () => [A.res, await freshDoc()], ["site.documents"]],
     // Walk-in sales. Empty lines: validation after the guard, nothing written.
     ["listSiteSales", [A.id], ["site.reservations", "site.billing"]],
+    // Bundles. No name: validation after the guard, nothing written.
+    ["listBundles", [A.id], ["site.reservations", "site.catalog"]],
+    ["createBundle", [A.id, F({ price: "1" })], ["site.catalog"]],
+    ["setBundleStatus", [A.goodsBundle, "bogus"], ["site.catalog"]],
     ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],
     // Site A has an owner: allowed callers get the revenue-share refusal.
     ["settleSiteSale", [A.sale], ["site.billing"]],

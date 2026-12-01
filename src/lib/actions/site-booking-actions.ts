@@ -61,9 +61,41 @@ function explain(message: string, unitName: string): string {
   return message;
 }
 
+/** "HH:MM" plus a number of hours, as "HH:MM"; null past midnight. */
+function addHours(hhmm: string, hours: number): string | null {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = h * 60 + m + Math.round(hours * 60);
+  if (total > 24 * 60) return null;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 export async function createSiteReservation(siteId: string, fd: FormData) {
   return siteGuard(async () => {
-    const unitId = txt(fd, "unit_id");
+    // A bundle with a unit (20261201235000) fixes the unit, the length and
+    // the price; its items are added to the booking as included.
+    const bundleId = txt(fd, "bundle_id");
+    let bundle: {
+      id: string; name: string; price: number; unit_id: string; unit_qty: number;
+      items: { item_id: string; name: string; qty: number; cost_price: number }[];
+    } | null = null;
+    if (bundleId) {
+      const access0 = await requireRecordAccess("bundle", bundleId, "site.reservations", siteId);
+      const { data: b } = await createAdminClient()
+        .from("site_bundles")
+        .select("id, name, price, status, unit_id, unit_qty, site_bundle_items(qty, items(id, name, cost_price))")
+        .eq("id", bundleId).eq("site_id", access0.siteId).maybeSingle();
+      if (!b || b.status !== "active") return { error: "Paket ini sudah tidak dijual." };
+      if (!b.unit_id) return { error: `${b.name} tidak berisi unit. Jual lewat penjualan barang & jasa.` };
+      bundle = {
+        id: b.id, name: b.name, price: Number(b.price), unit_id: b.unit_id, unit_qty: Number(b.unit_qty),
+        items: ((b.site_bundle_items ?? []) as { qty: number; items: unknown }[]).map((c) => {
+          const it = (Array.isArray(c.items) ? c.items[0] : c.items) as { id: string; name: string; cost_price: number };
+          return { item_id: it.id, name: it.name, qty: Number(c.qty), cost_price: Number(it.cost_price) };
+        }),
+      };
+    }
+
+    const unitId = bundle?.unit_id ?? txt(fd, "unit_id");
     if (!unitId) return { error: "Pilih unit yang dipesan." };
 
     // The unit's site, from the database; siteId from the form must agree.
@@ -103,7 +135,8 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     if (unit.letting_mode === "hourly") {
       const date = txt(fd, "date");
       const from = txt(fd, "start_time");
-      const to = txt(fd, "end_time");
+      const to = bundle ? (from && TIME.test(from) ? addHours(from, bundle.unit_qty) : null) : txt(fd, "end_time");
+      if (bundle && from && TIME.test(from) && !to) return { error: `${bundle.name} melewati tengah malam. Mulai lebih awal.` };
       if (!date || !DATE.test(date) || !from || !TIME.test(from) || !to || !TIME.test(to)) {
         return { error: "Isi tanggal, jam mulai, dan jam selesai." };
       }
@@ -121,7 +154,13 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       endsAt = jakarta(date, to);
     } else {
       const first = txt(fd, "start_date");
-      const last = txt(fd, "end_date") ?? first;
+      let last = txt(fd, "end_date") ?? first;
+      if (bundle && first && DATE.test(first)) {
+        // The bundle's days, the first one included.
+        let d = first;
+        for (let i = 1; i < bundle.unit_qty; i++) d = nextDay(d);
+        last = d;
+      }
       if (!first || !DATE.test(first) || !last || !DATE.test(last)) {
         return { error: "Isi tanggal mulai dan tanggal terakhir." };
       }
@@ -144,7 +183,8 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       p_starts_at: startsAt,
       p_ends_at: endsAt,
       p_seats: seats,
-      p_total_price: null,
+      // A bundle sells at its own price, per seat on a shared unit.
+      p_total_price: bundle ? bundle.price * seats : null,
       // Held until someone cancels it: nothing expires front-desk bookings,
       // and a timer the operator cannot see would free a room behind them.
       p_expires_hours: null,
@@ -155,7 +195,22 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     });
     if (error) return { error: explain(error.message, unit.name) };
 
-    const row = (Array.isArray(data) ? data[0] : data) as { reservation_code: string } | null;
+    const row = (Array.isArray(data) ? data[0] : data) as { id?: string; reservation_code: string } | null;
+
+    if (bundle && row?.reservation_code) {
+      // The booking exists and holds the unit; record which bundle it was and
+      // what came with it. Included lines are free on the bill (the CHECK on
+      // reservation_items says so) and keep their cost for margin.
+      const { data: res } = await admin.from("unit_reservations")
+        .update({ bundle_id: bundle.id }).eq("reservation_code", row.reservation_code).select("id").single();
+      if (res && bundle.items.length) {
+        const { error: ie } = await admin.from("reservation_items").insert(bundle.items.map((c) => ({
+          reservation_id: res.id, item_id: c.item_id, name: c.name, qty: c.qty * seats,
+          cost_price: c.cost_price, sell_price: 0, included: true, notes: `Paket: ${bundle!.name}`,
+        })));
+        if (ie) return { error: `Booking tersimpan (${row.reservation_code}), tapi isi paket gagal dicatat: ${ie.message}` };
+      }
+    }
     revalidatePath(`/site/${site.slug}/calendar`);
     revalidatePath(`/site/${site.slug}/dashboard`);
     return { success: true as const, code: row?.reservation_code ?? null };

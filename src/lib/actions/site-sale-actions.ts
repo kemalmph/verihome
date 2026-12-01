@@ -72,7 +72,9 @@ async function refresh(siteId: string) {
 
 /**
  * Record a sale. Form fields: buyer_name, site_member_id (optional), notes,
- * and lines as JSON: [{ "item_id": "…", "qty": 2 }, …].
+ * and lines as JSON: [{ "item_id": "…", "qty": 2 }, { "bundle_id": "…", "qty": 1 }, …].
+ * A bundle (20261201235000) is one line at the bundle's price; only a bundle
+ * without a unit is sold here — one with a unit is a booking.
  */
 export async function createSiteSale(siteId: string, fd: FormData) {
   return siteGuard(async () => {
@@ -83,27 +85,49 @@ export async function createSiteSale(siteId: string, fd: FormData) {
     try { raw = JSON.parse(String(fd.get("lines") ?? "[]")); } catch { return { error: "Isi penjualan tidak terbaca." }; }
     if (!Array.isArray(raw)) return { error: "Isi penjualan tidak terbaca." };
     const wanted = new Map<string, number>();
+    const wantedBundles = new Map<string, number>();
     for (const l of raw) {
-      const id = String((l as { item_id?: unknown })?.item_id ?? "");
+      const itemId = String((l as { item_id?: unknown })?.item_id ?? "");
+      const bundleId = String((l as { bundle_id?: unknown })?.bundle_id ?? "");
       const qty = Number((l as { qty?: unknown })?.qty);
-      if (!id) continue;
+      if (!itemId && !bundleId) continue;
       if (!Number.isFinite(qty) || qty <= 0 || qty > 10000 || Math.round(qty * 100) !== qty * 100) {
         return { error: "Jumlah tiap item harus lebih dari 0." };
       }
-      wanted.set(id, (wanted.get(id) ?? 0) + qty);
+      if (bundleId) wantedBundles.set(bundleId, (wantedBundles.get(bundleId) ?? 0) + qty);
+      else wanted.set(itemId, (wanted.get(itemId) ?? 0) + qty);
     }
-    if (wanted.size === 0) return { error: "Tambahkan minimal satu item." };
+    if (wanted.size === 0 && wantedBundles.size === 0) return { error: "Tambahkan minimal satu item." };
 
-    const { data: items } = await admin
-      .from("items")
-      .select("id, site_id, name, unit, sell_price, cost_price, status")
-      .in("id", [...wanted.keys()]);
+    const { data: items } = wanted.size
+      ? await admin.from("items").select("id, site_id, name, unit, sell_price, cost_price, status").in("id", [...wanted.keys()])
+      : { data: [] };
     const byId = new Map((items ?? []).map((i) => [i.id as string, i]));
     for (const id of wanted.keys()) {
       const i = byId.get(id);
       // Another site's item reads the same as no item at all.
       if (!i || (i.site_id !== null && i.site_id !== siteId) || i.status !== "active") {
         return { error: "Not found." };
+      }
+    }
+
+    // Bundles: this site's, active, without a unit. Cost is the parts' cost.
+    const bundleLines: { bundle_id: string; name: string; unit: string; qty: number; sell_price: number; cost_price: number }[] = [];
+    if (wantedBundles.size) {
+      const { data: bundles } = await admin
+        .from("site_bundles")
+        .select("id, site_id, name, price, status, unit_id, site_bundle_items(qty, items(cost_price))")
+        .in("id", [...wantedBundles.keys()]);
+      const bById = new Map((bundles ?? []).map((b) => [b.id as string, b]));
+      for (const [id, qty] of wantedBundles) {
+        const b = bById.get(id);
+        if (!b || b.site_id !== siteId || b.status !== "active") return { error: "Not found." };
+        if (b.unit_id) return { error: `${b.name} berisi sewa unit. Jual lewat Sewa ruangan.` };
+        const cost = ((b.site_bundle_items ?? []) as { qty: number; items: unknown }[]).reduce((n, c) => {
+          const it = (Array.isArray(c.items) ? c.items[0] : c.items) as { cost_price: number } | null;
+          return n + Number(c.qty) * Number(it?.cost_price ?? 0);
+        }, 0);
+        bundleLines.push({ bundle_id: id, name: `Paket: ${b.name}`, unit: "paket", qty, sell_price: Number(b.price), cost_price: Math.round(cost) });
       }
     }
 
@@ -120,13 +144,16 @@ export async function createSiteSale(siteId: string, fd: FormData) {
       buyer = buyer ?? u?.name ?? u?.email ?? null;
     }
 
-    const lines = [...wanted].map(([id, qty]) => {
-      const i = byId.get(id)!;
-      return {
-        item_id: id, name: i.name as string, unit: (i.unit as string) || "pcs", qty,
-        sell_price: Number(i.sell_price), cost_price: Number(i.cost_price),
-      };
-    });
+    const lines: { item_id?: string; bundle_id?: string; name: string; unit: string; qty: number; sell_price: number; cost_price: number }[] = [
+      ...[...wanted].map(([id, qty]) => {
+        const i = byId.get(id)!;
+        return {
+          item_id: id, name: i.name as string, unit: (i.unit as string) || "pcs", qty,
+          sell_price: Number(i.sell_price), cost_price: Number(i.cost_price),
+        };
+      }),
+      ...bundleLines,
+    ];
     const total = Math.round(lines.reduce((n, l) => n + l.qty * l.sell_price, 0));
 
     const { data: sale, error } = await admin.from("site_sales").insert({
