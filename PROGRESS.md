@@ -99,6 +99,61 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **DP, bayar sebagian, cicilan kontrak, dan pengakuan pendapatan kontrak per
+  bulan** (1 Des, permintaan owner). Belum ada PR.
+  - **Keputusan owner** (1 Des): (1) kontrak bulanan/sewa diakui **per bulan
+    sewa**, berjangkar ke tanggal mulai kontrak, sama dengan membership;
+    (2) booking pendek yang lewat dengan DP saja → DP diakui, sisanya tetap
+    tagihan; (3) RO10 (lunas Rp7.000.000 dari impor, tanpa jurnal) dicatat ke
+    buku besar sesuai tanggal bayarnya.
+  - **Migration `20261201180000_reservation_payments_and_periods.sql`** —
+    **belum di produksi** (diterapkan saat merge). Isinya: `payment_status`
+    `partial` (CHECK DROP+ADD); tabel `reservation_payments` (satu baris per
+    uang masuk, bisa menunjuk satu termin) dan `reservation_periods` (bulan
+    kontrak); kolom ledger `reservation_payment_id` / `reservation_period_id`
+    + `post_ledger_entries` membawanya; indeks once-only dipecah per
+    reservasi / per pembayaran / per bulan; `record_reservation_payment`
+    (jumlah bebas ≤ sisa, rupiah bulat, tidak bertanggal masa depan, atau satu
+    termin sebesar nilainya; jurnal bertanggal hari uang masuk);
+    `settle_unit_reservation_payment` kini = bayar sisa; completion booking
+    pendek melepas saldo diterima di muka (DP saja pun bisa); bayar sisa
+    setelah booking dipakai langsung jadi pendapatan;
+    `settle_unit_reservation_cancellation` berbasis saldo diterima di muka
+    (pengembalian ≤ yang dibayar); `generate_reservation_periods` (bulan
+    berjangkar ke tanggal mulai, porsi lewat running total sehingga jumlahnya
+    pas, bulan terakhir yang tidak penuh diprorata hari);
+    `recognise_due_reservation_periods` (bulan yang lewat diakui, tidak pernah
+    melebihi uang yang dibayar; kontrak jadi selesai setelah bulan terakhir);
+    backfill: termin berstatus lunas tanpa jurnal diposting (di produksi:
+    RO10). Saldo dibayar & diterima di muka selalu dibaca dari buku besar.
+  - **Halaman booking**: bagian **Pembayaran** (dibayar / sisa, riwayat,
+    tabel termin dengan "Tandai lunas" per termin, status pengakuan bulan
+    kontrak, formulir "Catat pembayaran" untuk DP/sebagian dengan tanggal &
+    catatan). "Tandai lunas" di atas = terima sisa. Batal biasa hanya untuk
+    booking tanpa pembayaran; ada DP → lewat "Batalkan & kembalikan dana"
+    (maksimal sebesar yang dibayar). Kartu tarif kontrak tidak lagi meluber
+    di ponsel. Dashboard: nama penyewa di jadwal termin menaut ke booking-nya.
+  - **Cron**: langkah baru `recognise-contract-months` dan
+    `recognise-membership-months`. Yang kedua menyambung
+    `recognise_due_membership_periods`, yang sudah ada sejak 23 Nov tapi
+    **tidak pernah dipanggil** — iuran member yang dibayar tidak pernah jadi
+    pendapatan. Di produksi belum ada membership, jadi belum ada dampak.
+    `complete-unit-reservations` kini juga menyelesaikan booking `partial`.
+  - Form status bayar membership tidak lagi menawarkan "Dibayar sebagian"
+    (CHECK membership tidak punya nilai itu).
+  - Tes: `test-unit-reservations` 107/0 (36 baru: DP, sisa, kelebihan bayar,
+    pecahan rupiah, tanggal masa depan, DP lalu dipakai, bayar setelah dipakai,
+    batal dengan DP, termin, tanggal jurnal, 12 bulan berjangkar tgl 31,
+    pengakuan dibatasi uang masuk, bulan prorata, indeks per bulan);
+    `test-front-office-booking` 60/0 (DP Rp200.000 lewat HP lalu Tandai lunas
+    sisa, front office tak bisa catat bayar/batal biasa, termin kontrak lewat
+    HP, cron mengakui 6 bulan = Rp30.000.000 yang dibayar);
+    `test-site-isolation` 1054/0; backfill diuji terpisah di lokal (RO10
+    tiruan: 1 pembayaran bertanggal bayar, 2 bulan × Rp3.500.000, idempoten);
+    `test-coworking-admin`, `test-coworking-extras-ui`, `test-members-ui`,
+    `test-staff-permissions`, `test-memberships-and-events`,
+    `test-membership-ledger` — 0 gagal setelah `db reset`.
+
 - **Pembatalan booking yang sudah lunas, dengan pengembalian dana** (1 Des,
   permintaan owner). **PR #30**.
   - **Migration `20261201150000_unit_reservation_refund.sql`** — **sudah di

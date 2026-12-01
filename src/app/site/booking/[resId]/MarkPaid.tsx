@@ -15,9 +15,8 @@ export function MarkPaid({ reservationId, label, amount }: { reservationId: stri
 
   async function onPay() {
     if (!confirm(
-      `Tandai ${label} lunas sebesar ${amount}?\n\n` +
-      `Ini dicatat di buku besar sebagai uang masuk. Setelah lunas, booking tidak ` +
-      `bisa dibatalkan dari sini.`,
+      `Tandai ${label} lunas: terima sisa tagihan ${amount}, dibayar hari ini?\n\n` +
+      `Ini dicatat di buku besar sebagai uang masuk.`,
     )) return;
     setBusy(true); setError("");
     const res = await markReservationPaid(reservationId);

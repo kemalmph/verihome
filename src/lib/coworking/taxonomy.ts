@@ -66,9 +66,10 @@ export const RESERVATION_STATUSES = [
   { value: "expired",   label: "Kedaluwarsa", hint: "Tidak dibayar sampai batas waktu" },
 ] as const;
 
-/** Mirrors unit_reservations_payment_status_check, and bookings' own list. */
+/** Mirrors unit_reservations_payment_status_check ('partial' since 20261201180000: a down payment or part of the balance). */
 export const PAYMENT_STATUSES = [
   { value: "unpaid",               label: "Belum bayar" },
+  { value: "partial",              label: "Dibayar sebagian" },
   { value: "pending_verification", label: "Menunggu verifikasi" },
   { value: "paid",                 label: "Lunas" },
   { value: "refunded",             label: "Dikembalikan" },

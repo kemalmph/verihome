@@ -172,9 +172,9 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
             </div>
           )}
           <p className="px-5 py-3 text-xs text-ink-3 border-t border-[#e8e3e0]">
-            Jadwal ini mencatat apa yang terutang. Penandaan lunas di sini belum
-            terhubung ke buku besar — pengakuan pendapatan tetap lewat fungsi
-            settlement, supaya tidak terhitung dua kali.
+            Jadwal ini mencatat apa yang terutang. Tandai termin lunas dari
+            halaman booking-nya: pembayarannya masuk buku besar, dan pendapatan
+            kontrak diakui per bulan sewa.
           </p>
         </section>}
       </main>
@@ -237,7 +237,10 @@ function InstalmentRow({ i }: { i: DashboardInstalment }) {
         </div>
       </td>
       <td className="px-4 py-3 text-ink-2">{i.unit_name}</td>
-      <td className="px-4 py-3 text-ink-2 max-w-xs truncate" title={i.tenant}>{i.tenant}</td>
+      <td className="px-4 py-3 max-w-xs truncate" title={i.tenant}>
+        {/* To the booking, where the instalment is marked paid. */}
+        <Link href={`/site/booking/${i.reservation_id}`} className="text-brand-ink hover:underline">{i.tenant}</Link>
+      </td>
       <td className="px-4 py-3 text-ink-3">{i.seq}</td>
       <td className="px-4 py-3 text-right tabular-nums text-ink font-medium">{rupiah(i.amount)}</td>
     </tr>

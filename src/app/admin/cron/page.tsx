@@ -9,6 +9,8 @@ const STEP_LABEL: Record<string, string> = {
   "expire-bookings":   "Lepas tanggal pemesanan kedaluwarsa",
   "complete-bookings": "Akui pendapatan menginap selesai",
   "complete-unit-reservations": "Akui pendapatan booking unit (ruang rapat, studio, hot desk) yang sudah lewat",
+  "recognise-contract-months": "Akui pendapatan kontrak per bulan sewa yang sudah lewat",
+  "recognise-membership-months": "Akui pendapatan membership per bulan yang sudah lewat",
   "send-reminders":    "Pengingat check-in dan pembayaran",
   "expire-credits":    "Kredit kedaluwarsa",
 };

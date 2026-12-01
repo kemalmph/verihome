@@ -258,6 +258,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select ua.* from unit_amenities ua join lettable_units u on u.id=ua.unit_id where u.site_id=$1 order by ua.unit_id, ua.amenity_id", [B.id]),
       q("select * from site_staff where site_id=$1 order by user_id, role", [B.id]),
       q("select * from site_staff_invites where site_id=$1 order by id", [B.id]),
+      q("select * from reservation_instalments where reservation_id=$1 order by id", [B.res]),
+      q("select p.* from reservation_payments p join unit_reservations r on r.id=p.reservation_id join lettable_units u on u.id=r.unit_id where u.site_id=$1 order by p.id", [B.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -306,6 +308,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["cancelSiteReservation(shortB)", "cancelSiteReservation", [B.shortRes]],
     ["markReservationPaid(shortB)", "markReservationPaid", [B.shortRes]],
     ["cancelPaidReservation(shortB)", "cancelPaidReservation", [B.shortRes, F({ refund_amount: "0" })]],
+    ["recordReservationPayment(shortB)", "recordReservationPayment", [B.shortRes, F({ amount: "1000" })]],
+    ["recordReservationPayment(contractB)", "recordReservationPayment", [B.res, F({ amount: "1000" })]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
     ["setEventStatus(B, eB)", "setEventStatus", [B.id, B.event, "cancelled"]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
@@ -390,6 +394,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // A's short booking is unpaid: an allowed caller gets "belum lunas" after
     // the guard, and nothing is posted.
     ["cancelPaidReservation", [A.shortRes, F({ refund_amount: "0" })], ["site.billing"]],
+    // Site A has an owner: allowed callers get the revenue-share refusal.
+    ["recordReservationPayment", [A.shortRes, F({ amount: "1000" })], ["site.billing"]],
     // Missing name: reaches validation after the guard and writes nothing.
     ["createSiteReservation", [A.id, F({ unit_id: A.room, date: "2031-03-01", start_time: "10:00", end_time: "11:00" })], ["site.reservations"]],
     ["cancelSiteReservation", async () => [(await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
@@ -412,8 +418,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   }
   // Neither short booking may have reached the ledger: B's was cross-site,
   // A's sits on a site with an owner (revenue share undecided, §20.7).
-  const resLedger = await q("select count(*)::int as n from ledger_entries where reservation_id = any($1::uuid[])", [[A.shortRes, B.shortRes]]);
-  check(resLedger[0].n === 0, `markReservationPaid / cancelPaidReservation posted nothing for A or B (${resLedger[0].n} entries)`);
+  const resLedger = await q("select count(*)::int as n from ledger_entries where reservation_id = any($1::uuid[])", [[A.shortRes, B.shortRes, A.res, B.res]]);
+  check(resLedger[0].n === 0, `payment and refund actions posted nothing for A or B (${resLedger[0].n} entries)`);
   const ROUTES = [
     ["GET", `/api/admin/coworking/documents?id=${A.docContract}`, null, ["site.documents"], "GET contract A"],
     ["GET", `/api/admin/coworking/documents?id=${A.docInvoice}`, null, ["site.documents", "site.documents.view"], "GET invoice A"],
