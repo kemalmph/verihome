@@ -161,7 +161,7 @@ export default async function OwnerStatementPage({
                 Rincian pemesanan
               </h2>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" style={{ minWidth: 560 }}>
+                <table className="w-full text-sm min-w-max">
                   <thead>
                     <tr className="text-xs uppercase tracking-wider text-ink-3 border-b border-line">
                       <th className="text-left py-2 font-medium">Tamu</th>
@@ -212,7 +212,7 @@ export default async function OwnerStatementPage({
                 <p className="text-sm text-ink-3">Belum ada pembayaran.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm min-w-max">
                     <tbody>
                       {(payouts ?? []).map((p, i) => (
                         <tr key={i} className="border-b border-canvas">

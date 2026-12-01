@@ -119,7 +119,7 @@ export default async function StatementPage({
                 Riwayat transaksi <span className="font-normal text-sm text-ink-3">/ Transaction history</span>
               </h2>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" style={{ minWidth: 520 }}>
+                <table className="w-full text-sm min-w-max">
                   <thead>
                     <tr className="text-xs uppercase tracking-wider text-ink-3 border-b border-line">
                       <th className="text-left py-2 font-medium">Tanggal</th>

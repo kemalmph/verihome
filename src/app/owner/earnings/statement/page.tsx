@@ -86,7 +86,7 @@ export default async function OwnerOwnStatementPage({
               <div className="py-6">
                 <p className="text-xs font-bold text-ink-2 uppercase tracking-wider mb-3">Rincian menginap</p>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm" style={{ minWidth: 520 }}>
+                  <table className="w-full text-sm min-w-max">
                     <thead>
                       <tr className="text-xs uppercase tracking-wider text-ink-3 border-b border-line">
                         <th className="text-left py-2 font-medium">Pemesanan</th>

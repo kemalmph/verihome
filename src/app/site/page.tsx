@@ -67,7 +67,7 @@ export default async function CoworkingSitesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm min-w-max">
                 <thead className="bg-[#efeae8] text-left">
                   <tr>
                     <Th>Nama</Th>

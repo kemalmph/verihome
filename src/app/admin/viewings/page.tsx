@@ -39,7 +39,7 @@ export default async function AdminViewingsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-max">
               <thead>
                 <tr className="border-b border-line-strong text-ink-3 text-xs uppercase">
                   <th className="text-left py-3 px-4">Property</th>

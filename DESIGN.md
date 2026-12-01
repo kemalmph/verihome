@@ -123,7 +123,22 @@ Kartu yang bisa diklik naik saat hover: `hover:-translate-y-1 hover:shadow-lift`
 - Halaman publik: kontainer `max-w-[1160px] mx-auto px-4 md:px-6`.
 - Halaman checkout: `max-w-2xl`, latar `bg-cream-2`.
 - Dashboard: latar `bg-canvas`, konten `p-6 md:p-12` di samping sidebar
-  (`md:ml-(--sidebar-w)`).
+  (`md:ml-(--sidebar-w)`). `<main>`-nya **wajib `min-w-0`**:
+  `flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) …`. Tanpa itu, flex item tidak
+  bisa menyusut di bawah lebar isinya — tabel lebar mendorong `<main>`
+  melewati layar, sementara `bg-canvas` berhenti di lebar viewport, dan latar
+  jadi belang (PR #25).
+- Tabel lebar **wajib dibungkus `overflow-x-auto`** supaya bergulir di dalam
+  kartunya, bukan menggeser halaman. Kartu yang memuat tabel jangan hanya
+  `overflow-hidden` — itu memotong kolom. Pola: kartu (`overflow-hidden`
+  untuk sudut membulat) → `<div className="overflow-x-auto">` →
+  `<table className="w-full min-w-max …">`. `min-w-max` membuat setiap kolom
+  selebar isinya, jadi teks tidak terlipat bertumpuk di ponsel — tabel
+  digulir ke samping. Jangan pakai `min-w-[560px]` atau `style={{ minWidth }}`:
+  angka tetap tetap memaksa kolom menyempit. (Pengecualian: grid kalender
+  minggu, yang lebarnya memang tetap.) Hal yang
+  sama berlaku untuk item grid/flex berisi teks panjang (kartu angka):
+  beri `min-w-0`.
 - Section publik: `py-14 md:py-20` kira-kira; prototype memakai angka
   spesifik per section — ikuti angka itu kalau ada prototype-nya.
 

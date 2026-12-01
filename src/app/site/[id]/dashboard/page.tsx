@@ -137,7 +137,7 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
             <p className="p-8 text-center text-ink-3 text-sm">Belum ada unit di site ini.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm min-w-max">
                 <thead className="text-left">
                   <tr className="border-b border-[#e8e3e0]">
                     <Th>Unit</Th><Th>Tipe</Th><Th className="text-right">Luas</Th>
@@ -159,7 +159,7 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
             <p className="p-8 text-center text-ink-3 text-sm">Tidak ada tagihan terbuka.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm min-w-max">
                 <thead className="text-left">
                   <tr className="border-b border-[#e8e3e0]">
                     <Th>Jatuh tempo</Th><Th>Unit</Th><Th>Penyewa</Th><Th>Termin</Th><Th className="text-right">Jumlah</Th>

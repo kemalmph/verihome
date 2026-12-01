@@ -119,7 +119,7 @@ export default async function SalesReportPage({
           <StreamBars data={r.streams} />
 
           <div className="overflow-x-auto mt-6">
-            <table className="w-full text-sm" style={{ minWidth: 560 }}>
+            <table className="w-full text-sm min-w-max">
               <thead>
                 <tr className="text-xs uppercase tracking-wider text-ink-3 border-b border-line">
                   <th className="text-left py-2 font-medium">Sumber</th>
@@ -209,7 +209,7 @@ export default async function SalesReportPage({
           <h2 className="font-bold text-ink mb-1">Properti teratas</h2>
           <p className="text-sm text-ink-3 mb-4">Diurutkan berdasarkan kontribusi pendapatan Cosystem</p>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" style={{ minWidth: 680 }}>
+            <table className="w-full text-sm min-w-max">
               <thead>
                 <tr className="text-xs uppercase tracking-wider text-ink-3 border-b border-line">
                   <th className="text-left py-2 font-medium">Properti</th>

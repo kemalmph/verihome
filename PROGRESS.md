@@ -99,6 +99,32 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Aturan tata letak dashboard di `DESIGN.md` §3** (1 Des, permintaan
+  owner, susulan PR #25): `<main>` dashboard wajib `min-w-0`; tabel lebar
+  wajib dibungkus `overflow-x-auto` di dalam kartunya; item grid berisi teks
+  panjang diberi `min-w-0`. **Artifact Cosystem Design System versi 5**
+  memuat aturan yang sama (README "Bentuk dan ruang" dan komponen Card).
+  **PR #26**.
+- **Tabel bergulir ke samping di ponsel** (1 Des, laporan owner dari ponsel:
+  teks tabel terlipat bertumpuk karena kolom dipaksa mengikuti lebar layar).
+  24 tabel kini `w-full min-w-max` di dalam `overflow-x-auto`: kolom selebar
+  isinya, tabel digulir. Lebar minimum angka tetap (`style={{ minWidth }}`,
+  `min-w-[980px]`) dihapus. Dikecualikan: grid kalender minggu (lebar tetap
+  900px, memang begitu) dan struk `/account/receipts/[id]`. Dicek di Chromium
+  dengan profil iPhone 13: baris turun dari 96px (terlipat) ke 42px (satu
+  baris), halaman tetap 390px. `DESIGN.md` §3 dan **artifact Design System
+  versi 6** memuat aturan `min-w-max`. **PR #26**.
+- **Detail site tampil dulu, ubah lewat tombol** (1 Des, permintaan owner):
+  `SiteDetailForm` di `/site/[id]` dulu langsung berupa form yang bisa
+  diedit. Kini menampilkan data (nama, tipe, area, status, pemilik — hanya
+  untuk superadmin, alamat, tautan Google Maps, jam operasional, catatan;
+  kosong tampil "—"), dengan tombol **Ubah** di kanan judul bagi yang punya
+  `site.settings`. Form punya Simpan dan Batal; setelah tersimpan kembali ke
+  tampilan data dengan pesan "Tersimpan." Pola ini sama dengan bagian Unit dan
+  Fasilitas, yang sudah memakai tombol Ubah. `tsc` dan eslint bersih; belum
+  dicek visual (halaman perlu login dan Supabase).
+  **PR #26**.
+
 - **Latar dashboard belang karena tabel melebar** (1 Des, permintaan
   owner, branch `claude/elegant-knuth-26kni8`). Penyebab: `<main>` di shell
   dashboard adalah flex item `flex-1` tanpa `min-w-0`, jadi `min-width:auto`

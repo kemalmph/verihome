@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateSite } from "@/lib/actions/coworking-actions";
-import { SITE_STATUSES, SITE_TYPES } from "@/lib/coworking/taxonomy";
+import { SITE_STATUSES, SITE_TYPES, siteStatusLabel, siteTypeLabel } from "@/lib/coworking/taxonomy";
 
 interface Site {
   id: string;
@@ -25,10 +25,12 @@ export function SiteDetailForm({
   site: Site;
   /** Null unless the viewer is a superadmin: only they assign a site's owner. */
   owners: { id: string; name: string }[] | null;
-  /** site.settings on this site. Without it the form is read-only. */
+  /** site.settings on this site. Without it there is no Ubah button. */
   canEdit: boolean;
 }) {
   const router = useRouter();
+  // Shown as data first; the form opens only on Ubah, like Unit and Fasilitas.
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -43,20 +45,79 @@ export function SiteDetailForm({
 
     if (res?.error) { setError(res.error); return; }
     setSaved(true);
+    setEditing(false);
     startTransition(() => router.refresh());
   }
 
   // <input type="time"> wants HH:MM; Postgres hands back HH:MM:SS.
   const hhmm = (t: string | null) => (t ? t.slice(0, 5) : "");
 
+  const ownerName = owners?.find((o) => o.id === site.owner_id)?.name ?? null;
+  const hours =
+    site.opening_time && site.closing_time
+      ? `${hhmm(site.opening_time)} – ${hhmm(site.closing_time)}`
+      : !site.opening_time && !site.closing_time
+        ? "Buka 24 jam"
+        : hhmm(site.opening_time) || hhmm(site.closing_time);
+
+  if (!editing) {
+    return (
+      <section className="bg-white border border-line rounded-2xl p-6 mb-10 shadow-card">
+        <div className="flex items-start justify-between gap-4 mb-5">
+          <h2 className="text-lg font-semibold text-ink">Detail site</h2>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => { setEditing(true); setSaved(false); setError(""); }}
+              className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
+            >
+              Ubah
+            </button>
+          )}
+        </div>
+
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+          <Item label="Nama" className="sm:col-span-2">{site.name}</Item>
+          <Item label="Tipe">{siteTypeLabel(site.site_type)}</Item>
+          <Item label="Area">{site.area}</Item>
+          <Item label="Status">{siteStatusLabel(site.status)}</Item>
+          {owners && <Item label="Pemilik">{ownerName ?? "Belum ditentukan"}</Item>}
+          <Item label="Alamat" className="sm:col-span-2">{site.address}</Item>
+          <Item label="Google Maps">
+            {site.google_maps_url && (
+              <a
+                href={site.google_maps_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-ink hover:underline break-all"
+              >
+                Buka peta
+              </a>
+            )}
+          </Item>
+          <Item label="Jam operasional">{hours}</Item>
+          <Item label="Catatan" className="sm:col-span-2">
+            {site.notes && <span className="whitespace-pre-line">{site.notes}</span>}
+          </Item>
+        </dl>
+
+        {saved && (
+          <p className="mt-5 text-sm text-success-ink bg-success-soft border border-success-line rounded px-3 py-2">
+            Tersimpan.
+          </p>
+        )}
+      </section>
+    );
+  }
+
   return (
     <form
       onSubmit={onSubmit}
       className="bg-white border border-line rounded-2xl p-6 mb-10 shadow-card"
     >
-      <h2 className="text-lg font-semibold text-ink mb-5">Detail site</h2>
+      <h2 className="text-lg font-semibold text-ink mb-5">Ubah detail site</h2>
 
-      <fieldset disabled={!canEdit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <fieldset disabled={isPending} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="Nama" className="sm:col-span-2">
           <input name="name" required defaultValue={site.name} className={inputCls} />
         </Field>
@@ -118,22 +179,38 @@ export function SiteDetailForm({
           {error}
         </p>
       )}
-      {saved && !error && (
-        <p className="mt-4 text-sm text-success-ink bg-success-soft border border-success-line rounded px-3 py-2">
-          Tersimpan.
-        </p>
-      )}
-
-      {canEdit && (
+      <div className="flex gap-3 mt-6">
         <button
           type="submit"
           disabled={isPending}
-          className="mt-6 px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60"
+          className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60"
         >
           {isPending ? "Menyimpan…" : "Simpan perubahan"}
         </button>
-      )}
+        <button
+          type="button"
+          onClick={() => { setEditing(false); setError(""); }}
+          className="px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas"
+        >
+          Batal
+        </button>
+      </div>
     </form>
+  );
+}
+
+function Item({
+  label, className = "", children,
+}: {
+  label: string; className?: string; children: React.ReactNode;
+}) {
+  // Empty values read as a dash, so an unfilled field is visible as unfilled.
+  const empty = children === null || children === undefined || children === "" || children === false;
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <dt className="text-xs font-semibold text-ink-3">{label}</dt>
+      <dd className="mt-1 text-sm text-ink break-words">{empty ? <span className="text-ink-3">—</span> : children}</dd>
+    </div>
   );
 }
 
