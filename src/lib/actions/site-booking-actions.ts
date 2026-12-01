@@ -1,0 +1,205 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireRecordAccess, siteGuard } from "@/lib/auth/site-access";
+
+/**
+ * Front-office booking: a meeting room, a studio or a day at a hot desk,
+ * taken at the desk or over the phone for someone who may have no account.
+ *
+ * Permission: site.reservations (front office, superstaff, site owner; global
+ * sites.operate_all). Every action takes the site from the unit or the
+ * reservation in the database; a site id from the client only narrows
+ * (ROADMAP §7's rule for this feature).
+ *
+ * Only units let by the hour or by the day are booked here. A monthly or lease
+ * unit is a contract with its own terms and instalments, and enters through
+ * the register import — a lease typed into a short-booking form would carry
+ * none of that.
+ *
+ * Nothing here touches the ledger. A new booking is pending and unpaid, which
+ * posts nothing; taking payment (settle_unit_reservation_payment) is
+ * site.billing work that is not built yet (ROADMAP §7).
+ */
+
+const txt = (fd: FormData, k: string) => {
+  const v = ((fd.get(k) as string) ?? "").trim();
+  return v === "" ? null : v;
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{2}:\d{2}$/;
+
+/** A Jakarta wall-clock time as an instant. The server runs in UTC. */
+const jakarta = (ymd: string, hhmm: string) => `${ymd}T${hhmm}:00+07:00`;
+
+/** The day after a YYYY-MM-DD, as YYYY-MM-DD. Calendar arithmetic, no zones. */
+function nextDay(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The database's named refusals, in words an operator can act on. */
+function explain(message: string, unitName: string): string {
+  if (/unit_already_taken|no_overlap/.test(message)) return `${unitName} sudah dipesan pada jam itu.`;
+  const cap = message.match(/unit_at_capacity: (\d+) of (\d+)/);
+  if (cap) {
+    const left = Math.max(0, Number(cap[2]) - Number(cap[1]));
+    return `${unitName} tidak cukup tempat: ${cap[1]} dari ${cap[2]} kursi sudah terisi pada waktu itu` +
+      (left > 0 ? ` (sisa ${left}).` : ".");
+  }
+  if (/unit_not_lettable/.test(message)) return `${unitName} sedang tidak bisa disewakan.`;
+  if (/holder_required/.test(message)) return "Nama pemesan harus diisi.";
+  if (/invalid_period/.test(message)) return "Waktu selesai harus setelah waktu mulai.";
+  if (/invalid_seats|exclusive_unit_takes_one_seat/.test(message)) return "Jumlah kursi tidak valid.";
+  return message;
+}
+
+export async function createSiteReservation(siteId: string, fd: FormData) {
+  return siteGuard(async () => {
+    const unitId = txt(fd, "unit_id");
+    if (!unitId) return { error: "Pilih unit yang dipesan." };
+
+    // The unit's site, from the database; siteId from the form must agree.
+    const access = await requireRecordAccess("unit", unitId, "site.reservations", siteId);
+    const admin = createAdminClient();
+
+    const [{ data: unit }, { data: site }] = await Promise.all([
+      admin.from("lettable_units")
+        .select("id, name, letting_mode, status, exclusive_use, capacity, price")
+        .eq("id", unitId).maybeSingle(),
+      admin.from("sites")
+        .select("id, slug, opening_time, closing_time")
+        .eq("id", access.siteId).maybeSingle(),
+    ]);
+    if (!unit || !site) return { error: "Not found." };
+
+    if (unit.letting_mode !== "hourly" && unit.letting_mode !== "daily") {
+      return { error: `${unit.name} disewakan per bulan / kontrak. Kontrak dicatat lewat register, bukan booking.` };
+    }
+    if (unit.status !== "available") return { error: `${unit.name} sedang tidak bisa disewakan.` };
+    if (unit.price === null) return { error: `${unit.name} belum punya harga. Isi harganya dulu di halaman site.` };
+
+    const tenantName = txt(fd, "tenant_name");
+    if (!tenantName) return { error: "Nama pemesan harus diisi." };
+
+    let startsAt: string;
+    let endsAt: string;
+
+    if (unit.letting_mode === "hourly") {
+      const date = txt(fd, "date");
+      const from = txt(fd, "start_time");
+      const to = txt(fd, "end_time");
+      if (!date || !DATE.test(date) || !from || !TIME.test(from) || !to || !TIME.test(to)) {
+        return { error: "Isi tanggal, jam mulai, dan jam selesai." };
+      }
+      if (to <= from) return { error: "Jam selesai harus setelah jam mulai." };
+
+      // Inside opening hours, when the site has them. Both null means open
+      // around the clock; one alone is treated the same, as the site page
+      // describes it.
+      const open = (site.opening_time as string | null)?.slice(0, 5) ?? null;
+      const close = (site.closing_time as string | null)?.slice(0, 5) ?? null;
+      if (open && close && (from < open || to > close)) {
+        return { error: `Di luar jam operasional site (${open}–${close}).` };
+      }
+      startsAt = jakarta(date, from);
+      endsAt = jakarta(date, to);
+    } else {
+      const first = txt(fd, "start_date");
+      const last = txt(fd, "end_date") ?? first;
+      if (!first || !DATE.test(first) || !last || !DATE.test(last)) {
+        return { error: "Isi tanggal mulai dan tanggal terakhir." };
+      }
+      if (last < first) return { error: "Tanggal terakhir tidak boleh sebelum tanggal mulai." };
+      // Whole Jakarta days, the last one included.
+      startsAt = jakarta(first, "00:00");
+      endsAt = jakarta(nextDay(last), "00:00");
+    }
+
+    const seatsRaw = parseInt(((fd.get("seats") as string) ?? "1"), 10);
+    const seats = unit.exclusive_use ? 1 : seatsRaw;
+    if (!Number.isInteger(seats) || seats < 1) return { error: "Jumlah kursi minimal 1." };
+    if (seats > Number(unit.capacity)) {
+      return { error: `${unit.name} hanya punya ${unit.capacity} kursi.` };
+    }
+
+    const { data, error } = await admin.rpc("create_unit_reservation_if_available", {
+      p_unit_id: unit.id,
+      p_user_id: null,
+      p_starts_at: startsAt,
+      p_ends_at: endsAt,
+      p_seats: seats,
+      p_total_price: null,
+      // Held until someone cancels it: nothing expires front-desk bookings,
+      // and a timer the operator cannot see would free a room behind them.
+      p_expires_hours: null,
+      p_tenant_name: tenantName,
+      p_tenant_contact: txt(fd, "tenant_contact"),
+      p_notes: txt(fd, "notes"),
+    });
+    if (error) return { error: explain(error.message, unit.name) };
+
+    const row = (Array.isArray(data) ? data[0] : data) as { reservation_code: string } | null;
+    revalidatePath(`/site/${site.slug}/calendar`);
+    revalidatePath(`/site/${site.slug}/dashboard`);
+    return { success: true as const, code: row?.reservation_code ?? null };
+  });
+}
+
+/**
+ * Cancel a front-office booking: it stops holding the unit at once.
+ *
+ * Refused, by design:
+ *   - a booking held for an event — the event owns it; cancel the event.
+ *   - a paid booking — cash was received and unearned revenue posted, so
+ *     cancelling needs a refund entry, which does not exist yet.
+ *   - a monthly or lease contract — ending a contract is not a cancel button.
+ */
+export async function cancelSiteReservation(reservationId: string) {
+  return siteGuard(async () => {
+    await requireRecordAccess("reservation", reservationId, "site.reservations");
+    const admin = createAdminClient();
+
+    const { data: r } = await admin
+      .from("unit_reservations")
+      .select("id, status, payment_status, event_id, letting_mode, lettable_units!inner(sites!inner(slug))")
+      .eq("id", reservationId)
+      .maybeSingle();
+    if (!r) return { error: "Not found." };
+
+    if (r.event_id) return { error: "Booking ini milik sebuah event. Batalkan lewat event-nya di Kalender." };
+    if (r.letting_mode !== "hourly" && r.letting_mode !== "daily") {
+      return { error: "Ini kontrak bulanan / sewa, bukan booking. Kontrak tidak dibatalkan dari sini." };
+    }
+    if (r.status !== "pending" && r.status !== "confirmed") {
+      return { error: "Booking ini sudah tidak aktif." };
+    }
+    if (r.payment_status === "paid") {
+      return { error: "Booking ini sudah lunas. Pembatalan dengan pengembalian dana belum tersedia." };
+    }
+
+    // Conditional on the status read above, so two clicks (or two people)
+    // cannot both cancel and a completed booking cannot be reopened as
+    // cancelled in between.
+    const { data: done, error } = await admin
+      .from("unit_reservations")
+      .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+      .eq("id", reservationId)
+      .in("status", ["pending", "confirmed"])
+      .select("id");
+    if (error) return { error: error.message };
+    if (!done || done.length === 0) return { error: "Booking ini sudah tidak aktif." };
+
+    const units = r.lettable_units as unknown as { sites: { slug: string } | { slug: string }[] } | { sites: { slug: string } | { slug: string }[] }[];
+    const u = Array.isArray(units) ? units[0] : units;
+    const s = Array.isArray(u?.sites) ? u.sites[0] : u?.sites;
+    if (s?.slug) {
+      revalidatePath(`/site/${s.slug}/calendar`);
+      revalidatePath(`/site/${s.slug}/dashboard`);
+    }
+    return { success: true as const };
+  });
+}

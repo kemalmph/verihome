@@ -45,6 +45,8 @@ export interface CalUnit {
   status: string;
   exclusive_use: boolean;
   capacity: number;
+  /** The unit's rate per its letting mode; null when not priced yet. */
+  price: number | null;
 }
 
 export interface CalBooking {
@@ -81,7 +83,11 @@ export interface CalEvent {
 }
 
 export interface SiteCalendar {
-  site: { id: string; name: string; slug: string };
+  site: {
+    id: string; name: string; slug: string;
+    /** HH:MM:SS, or null when the site is open around the clock. */
+    opening_time: string | null; closing_time: string | null;
+  };
   week_start: string;
   week_end: string;
   prev_week: string;
@@ -115,18 +121,23 @@ export async function getSiteCalendar(siteId: string, weekParam?: string): Promi
   const toTs = toExclusive.toISOString();
 
   const { data: site } = await admin
-    .from("sites").select("id, name, slug").eq("id", siteId).maybeSingle();
+    .from("sites").select("id, name, slug, opening_time, closing_time").eq("id", siteId).maybeSingle();
   if (!site) return null;
 
   const { data: unitRows } = await admin
     .from("lettable_units")
-    .select("id, name, unit_type, letting_mode, status, exclusive_use, capacity")
+    .select("id, name, unit_type, letting_mode, status, exclusive_use, capacity, price")
     .eq("site_id", siteId);
 
   const units = (unitRows ?? [])
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name, "id", { numeric: true, sensitivity: "base" }))
-    .map((u) => ({ ...u, capacity: Number(u.capacity ?? 0), exclusive_use: Boolean(u.exclusive_use) }));
+    .map((u) => ({
+      ...u,
+      capacity: Number(u.capacity ?? 0),
+      exclusive_use: Boolean(u.exclusive_use),
+      price: u.price === null || u.price === undefined ? null : Number(u.price),
+    }));
 
   const unitIds = units.map((u) => u.id);
   const unitNameById = new Map(units.map((u) => [u.id, u.name]));

@@ -14,9 +14,10 @@
 export const UNIT_TYPES = [
   { value: "hot_desk",       label: "Hot desk",        hint: "Meja bebas, siapa pun yang datang" },
   { value: "dedicated_desk", label: "Dedicated desk",  hint: "Meja tetap atas nama satu orang" },
-  { value: "private_room",   label: "Ruang privat",    hint: "Ruang tertutup untuk tim kecil" },
+  { value: "private_room",   label: "Private office",  hint: "Kantor tertutup untuk satu penyewa, biasanya kontrak bulanan" },
   { value: "meeting_room",   label: "Ruang rapat",     hint: "Dipesan per sesi" },
   { value: "event_space",    label: "Ruang acara",     hint: "Aula atau area serbaguna" },
+  { value: "studio",         label: "Studio",          hint: "Studio rekaman / podcast, dipesan per jam" },
   { value: "retail_lot",     label: "Lot ritel",       hint: "Disewakan ke penyewa ritel" },
   { value: "cafe",           label: "Kafe",            hint: "Area kafe di dalam gedung" },
   { value: "storage",        label: "Gudang / loker",  hint: "Penyimpanan" },

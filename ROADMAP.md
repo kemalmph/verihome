@@ -130,10 +130,19 @@ peran owner **belum punya action atau halaman sama sekali**, jadi izinnya
 didefinisikan tapi belum menjaga apa pun. Atas keputusan owner (28 Nov),
 fiturnya tidak dibangun di Fase 3:
 
-- **Membuat reservasi unit dari Site Management** — izin `site.reservations`
-  (front office, superstaff, pemilik; global `sites.operate_all`). Hari ini
-  reservasi hanya masuk lewat impor register dan lewat event
-  (`bookRoomForEvent`).
+- ~~**Membuat reservasi unit dari Site Management**~~ — **terpasang 1 Des
+  2026** untuk unit per jam dan harian: tombol "Booking baru" di Kalender
+  (`createSiteReservation`, `cancelSiteReservation` di
+  `src/lib/actions/site-booking-actions.ts`), izin `site.reservations`.
+  Booking masuk sebagai *pending*, belum lunas, tanpa kedaluwarsa. Yang belum:
+  - pembayaran booking (`settle_unit_reservation_payment`) dan pembatalan
+    booking yang sudah lunas (butuh jurnal pengembalian dana) — keduanya
+    `site.billing`, butir di bawah;
+  - memotong kuota member (jam ruang rapat, day pass): kolom
+    `unit_reservations.membership_id` dan `membership_usage()` sudah ada,
+    tapi form booking belum menautkan booking ke membership;
+  - booking oleh penyewa sendiri (self-serve) dari halaman publik;
+  - kontrak bulanan/sewa tetap lewat impor register, bukan form booking.
 - **Menandai cicilan (`reservation_instalments`) lunas** — izin `site.billing`
   (finance, superstaff, pemilik; global `sites.finance_all`). Dashboard site
   hanya menampilkan jadwalnya. Terkait keputusan akuntansi cicilan di bawah.

@@ -124,9 +124,11 @@ async function refused(db, sql, args = []) {
   ))[0];
   check(/^CW-\d{8}-[0-9A-F]{4}$/.test(first.reservation_code), `reservation_code generated (${first.reservation_code})`);
   check(first.status === "pending" && first.payment_status === "unpaid", "a new reservation is pending and unpaid");
+  // Two hours at Rp150.000/hour. Before 20261201120000 the total ignored the
+  // length and came out at one hour's rate.
   check(
-    Number(first.unit_price) === 150000 && Number(first.total_price) === 150000,
-    `price snapshotted from the unit (${first.unit_price} / ${first.total_price})`,
+    Number(first.unit_price) === 150000 && Number(first.total_price) === 300000,
+    `price snapshotted from the unit, total = rate x hours (${first.unit_price} / ${first.total_price})`,
   );
   check(first.letting_mode === "hourly", "letting_mode snapshotted from the unit");
 
@@ -234,6 +236,62 @@ async function refused(db, sql, args = []) {
     [room.id, user.id, T(14), T(14)],
   );
   check(zeroLength !== null && /invalid_period/.test(zeroLength), "a zero-length reservation is refused");
+
+  // ── front-office booking (20261201120000) ─────────────────────────────────
+  //
+  // A booking taken at the desk for someone with no account: tenant_name
+  // instead of user_id, no expiry, and a total that follows the length.
+  const studio = (await q(
+    `insert into lettable_units (site_id, name, unit_type, letting_mode, capacity, price, status)
+     values ($1, 'Studio', 'studio', 'hourly', 4, 300000, 'available')
+     returning id, unit_type, exclusive_use`,
+    [site.id],
+  ))[0];
+  // §19.9: a widened CHECK is proved by writing the new value.
+  check(studio.unit_type === "studio", "a unit of type 'studio' can be written");
+  check(studio.exclusive_use === true, "a studio is exclusive_use");
+
+  const S = (hm) => `2026-12-02T${hm}:00+07:00`;
+  const walkIn = (await q(
+    `select * from create_unit_reservation_if_available(
+       $1, null, $2::timestamptz, $3::timestamptz, 1, null, null, $4, $5, $6)`,
+    [studio.id, S("10:00"), S("11:30"), "Podcast Kopi", "0812-0000-0000", "dua mic"],
+  ))[0];
+  check(walkIn.user_id === null && walkIn.tenant_name === "Podcast Kopi", "a booking can be held by a name, without an account");
+  check(walkIn.tenant_contact === "0812-0000-0000" && walkIn.notes === "dua mic", "contact and notes are stored");
+  check(walkIn.expires_at === null, "p_expires_hours null leaves the hold without an expiry");
+  check(Number(walkIn.total_price) === 450000, `90 minutes of a Rp300.000/hour studio is Rp450.000 (${walkIn.total_price})`);
+
+  const studioClash = await refused(
+    db,
+    `select create_unit_reservation_if_available(
+       $1, null, $2::timestamptz, $3::timestamptz, 1, null, null, 'Band Lain')`,
+    [studio.id, S("11:00"), S("12:00")],
+  );
+  check(studioClash !== null && /unit_already_taken/.test(studioClash), "a studio cannot be double-booked");
+
+  const nobody = await refused(
+    db,
+    `select create_unit_reservation_if_available($1, null, $2::timestamptz, $3::timestamptz, 1, null, null, '   ')`,
+    [studio.id, S("15:00"), S("16:00")],
+  );
+  check(nobody !== null && /holder_required/.test(nobody), "a booking with neither an account nor a name is refused by name");
+
+  // Three whole Jakarta days on the hot desk, two seats: 3 x 2 x Rp100.000.
+  const D = (ymd) => `${ymd}T00:00:00+07:00`;
+  const dayPass = (await q(
+    `select * from create_unit_reservation_if_available(
+       $1, null, $2::timestamptz, $3::timestamptz, 2, null, null, 'Tim Hackathon')`,
+    [desks.id, D("2026-12-10"), D("2026-12-13")],
+  ))[0];
+  check(Number(dayPass.total_price) === 600000, `daily total = rate x days x seats (${dayPass.total_price})`);
+
+  const negotiated = (await q(
+    `select * from create_unit_reservation_if_available(
+       $1, null, $2::timestamptz, $3::timestamptz, 1, 100000, null, 'Harga Teman')`,
+    [studio.id, S("13:00"), S("15:00")],
+  ))[0];
+  check(Number(negotiated.total_price) === 100000, "a total passed in overrides the computed one");
 
   // ── the money ─────────────────────────────────────────────────────────────
   const payable = (await q(

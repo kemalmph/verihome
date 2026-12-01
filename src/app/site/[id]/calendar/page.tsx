@@ -6,6 +6,7 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSiteCalendar, type CalBooking } from "@/lib/actions/coworking-calendar";
 import { unitTypeLabel } from "@/lib/coworking/taxonomy";
 import { NewEventForm, EventControls } from "./EventForm";
+import { NewBookingForm } from "./BookingForm";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ export default async function SiteCalendarPage({
   const access = await requireSitePage(param, "site.reservations.view");
   const id = access.siteId;
   const canEvents = hasSitePermission(access.perms, "site.events");
+  // Taking a booking at the desk: site.reservations (ROADMAP §7).
+  const canBook = hasSitePermission(access.perms, "site.reservations");
 
   const { week } = await searchParams;
 
@@ -75,13 +78,26 @@ export default async function SiteCalendarPage({
           </div>
         </header>
 
-        {canEvents && (
-          <div className="mb-6">
-            <NewEventForm
-              siteId={site.id}
-              units={units.filter((u) => u.status === "available")}
-              defaultDay={days[0].ymd}
-            />
+        {(canBook || canEvents) && (
+          <div className="mb-6 flex flex-wrap items-start gap-3">
+            {canBook && (
+              <NewBookingForm
+                siteId={site.id}
+                units={units.filter(
+                  (u) => u.status === "available" && (u.letting_mode === "hourly" || u.letting_mode === "daily"),
+                )}
+                defaultDay={days.find((d) => d.is_today)?.ymd ?? days[0].ymd}
+                openingTime={site.opening_time}
+                closingTime={site.closing_time}
+              />
+            )}
+            {canEvents && (
+              <NewEventForm
+                siteId={site.id}
+                units={units.filter((u) => u.status === "available")}
+                defaultDay={days[0].ymd}
+              />
+            )}
           </div>
         )}
 

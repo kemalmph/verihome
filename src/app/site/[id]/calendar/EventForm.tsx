@@ -52,7 +52,7 @@ export function NewEventForm({
         )}
         <button
           onClick={() => setOpen(true)}
-          className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong"
+          className="px-4 py-2 rounded-lg border border-line-strong bg-white text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
         >
           Tambah event
         </button>
@@ -61,7 +61,7 @@ export function NewEventForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="bg-white border border-line rounded-2xl p-6 max-w-3xl shadow-card">
+    <form onSubmit={onSubmit} className="w-full bg-white border border-line rounded-2xl p-6 max-w-3xl shadow-card">
       <h2 className="text-lg font-semibold text-ink mb-1">Event baru</h2>
       <p className="text-sm text-ink-3 mb-5">
         Jam event adalah jam acaranya. Ruangan dipesan terpisah, biasanya lebih
