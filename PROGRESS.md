@@ -99,6 +99,17 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Daftar unit di `/site/[id]` rapi di ponsel** (1 Des, laporan owner
+  dengan screenshot iPhone). Daftar unit di `UnitManager` bukan `<table>`,
+  tapi baris flex satu garis: di ponsel kolom nama dipaksa menyusut hampir nol
+  (teks "Sewa · kapasitas 1 · 20.04 m²" terlipat dan bertabrakan dengan
+  harga), sementara tombol Nonaktifkan terpotong di tepi kartu. Kini di bawah
+  `sm` baris jadi dua bagian — nama dan keterangan di atas; harga, status, dan
+  tombol di bawah (`flex-wrap`); berdampingan mulai `sm`. Tombol "Tambah
+  unit" `whitespace-nowrap`. Dicek dengan CSS Tailwind proyek di Chromium
+  profil iPhone 13: keterangan satu baris, halaman 390px.
+  Belum ada PR.
+
 - **Dokumen navigasi publik disesuaikan dengan PR #24** (1 Des, permintaan
   owner): `DESIGN.md` §7 dan README **artifact Design System versi 7** tidak
   lagi menyebut menu Resources; Marketplace dan List Your Property tercatat
