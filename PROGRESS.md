@@ -6,8 +6,9 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
 `claude/laughing-thompson-8722qg` (Site member: user Cosystem per site,
-halaman Member, kelola paket; migration `20261201210000_site_members.sql`
-**sudah di produksi**). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+halaman Member, kelola paket — PR #33; migration
+`20261201210000_site_members.sql` **sudah di produksi**; System Reference
+versi 37). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -100,7 +101,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **Site member — halaman Member di dashboard site** (1 Des, permintaan
-  owner). Belum ada PR (owner belum memintanya); branch
+  owner). **PR #33** (di-merge atas permintaan owner); branch
   `claude/laughing-thompson-8722qg`.
   - **Definisi owner**: "site member" adalah **user Cosystem** yang
     di-assign sebagai member di satu site. Sebelumnya membership hanya
@@ -164,10 +165,12 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-membership-ledger` 38, `test-unit-reservations` 120,
     `test-front-office-booking` 66 (butuh env `SERVICE`, `ANON`, `OUT`;
     cek cron dilewati tanpa `CRON_SECRET`) — semua 0 gagal.
-  - **Untuk System Reference (tidak diubah, read-only)**: §02 perlu tabel
-    `site_members` dan kolom `memberships.site_member_id`; §21 perlu aturan
-    "member = akun Cosystem", siapa boleh mengubah profil member, dan
-    "segera berakhir" per periode.
+  - **System Reference versi 37** (atas permintaan owner): §21 bagian baru
+    *Site members* (definisi, tambah/edit member, membership wajib member,
+    paket, "segera berakhir", catatan 25 member dummy di produksi) dan catatan
+    di *Tenants without accounts*; §2 tabel `site_members`, FK komposit dari
+    `memberships`, baris RLS; masthead (22 migration), lede §20, footer
+    (baris skema + catatan revisi PR #33).
   - Belum: kedaluwarsa membership otomatis (status masih diubah tangan),
     penegakan kuota & diskon saat booking, mengedit membership yang sudah
     dibuat (tanggal/harga), member mengklaim akunnya sendiri (alur undangan
