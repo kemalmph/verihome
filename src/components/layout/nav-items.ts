@@ -8,9 +8,9 @@ import type { StringKey } from "@/lib/i18n/strings";
  * copy names something that does not exist yet, the link goes to the
  * nearest real thing rather than to a 404:
  *   - Pricing: there is no pricing page; plans are quoted → /contact.
- *   - Resources: there is no blog or docs. It carries the marketplace and
- *     list-your-property, which the new homepage no longer links, so they
- *     stay one click from every public page.
+ *   - Resources: removed 1 Dec 2026. It held only the marketplace and
+ *     list-your-property (both moved to the footer, marked "alpha") and
+ *     Contact, which Pricing and the footer already reach.
  * Every in-page anchor here must exist on the homepage —
  * scripts/test-homepage-links.js checks it.
  */
@@ -39,13 +39,4 @@ export const PUBLIC_NAV: NavEntry[] = [
     ],
   },
   { kind: "link", href: "/contact", label: "nav.pricing" },
-  {
-    kind: "menu",
-    label: "nav.resources",
-    items: [
-      { href: "/listings", label: "nav.r.marketplace", blurb: "nav.r.marketplaceBlurb" },
-      { href: "/list-your-property", label: "footer.listProperty", blurb: "nav.r.listBlurb" },
-      { href: "/contact", label: "nav.contact", blurb: "nav.r.contactBlurb" },
-    ],
-  },
 ];

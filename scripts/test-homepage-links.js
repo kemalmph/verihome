@@ -104,13 +104,17 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
   const trial = await page.locator('main a:has-text("Kontak Kami")').first().getAttribute("href");
   const demo = await page.locator('main a:has-text("Lihat Demo")').count();
   const talk = await page.locator('a:has-text("Hubungi Kami")').first().getAttribute("href");
-  const listing = await page.locator('a:has-text("Marketplace")').first().getAttribute("href");
+  const listing = await page.locator('footer a:has-text("Marketplace")').first().getAttribute("href");
+  const listProp = await page.locator('footer a[href="/list-your-property"]').count();
+  const headerMarket = await page.locator('header a[href="/listings"]').count();
   check(trial === "/contact", `"Kontak Kami" (hero) → ${trial}`);
   check(demo === 0, `tombol "Lihat Demo" sudah tidak ada (${demo})`);
   check(talk === "/contact", `"Hubungi Kami" → ${talk}`);
-  // The marketplace left the homepage body; it must stay reachable from the
-  // header (Sumber Daya → Marketplace).
-  check(listing === "/listings", `"Marketplace" → ${listing} (bukan /listing)`);
+  // The marketplace left the homepage body, then the header (1 Dec 2026); it
+  // must stay reachable from the footer, beside List Your Property.
+  check(listing === "/listings", `"Marketplace" (footer) → ${listing} (bukan /listing)`);
+  check(listProp > 0, `"Daftarkan Properti" ada di footer (${listProp})`);
+  check(headerMarket === 0, `header tidak lagi menautkan /listings (${headerMarket})`);
 
   check(serverErrors.length === 0, `tidak ada 5xx (${serverErrors.slice(0, 3).join(" | ") || "none"})`);
 
