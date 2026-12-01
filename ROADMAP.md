@@ -135,9 +135,13 @@ fiturnya tidak dibangun di Fase 3:
   (`createSiteReservation`, `cancelSiteReservation` di
   `src/lib/actions/site-booking-actions.ts`), izin `site.reservations`.
   Booking masuk sebagai *pending*, belum lunas, tanpa kedaluwarsa. Yang belum:
-  - pembayaran booking (`settle_unit_reservation_payment`) dan pembatalan
-    booking yang sudah lunas (butuh jurnal pengembalian dana) — keduanya
-    `site.billing`, butir di bawah;
+  - ~~pembayaran booking~~ — **terpasang 1 Des 2026**: "Tandai lunas"
+    (`markReservationPaid`, izin `site.billing`) memanggil
+    `settle_unit_reservation_payment`; cron harian
+    `complete-unit-reservations` mengakui pendapatan setelah booking lewat.
+    Ditolak untuk site yang punya `owner_id` sampai bagi hasil diputuskan.
+    Yang belum: pembatalan booking yang sudah lunas (butuh jurnal
+    pengembalian dana), dan pembayaran sebagian / DP;
   - memotong kuota member (jam ruang rapat, day pass): kolom
     `unit_reservations.membership_id` dan `membership_usage()` sudah ada,
     tapi form booking belum menautkan booking ke membership;
@@ -146,8 +150,10 @@ fiturnya tidak dibangun di Fase 3:
 - **Menandai cicilan (`reservation_instalments`) lunas** — izin `site.billing`
   (finance, superstaff, pemilik; global `sites.finance_all`). Dashboard site
   hanya menampilkan jadwalnya. Terkait keputusan akuntansi cicilan di bawah.
-- **Mengubah status pembayaran reservasi** — izin `site.billing`. Kolom
-  `unit_reservations.payment_status` hanya diisi saat impor.
+- **Mengubah status pembayaran reservasi** — izin `site.billing`. Untuk
+  booking per jam/harian sudah lewat "Tandai lunas" (1 Des 2026). Untuk
+  kontrak bulanan/sewa, `unit_reservations.payment_status` masih hanya diisi
+  saat impor — pembayarannya per termin (butir cicilan di atas).
 
 Saat dibangun, ikuti aturan yang sama dengan action site lain: site diambil
 dari record di database (`requireRecordAccess`), siteId dari client hanya

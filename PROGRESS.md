@@ -99,6 +99,37 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Tandai lunas booking + pengakuan pendapatan otomatis** (1 Des,
+  permintaan owner). **PR #29**. Tanpa migration: dua fungsi database yang
+  sudah ada dan teruji sejak 21 Nov akhirnya dipanggil aplikasi.
+  - Tombol **Tandai lunas** di halaman booking (`markReservationPaid`, izin
+    `site.billing`: finance, superstaff, pemilik; global finance). Memanggil
+    `settle_unit_reservation_payment`: baris jadi lunas + terkonfirmasi, buku
+    besar mencatat kas (debit) / pendapatan diterima di muka (kredit) sebesar
+    total. Ada konfirmasi berisi nominal. Front office tidak melihat tombol
+    ini; finance tidak melihat tombol Batalkan.
+  - Ditolak: kontrak bulanan/sewa (dibayar per termin), booking milik event
+    (total 0), dan **site yang punya `owner_id`** — pendapatannya akan diakui
+    sebagai milik Cosystem, padahal bagi hasil belum diputuskan (§20.7).
+    Co&Co Lokalima tidak punya `owner_id`, jadi bisa dipakai.
+  - Cron harian langkah baru **`complete-unit-reservations`** (setelah
+    `complete-bookings`): booking per jam/harian yang lunas dan sudah lewat →
+    `settle_unit_reservation_completion` (pendapatan diterima di muka →
+    `revenue_coworking`, status selesai). Hanya yang pembayarannya punya
+    jurnal `reservation_payment_received`; baris "lunas" tanpa jurnal (bisa
+    dari impor) dilewati dan namanya dicatat di `cron_runs.notes`. Label
+    langkahnya ditambahkan di `/admin/cron`.
+  - Tes: `test-front-office-booking` 37/0 (14 baru: tombol per peran, jurnal
+    kas/diterima di muka, cron menyelesaikan dan mengakui pendapatan, saldo
+    nol, baris tanpa jurnal dibiarkan); `test-site-isolation` 1015/0 (baris
+    baru lintas site + matriks `site.billing`, tidak ada jurnal yang
+    terposting); `test-unit-reservations`, `test-coworking-admin` (urutan:
+    harus pertama setelah `db reset`, ia mengharapkan tabel site kosong),
+    `test-coworking-extras-ui`, `test-members-ui`, `test-staff-permissions`,
+    `test-memberships-and-events`, `test-membership-ledger` — 0 gagal.
+  - Belum: membatalkan booking yang sudah lunas (jurnal pengembalian), DP /
+    bayar sebagian, cicilan kontrak (ROADMAP §7).
+
 - **Studio, Lounge, dan booking dari Site Management** (1 Des, permintaan
   owner). **PR #28**.
   - **Migration `20261201120000_studio_lounge_front_office_booking.sql`

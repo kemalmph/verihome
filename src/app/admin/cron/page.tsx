@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 const STEP_LABEL: Record<string, string> = {
   "expire-bookings":   "Lepas tanggal pemesanan kedaluwarsa",
   "complete-bookings": "Akui pendapatan menginap selesai",
+  "complete-unit-reservations": "Akui pendapatan booking unit (ruang rapat, studio, hot desk) yang sudah lewat",
   "send-reminders":    "Pengingat check-in dan pembayaran",
   "expire-credits":    "Kredit kedaluwarsa",
 };

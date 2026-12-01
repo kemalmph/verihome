@@ -203,3 +203,77 @@ export async function cancelSiteReservation(reservationId: string) {
     return { success: true as const };
   });
 }
+
+/**
+ * Record that a front-office booking has been paid in full.
+ *
+ * Permission: site.billing (finance, superstaff, site owner; global
+ * sites.finance_all) — the same split as membership payments: the front desk
+ * takes the booking, finance confirms the money.
+ *
+ * settle_unit_reservation_payment does the work in one transaction: the row
+ * becomes paid (and confirmed, if it was pending), and the ledger gets cash
+ * debit / unearned_revenue credit for the stored total. The money is a
+ * liability until the booking has been used; the daily cron
+ * (completeDueUnitReservations) releases it into revenue_coworking after the
+ * booking ends — the same two steps as a property booking (§13).
+ *
+ * Refused, by design:
+ *   - a monthly or lease contract — those are paid by instalment, and settling
+ *     the whole contract value at once would post a year of rent as received.
+ *   - a booking held for an event — it has no price of its own (total 0).
+ *   - a site with an owner_id — every rupiah would be recognised as Cosystem's
+ *     own coworking revenue, which is wrong for a site run for someone else
+ *     until the revenue share is decided (§20.7; note at the end of
+ *     20261121142955_unit_reservation_ledger.sql).
+ */
+export async function markReservationPaid(reservationId: string) {
+  return siteGuard(async () => {
+    const access = await requireRecordAccess("reservation", reservationId, "site.billing");
+    const admin = createAdminClient();
+
+    const { data: r } = await admin
+      .from("unit_reservations")
+      .select("id, status, payment_status, event_id, letting_mode, total_price, lettable_units!inner(sites!inner(slug, owner_id))")
+      .eq("id", reservationId)
+      .maybeSingle();
+    if (!r) return { error: "Not found." };
+
+    const units = r.lettable_units as unknown as
+      { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }
+      | { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }[];
+    const u = Array.isArray(units) ? units[0] : units;
+    const site = Array.isArray(u?.sites) ? u.sites[0] : u?.sites;
+
+    if (r.event_id) return { error: "Booking ini milik sebuah event dan tidak punya tagihan sendiri." };
+    if (r.letting_mode !== "hourly" && r.letting_mode !== "daily") {
+      return { error: "Ini kontrak bulanan / sewa. Pembayarannya per termin, bukan sekaligus dari sini." };
+    }
+    if (r.status !== "pending" && r.status !== "confirmed") {
+      return { error: "Booking ini sudah tidak aktif." };
+    }
+    if (r.payment_status === "paid") return { error: "Booking ini sudah lunas." };
+    if (Number(r.total_price) <= 0) return { error: "Total booking ini Rp0, tidak ada yang perlu dibayar." };
+    if (site?.owner_id) {
+      return {
+        error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan.",
+      };
+    }
+
+    const { error } = await admin.rpc("settle_unit_reservation_payment", {
+      p_reservation_id: reservationId,
+      p_actor: access.actor.userId,
+    });
+    if (error) {
+      if (/already_paid/.test(error.message)) return { error: "Booking ini sudah lunas." };
+      if (/nothing_to_pay/.test(error.message)) return { error: "Total booking ini Rp0, tidak ada yang perlu dibayar." };
+      return { error: error.message };
+    }
+
+    if (site?.slug) {
+      revalidatePath(`/site/${site.slug}/calendar`);
+      revalidatePath(`/site/${site.slug}/dashboard`);
+    }
+    return { success: true as const };
+  });
+}
