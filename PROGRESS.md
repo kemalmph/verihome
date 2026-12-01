@@ -5,10 +5,9 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-01 · branch kerja
-`claude/laughing-thompson-8722qg` (Site member: user Cosystem per site,
-halaman Member, kelola paket — PR #33; migration
-`20261201210000_site_members.sql` **sudah di produksi**; System Reference
-versi 37). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+`claude/laughing-thompson-8722qg` (Grup member — membership dikelola massal;
+belum ada PR; migration `20261201220000_site_member_groups.sql` **sudah di
+produksi**). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -99,6 +98,62 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+- **Grup member — membership dikelola per grup** (1 Des, permintaan owner).
+  **Belum ada PR** (owner belum memintanya); branch
+  `claude/laughing-thompson-8722qg`, dimulai ulang dari `main` setelah
+  PR #33.
+  - **Keputusan owner**: grup = perusahaan **per site**; "dikelola secara
+    grup" = **kelola massal** — membuat, memperpanjang, mengaktifkan, dan
+    melunasi banyak membership sekaligus, ditagihkan ke grup. **Tiap orang
+    tetap punya membership & kuota sendiri**; kontrak grup dengan kuota
+    bersama dipertimbangkan dan tidak dipilih. Booking dan buku besar tidak
+    berubah.
+  - **Migration `20261201220000_site_member_groups.sql` — sudah di
+    produksi** (`apply_migration`, versi tercatat `20261201120801`;
+    diverifikasi: RLS on, tanpa grant anon/authenticated). Tabel
+    `site_member_groups` (nama unik per site tanpa beda huruf/spasi,
+    `billing_name`, PIC, `status` active/archived); `site_members.group_id`
+    (satu member paling banyak satu grup) dan `memberships.group_id`
+    (membership yang ditagihkan ke grup — tetap walau membernya keluar
+    grup), keduanya FK komposit `(group_id, site_id)`.
+  - **Actions** (`src/lib/actions/member-group-actions.ts`):
+    `listMemberGroups`, `getMemberGroup`, `createMemberGroup`,
+    `updateMemberGroup`, `setMembersGroup` (masuk/keluar grup),
+    `createGroupMemberships` (satu INSERT, semua atau tidak sama sekali),
+    `renewGroupMemberships` (periode berikutnya setelah membership grup
+    terakhir tiap orang, **harga & isi paket saat ini**, status Menunggu;
+    periode yang sudah ada dilewati), `setGroupMembershipsStatus`,
+    `settleGroupMemberships` (`site.billing`; `settle_membership_payment`
+    per membership — jurnal sama persis dengan pelunasan satuan). Sisanya
+    `site.members`. `updateSiteMember` menerima `group_id`.
+  - Aturan membuat baris membership (salin paket, holder aktif, selalu
+    `unpaid`) disatukan di `src/lib/coworking/membership-rows.ts`, dipakai
+    `createMembership` dan aksi grup. Membership satuan untuk anggota grup
+    otomatis ditagihkan ke grup.
+  - **Tampilan**: tab **Grup** (`?tab=grup`), halaman grup
+    `/site/[id]/members/grup/[groupId]` (anggota + centang: Buat membership /
+    Perpanjang / Keluarkan; Tambah anggota dengan cari; membership yang
+    ditagihkan ke grup + centang: Aktifkan / Batalkan / Tandai lunas dengan
+    total; Data grup), pilihan grup di profil member, kolom grup di daftar.
+  - **Dummy**: 3 grup " · dummy" (Kopi Nusantara, Data Laut, Hidayat
+    Konsultan; masing-masing 3 anggota, Hidayat 2 tanpa membership) —
+    **lokal dan produksi**; membership MB-DEV anggotanya ditandai ditagihkan
+    ke grup. Tetap 0 jurnal. Cleanup ikut menghapus grup dummy.
+  - **Tes** (setelah `db reset`): `test-member-groups` 31/0 (baru),
+    `test-site-isolation` 1438/0 (9 action grup + halaman grup di uji lintas
+    site dan matriks), `test-members-ui` 53, `test-coworking-admin` 42,
+    `test-coworking-extras-ui` 25, `test-staff-permissions` 612,
+    `test-memberships-and-events` 46, `test-membership-ledger` 38,
+    `test-front-office-booking` 66, `test-unit-reservations` 120 — 0 gagal.
+    `check-migration-completeness --baseline` OK.
+  - **Untuk System Reference (tidak diubah — owner belum meminta di
+    session ini)**: §02 perlu `site_member_groups` dan dua kolom
+    `group_id`; §21 *Site members* perlu sub-bagian grup (keputusan kelola
+    massal vs kuota bersama, perpanjangan pakai harga paket saat ini,
+    pelunasan massal lewat fungsi yang sama).
+  - Belum: kuota bersama per grup (tidak dipilih), tagihan/invoice gabungan
+    per grup, perpanjangan otomatis.
 
 - **Site member — halaman Member di dashboard site** (1 Des, permintaan
   owner). **PR #33** (di-merge atas permintaan owner); branch
