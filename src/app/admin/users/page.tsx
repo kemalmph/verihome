@@ -69,7 +69,7 @@ export default async function AdminUsersPage({ searchParams }: AdminUsersPagePro
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref={activeTab === "admins" ? "/admin/users?tab=admins" : "/admin/users"} />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         {/* Header */}
         <div className="flex justify-between items-start mb-8">
           <div>
@@ -103,7 +103,7 @@ export default async function AdminUsersPage({ searchParams }: AdminUsersPagePro
         </div>
 
         {/* Table */}
-        <div className="bg-white rounded-2xl border border-line shadow-card overflow-hidden">
+        <div className="bg-white rounded-2xl border border-line shadow-card overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-canvas border-b border-line-strong">

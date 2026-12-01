@@ -27,7 +27,7 @@ export default async function SiteStaffPage({ params }: { params: Promise<{ id: 
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref={`/site/${site.slug}/staff`} />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1100px]">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1100px]">
         <nav className="text-sm text-ink-3 mb-4">
           <Link href={`/site/${site.slug}`} className="hover:underline">{site.name}</Link>
           <span className="mx-2">/</span>

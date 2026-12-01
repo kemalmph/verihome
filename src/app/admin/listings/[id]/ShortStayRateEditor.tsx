@@ -89,36 +89,38 @@ function PricingPreview({ rate }: { rate: ShortStayRateData }) {
       <div className="bg-canvas px-4 py-2 text-xs font-semibold text-ink-2 uppercase tracking-wider">
         Live pricing preview
       </div>
-      <table className="w-full">
-        <thead>
-          <tr className="text-xs text-ink-3 border-b border-line">
-            <th className="text-left px-4 py-2 font-medium">Scenario</th>
-            <th className="text-left px-4 py-2 font-medium">Tier</th>
-            <th className="text-right px-4 py-2 font-medium">Total (incl. cleaning)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.label} className="border-b border-canvas last:border-0">
-              <td className="px-4 py-2.5 text-ink-2">{row.label}</td>
-              <td className="px-4 py-2.5">
-                {row.result ? (
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                    row.result.tier === "monthly" ? "bg-purple-100 text-purple-700" :
-                    row.result.tier === "weekly"  ? "bg-blue-100 text-blue-700" :
-                    "bg-brand-soft text-brand-ink"
-                  }`}>
-                    {tierLabel[row.result.tier]}
-                  </span>
-                ) : "—"}
-              </td>
-              <td className="px-4 py-2.5 text-right font-semibold text-ink">
-                {row.result ? `IDR ${fmt(Math.round(row.result.total))}` : "—"}
-              </td>
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead>
+            <tr className="text-xs text-ink-3 border-b border-line">
+              <th className="text-left px-4 py-2 font-medium">Scenario</th>
+              <th className="text-left px-4 py-2 font-medium">Tier</th>
+              <th className="text-right px-4 py-2 font-medium">Total (incl. cleaning)</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label} className="border-b border-canvas last:border-0">
+                <td className="px-4 py-2.5 text-ink-2">{row.label}</td>
+                <td className="px-4 py-2.5">
+                  {row.result ? (
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                      row.result.tier === "monthly" ? "bg-purple-100 text-purple-700" :
+                      row.result.tier === "weekly"  ? "bg-blue-100 text-blue-700" :
+                      "bg-brand-soft text-brand-ink"
+                    }`}>
+                      {tierLabel[row.result.tier]}
+                    </span>
+                  ) : "—"}
+                </td>
+                <td className="px-4 py-2.5 text-right font-semibold text-ink">
+                  {row.result ? `IDR ${fmt(Math.round(row.result.total))}` : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -213,51 +215,53 @@ function CommissionPreview({ rate, commission, defaultPct }: {
           </span>
         </div>
       ) : (
-        <table className="w-full">
-          <tbody>
-            <tr className="border-b border-canvas">
-              <td className="px-4 py-2.5 text-ink-2">
-                Tamu membayar
-                <span className="block text-xs text-ink-3">
-                  {nights} malam + kebersihan{deposit > 0 ? " + jaminan" : ""}
-                </span>
-              </td>
-              <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
-                IDR {fmt(guestPays)}
-              </td>
-            </tr>
-            <tr className="border-b border-canvas">
-              <td className="px-4 py-2.5 text-ink-2">
-                Cosystem menerima
-                <span className="block text-xs text-ink-3">
-                  {pct}% dari sewa{cleaningToOwner ? "" : " + biaya kebersihan"}
-                </span>
-              </td>
-              <td className="px-4 py-2.5 text-right font-semibold text-brand-ink tabular-nums">
-                IDR {fmt(cosystem)}
-              </td>
-            </tr>
-            <tr className="border-b border-canvas">
-              <td className="px-4 py-2.5 text-ink-2">
-                Pemilik menerima
-                <span className="block text-xs text-ink-3">
-                  {100 - (pct as number)}% dari sewa{cleaningToOwner ? " + biaya kebersihan" : ""}
-                </span>
-              </td>
-              <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
-                IDR {fmt(owner)}
-              </td>
-            </tr>
-            {deposit > 0 && (
-              <tr>
-                <td className="px-4 py-2.5 text-ink-3 text-xs">
-                  Jaminan IDR {fmt(deposit)} dikembalikan ke tamu — bukan pendapatan
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <tbody>
+              <tr className="border-b border-canvas">
+                <td className="px-4 py-2.5 text-ink-2">
+                  Tamu membayar
+                  <span className="block text-xs text-ink-3">
+                    {nights} malam + kebersihan{deposit > 0 ? " + jaminan" : ""}
+                  </span>
                 </td>
-                <td />
+                <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
+                  IDR {fmt(guestPays)}
+                </td>
               </tr>
-            )}
-          </tbody>
-        </table>
+              <tr className="border-b border-canvas">
+                <td className="px-4 py-2.5 text-ink-2">
+                  Cosystem menerima
+                  <span className="block text-xs text-ink-3">
+                    {pct}% dari sewa{cleaningToOwner ? "" : " + biaya kebersihan"}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5 text-right font-semibold text-brand-ink tabular-nums">
+                  IDR {fmt(cosystem)}
+                </td>
+              </tr>
+              <tr className="border-b border-canvas">
+                <td className="px-4 py-2.5 text-ink-2">
+                  Pemilik menerima
+                  <span className="block text-xs text-ink-3">
+                    {100 - (pct as number)}% dari sewa{cleaningToOwner ? " + biaya kebersihan" : ""}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
+                  IDR {fmt(owner)}
+                </td>
+              </tr>
+              {deposit > 0 && (
+                <tr>
+                  <td className="px-4 py-2.5 text-ink-3 text-xs">
+                    Jaminan IDR {fmt(deposit)} dikembalikan ke tamu — bukan pendapatan
+                  </td>
+                  <td />
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

@@ -34,7 +34,7 @@ export default async function PlacementsPage() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/admin/placements" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1100px]">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1100px]">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Penempatan jangka panjang</h1>
           <p className="text-ink-2 mt-1">

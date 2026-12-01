@@ -99,6 +99,22 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Latar dashboard belang karena tabel melebar** (1 Des, permintaan
+  owner, branch `claude/elegant-knuth-26kni8`). Penyebab: `<main>` di shell
+  dashboard adalah flex item `flex-1` tanpa `min-w-0`, jadi `min-width:auto`
+  membiarkan tabel lebar mendorong `<main>` melewati layar, sementara latar
+  `bg-canvas` di wrapper berhenti di lebar viewport → pita putih di kanan.
+  `overflow-x-auto` di dalamnya pun tidak bekerja karena induknya ikut
+  melebar. Perbaikan: `min-w-0` di semua 42 `<main>` yang memakai
+  `md:ml-(--sidebar-w)` / `--dash-sidebar-w` (admin, owner, site, account);
+  tabel di kartu `overflow-hidden` dibungkus `overflow-x-auto` (`/site`,
+  dashboard site ×2, item booking, statement pemilik, editor tarif, dan
+  kartu tabel admin users/consultations/listings); kartu Stat dashboard site
+  diberi `min-w-0` + `break-words`. Dicek di Chromium dengan struktur yang
+  sama: sebelum, `<main>` 1964px di viewport 1280px; sesudah, 1280px dan
+  tabel bergulir di dalam kartunya. `tsc` bersih, eslint 0 error.
+  Belum ada PR.
+
 - **Marketplace & List Your Property pindah ke footer** (1 Des, permintaan
   owner), masing-masing diberi chip "alpha" (`bg-brand-soft text-brand-ink`).
   Dropdown header **Resources dihapus**: isinya tinggal Contact, yang sudah

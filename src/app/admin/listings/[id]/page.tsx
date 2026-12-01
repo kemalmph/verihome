@@ -97,7 +97,7 @@ export default async function EditListingPage({ params }: EditListingPageProps) 
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/admin/listings" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1200px]">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1200px]">
         <div className="flex items-center justify-between mb-8">
           <div>
             <div className="flex items-center gap-2 text-sm text-ink-2 mb-2">

@@ -211,19 +211,21 @@ export default async function OwnerStatementPage({
               {(payouts ?? []).length === 0 ? (
                 <p className="text-sm text-ink-3">Belum ada pembayaran.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <tbody>
-                    {(payouts ?? []).map((p, i) => (
-                      <tr key={i} className="border-b border-canvas">
-                        <td className="py-2 text-ink-3 whitespace-nowrap">{String(p.entry_date).slice(0, 10)}</td>
-                        <td className="py-2 text-ink-2">{p.description ?? "Pembayaran"}</td>
-                        <td className="py-2 text-right tabular-nums font-semibold text-ink">
-                          {fmt(n(p.amount))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <tbody>
+                      {(payouts ?? []).map((p, i) => (
+                        <tr key={i} className="border-b border-canvas">
+                          <td className="py-2 text-ink-3 whitespace-nowrap">{String(p.entry_date).slice(0, 10)}</td>
+                          <td className="py-2 text-ink-2">{p.description ?? "Pembayaran"}</td>
+                          <td className="py-2 text-right tabular-nums font-semibold text-ink">
+                            {fmt(n(p.amount))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </section>
 

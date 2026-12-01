@@ -67,7 +67,7 @@ export default async function AdminListingsPage({ searchParams }: AdminListingsP
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/admin/listings" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-ink">Listings Pipeline</h1>
@@ -137,7 +137,7 @@ export default async function AdminListingsPage({ searchParams }: AdminListingsP
         </div>
 
         {/* Table */}
-        <div className="bg-white rounded-2xl border border-line shadow-card overflow-hidden">
+        <div className="bg-white rounded-2xl border border-line shadow-card overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-canvas border-b border-line-strong">

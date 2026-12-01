@@ -73,49 +73,51 @@ export function BookingItems({
           Belum ada. Air mineral, kopi, cetak — apa pun yang keluar bersama booking ini.
         </p>
       ) : (
-        <table className="w-full text-sm">
-          <thead className="text-left">
-            <tr className="border-b border-[#e8e3e0]">
-              <Th>Item</Th><Th className="text-right">Jml</Th>
-              {showCost && <Th className="text-right">HPP</Th>}<Th className="text-right">Jual</Th><Th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id} className="border-b border-[#f0ecea] last:border-0">
-                <td className="px-4 py-2.5">
-                  <span className="text-ink">{i.name}</span>
-                  {i.included && (
-                    <span className="ml-2 text-xs px-1.5 py-0.5 rounded-full border bg-[#eef2fb] text-[#2d4a86] border-[#b6c6e8]">
-                      termasuk
-                    </span>
-                  )}
-                  {i.notes && <div className="text-xs text-ink-3">{i.notes}</div>}
-                </td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">{i.qty}</td>
-                {showCost && (
-                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">
-                    {rupiah(i.qty * i.cost_price)}
-                  </td>
-                )}
-                <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">
-                  {i.included ? "—" : rupiah(i.qty * i.sell_price)}
-                </td>
-                <td className="px-3 py-2.5 text-right">
-                  {canEdit && (
-                    <button
-                      onClick={() => onRemove(i.id)}
-                      disabled={busy}
-                      className="text-xs text-[#8c3a2c] hover:underline disabled:opacity-50"
-                    >
-                      hapus
-                    </button>
-                  )}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left">
+              <tr className="border-b border-[#e8e3e0]">
+                <Th>Item</Th><Th className="text-right">Jml</Th>
+                {showCost && <Th className="text-right">HPP</Th>}<Th className="text-right">Jual</Th><Th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id} className="border-b border-[#f0ecea] last:border-0">
+                  <td className="px-4 py-2.5">
+                    <span className="text-ink">{i.name}</span>
+                    {i.included && (
+                      <span className="ml-2 text-xs px-1.5 py-0.5 rounded-full border bg-[#eef2fb] text-[#2d4a86] border-[#b6c6e8]">
+                        termasuk
+                      </span>
+                    )}
+                    {i.notes && <div className="text-xs text-ink-3">{i.notes}</div>}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">{i.qty}</td>
+                  {showCost && (
+                    <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">
+                      {rupiah(i.qty * i.cost_price)}
+                    </td>
+                  )}
+                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">
+                    {i.included ? "—" : rupiah(i.qty * i.sell_price)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    {canEdit && (
+                      <button
+                        onClick={() => onRemove(i.id)}
+                        disabled={busy}
+                        className="text-xs text-[#8c3a2c] hover:underline disabled:opacity-50"
+                      >
+                        hapus
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {(canEdit || canCatalog) && <form onSubmit={onAdd} className="px-5 py-4 border-t border-[#e8e3e0] flex flex-wrap items-end gap-2">

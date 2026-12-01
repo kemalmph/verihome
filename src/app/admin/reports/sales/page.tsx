@@ -36,7 +36,7 @@ export default async function SalesReportPage({
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/admin/reports/sales" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1100px]">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1100px]">
         <header className="mb-6">
           <h1 className="text-3xl font-bold text-ink">Laporan penjualan</h1>
           <p className="text-ink-2 mt-1">
