@@ -99,6 +99,13 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+- **Dokumen navigasi publik disesuaikan dengan PR #24** (1 Des, permintaan
+  owner): `DESIGN.md` §7 dan README **artifact Design System versi 7** tidak
+  lagi menyebut menu Resources; Marketplace dan List Your Property tercatat
+  di footer dengan chip "alpha", plus susunan tautan footer. Komentar
+  `NavDropdown.tsx` ikut disesuaikan. Tidak ada perubahan perilaku.
+  Belum ada PR.
+
 - **Aturan tata letak dashboard di `DESIGN.md` §3** (1 Des, permintaan
   owner, susulan PR #25): `<main>` dashboard wajib `min-w-0`; tabel lebar
   wajib dibungkus `overflow-x-auto` di dalam kartunya; item grid berisi teks
