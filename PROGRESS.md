@@ -122,7 +122,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   tampilan data dengan pesan "Tersimpan." Pola ini sama dengan bagian Unit dan
   Fasilitas, yang sudah memakai tombol Ubah. `tsc` dan eslint bersih; belum
   dicek visual (halaman perlu login dan Supabase).
-  Belum ada PR.
+  **PR #26**.
 
 - **Latar dashboard belang karena tabel melebar** (1 Des, permintaan
   owner, branch `claude/elegant-knuth-26kni8`). Penyebab: `<main>` di shell
