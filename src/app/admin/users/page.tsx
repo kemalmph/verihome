@@ -104,7 +104,7 @@ export default async function AdminUsersPage({ searchParams }: AdminUsersPagePro
 
         {/* Table */}
         <div className="bg-white rounded-2xl border border-line shadow-card overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-max">
             <thead>
               <tr className="bg-canvas border-b border-line-strong">
                 <th className="text-left px-6 py-4 text-xs font-bold text-ink-2 uppercase tracking-wider">User</th>

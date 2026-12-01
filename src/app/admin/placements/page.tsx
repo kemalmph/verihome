@@ -60,7 +60,7 @@ export default async function PlacementsPage() {
 
         <div className="bg-white rounded-2xl border border-line shadow-card overflow-hidden mt-8">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" style={{ minWidth: 720 }}>
+            <table className="w-full text-sm min-w-max">
               <thead>
                 <tr className="bg-canvas border-b border-line-strong text-xs uppercase tracking-wider text-ink-2">
                   <th className="text-left px-5 py-3 font-bold">Properti</th>

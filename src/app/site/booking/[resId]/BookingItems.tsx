@@ -74,7 +74,7 @@ export function BookingItems({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-max">
             <thead className="text-left">
               <tr className="border-b border-[#e8e3e0]">
                 <Th>Item</Th><Th className="text-right">Jml</Th>

@@ -30,7 +30,7 @@ export default async function AdminConsultationsPage() {
         </header>
 
         <div className="bg-white rounded-2xl border border-line shadow-card overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-max">
             <thead>
               <tr className="bg-canvas border-b border-line-strong">
                 {["User", "Package", "Price", "Status", "Notes", "Booked", "Actions"].map((h) => (

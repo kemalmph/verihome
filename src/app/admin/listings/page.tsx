@@ -138,7 +138,7 @@ export default async function AdminListingsPage({ searchParams }: AdminListingsP
 
         {/* Table */}
         <div className="bg-white rounded-2xl border border-line shadow-card overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-max">
             <thead>
               <tr className="bg-canvas border-b border-line-strong">
                 {["Property", "Area", "Price", "Stage", "Added", "Actions"].map((h) => (

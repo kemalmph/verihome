@@ -104,6 +104,15 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   wajib dibungkus `overflow-x-auto` di dalam kartunya; item grid berisi teks
   panjang diberi `min-w-0`. **Artifact Cosystem Design System versi 5**
   memuat aturan yang sama (README "Bentuk dan ruang" dan komponen Card).
+- **Tabel bergulir ke samping di ponsel** (1 Des, laporan owner dari ponsel:
+  teks tabel terlipat bertumpuk karena kolom dipaksa mengikuti lebar layar).
+  24 tabel kini `w-full min-w-max` di dalam `overflow-x-auto`: kolom selebar
+  isinya, tabel digulir. Lebar minimum angka tetap (`style={{ minWidth }}`,
+  `min-w-[980px]`) dihapus. Dikecualikan: grid kalender minggu (lebar tetap
+  900px, memang begitu) dan struk `/account/receipts/[id]`. Dicek di Chromium
+  dengan profil iPhone 13: baris turun dari 96px (terlipat) ke 42px (satu
+  baris), halaman tetap 390px. `DESIGN.md` §3 dan **artifact Design System
+  versi 6** memuat aturan `min-w-max`.
   Belum ada PR.
 
 - **Latar dashboard belang karena tabel melebar** (1 Des, permintaan

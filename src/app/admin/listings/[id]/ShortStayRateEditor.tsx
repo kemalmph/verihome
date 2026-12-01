@@ -90,7 +90,7 @@ function PricingPreview({ rate }: { rate: ShortStayRateData }) {
         Live pricing preview
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full min-w-max">
           <thead>
             <tr className="text-xs text-ink-3 border-b border-line">
               <th className="text-left px-4 py-2 font-medium">Scenario</th>
@@ -216,7 +216,7 @@ function CommissionPreview({ rate, commission, defaultPct }: {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-max">
             <tbody>
               <tr className="border-b border-canvas">
                 <td className="px-4 py-2.5 text-ink-2">

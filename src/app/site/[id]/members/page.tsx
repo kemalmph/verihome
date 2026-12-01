@@ -92,7 +92,7 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
               </p>
             </div>
           ) : (
-            <table className="w-full text-sm min-w-[980px]">
+            <table className="w-full text-sm min-w-max">
               <thead className="text-left">
                 <tr className="border-b border-[#e8e3e0]">
                   <Th>Member</Th><Th>Paket</Th><Th>Periode</Th>
@@ -125,7 +125,7 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
               Belum ada paket. Paket Virtual Office 1/2/3 cocok dimasukkan di sini.
             </p>
           ) : (
-            <table className="w-full text-sm min-w-[820px]">
+            <table className="w-full text-sm min-w-max">
               <thead className="text-left">
                 <tr className="border-b border-[#e8e3e0]">
                   <Th>Paket</Th><Th className="text-right">Harga</Th>

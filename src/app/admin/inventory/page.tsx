@@ -42,7 +42,7 @@ export default async function AdminInventoryPage() {
         </div>
 
         <div className="overflow-x-auto bg-white rounded-2xl border border-line shadow-card">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-max">
             <thead>
               <tr className="border-b border-line-strong text-ink-3 text-xs uppercase">
                 <th className="text-left py-3 px-4">Property</th>

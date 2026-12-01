@@ -131,8 +131,12 @@ Kartu yang bisa diklik naik saat hover: `hover:-translate-y-1 hover:shadow-lift`
 - Tabel lebar **wajib dibungkus `overflow-x-auto`** supaya bergulir di dalam
   kartunya, bukan menggeser halaman. Kartu yang memuat tabel jangan hanya
   `overflow-hidden` — itu memotong kolom. Pola: kartu (`overflow-hidden`
-  untuk sudut membulat) → `<div className="overflow-x-auto">` → `<table>`;
-  beri `min-w-[…]` pada tabel bila kolomnya perlu ruang di ponsel. Hal yang
+  untuk sudut membulat) → `<div className="overflow-x-auto">` →
+  `<table className="w-full min-w-max …">`. `min-w-max` membuat setiap kolom
+  selebar isinya, jadi teks tidak terlipat bertumpuk di ponsel — tabel
+  digulir ke samping. Jangan pakai `min-w-[560px]` atau `style={{ minWidth }}`:
+  angka tetap tetap memaksa kolom menyempit. (Pengecualian: grid kalender
+  minggu, yang lebarnya memang tetap.) Hal yang
   sama berlaku untuk item grid/flex berisi teks panjang (kartu angka):
   beri `min-w-0`.
 - Section publik: `py-14 md:py-20` kira-kira; prototype memakai angka

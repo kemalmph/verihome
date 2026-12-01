@@ -61,7 +61,7 @@ export default async function ExpensesPage() {
             <h2 className="font-bold text-ink">Riwayat</h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" style={{ minWidth: 560 }}>
+            <table className="w-full text-sm min-w-max">
               <thead>
                 <tr className="text-xs uppercase tracking-wider text-ink-3 border-b border-line">
                   <th className="text-left px-6 py-2 font-medium">Tanggal</th>

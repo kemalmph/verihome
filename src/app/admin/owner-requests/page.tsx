@@ -95,7 +95,7 @@ export default async function AdminOwnerRequestsPage() {
                     </>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm" style={{ minWidth: 380 }}>
+                      <table className="w-full text-sm min-w-max">
                         <thead>
                           <tr className="text-xs uppercase tracking-wider text-ink-3 border-b border-line">
                             <th className="text-left py-2 font-medium">Item</th>
