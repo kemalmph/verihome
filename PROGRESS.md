@@ -8,7 +8,7 @@ Terakhir diperbarui: 2026-12-01 · branch kerja
 `claude/serene-cannon-7hs4hh` (folio: koreksi/refund, cetak tagihan,
 membership ke folio — di atas folio member, paket bundling, daftar harga
 Co&Co; migration `20261201235000`, `20261202090000`, `20261202120000`
-**sudah di produksi**; belum ada PR). Posisi sebenarnya selalu dari `git log -15 --oneline` —
+**sudah di produksi**; **PR #36**; System Reference versi 40). Posisi sebenarnya selalu dari `git log -15 --oneline` —
 hash yang ditulis tangan di sini akan basi pada commit berikutnya.
 
 ---
@@ -101,8 +101,8 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **Folio lanjutan: koreksi/refund, cetak tagihan, membership ke folio**
-  (1 Des, permintaan owner). Branch `claude/serene-cannon-7hs4hh`,
-  **belum ada PR**.
+  (1 Des, permintaan owner). **PR #36** (di-merge atas permintaan owner);
+  branch `claude/serene-cannon-7hs4hh`.
   - **Migration `20261202120000_folio_adjustments_memberships.sql` — sudah
     di produksi** (`apply_migration`, versi tercatat `20261201224220`).
     Sebelumnya md5 `post_ledger_entries`, `folio_balance`,
@@ -146,13 +146,19 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-memberships-and-events` 46, `test-staff-permissions` 612 — 0
     gagal. Cron diuji lewat fungsinya (endpoint butuh `CRON_SECRET`).
   - **Belum**: membership grup massal ke folio perusahaan (bisa satu per
-    satu), kirim tagihan lewat email/WA otomatis (sekarang cetak/PDF),
-    System Reference (§2, §13, §14, §17, §20.7, §21).
+    satu), kirim tagihan lewat email/WA otomatis (sekarang cetak/PDF).
+  - **System Reference versi 40** (atas permintaan owner, untuk seluruh
+    PR #36 — bundling, daftar harga, folio): §2 (tabel bundling & folio,
+    status `charged`, baris RLS), §13 (subbagian baru *Member folios:
+    accrual, as a hotel books it*, `accounts_receivable`, 4 event, fungsi
+    folio), §14 (piutang folio di laporan posisi), §17 (langkah cron ke-8),
+    §20 lede & §20.7, §21 (*Bundles*, *Member folios*, baris Prices),
+    masthead (27 migration), footer (catatan revisi PR #36).
 
 - **Folio member — guest ledger, bayar belakangan** (1 Des, keputusan
   owner: dibukukan seperti hotel; barang/jasa + booking; folio pribadi dan
-  perusahaan/grup; batas kredit opsional). Branch
-  `claude/serene-cannon-7hs4hh`, **belum ada PR**.
+  perusahaan/grup; batas kredit opsional). **PR #36**; branch
+  `claude/serene-cannon-7hs4hh`.
   - **Migration `20261202090000_member_folios.sql` — sudah di produksi**
     (`apply_migration`, versi tercatat `20261201220438`). Sebelum diterapkan,
     md5 lima fungsi yang diganti (`post_ledger_entries`,
@@ -200,11 +206,11 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `CRON_SECRET`).
   - **Belum**: refund/koreksi tagihan folio yang sudah diposting (perlu
     jurnal balik), cetak tagihan (statement) folio, tagihan membership ke
-    folio. System Reference belum diubah (§2, §13, §14, §17, §20.7, §21).
+    folio. System Reference: versi 40 (lihat entri di atas).
 
 - **Paket bundling, daftar harga Co&Co, katalog dummy** (1 Des, permintaan
-  owner). Branch `claude/serene-cannon-7hs4hh` (dimulai ulang dari `main`
-  setelah PR #35), **belum ada PR**.
+  owner). **PR #36**; branch `claude/serene-cannon-7hs4hh` (dimulai ulang
+  dari `main` setelah PR #35).
   - **Migration `20261201235000_site_bundles.sql` — sudah di produksi**
     (`apply_migration`, versi tercatat `20261201153302`; diverifikasi: RLS
     on, tanpa grant anon/authenticated). `site_bundles` (nama unik per site,
@@ -245,9 +251,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-member-groups` 31, `test-membership-ledger` 38,
     `test-unit-reservations` 120, `test-memberships-and-events` 46,
     `test-staff-permissions` 612 — 0 gagal.
-  - System Reference belum diubah untuk ini: §2 (dua tabel, dua kolom
-    `bundle_id`), §13 (paket di booking diakui seluruhnya sebagai
-    `revenue_coworking`), §21 (paket, halaman Prices, form booking).
+  - System Reference: versi 40 (§2, §21 *Bundles*).
 
 - **Penjualan lepas (barang & jasa tanpa booking)** (1 Des, permintaan
   owner). **PR #35** (di-merge atas permintaan owner); branch
