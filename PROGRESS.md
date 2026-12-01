@@ -100,14 +100,14 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ## Selesai
 
 - **DP, bayar sebagian, cicilan kontrak, dan pengakuan pendapatan kontrak per
-  bulan** (1 Des, permintaan owner). Belum ada PR.
+  bulan** (1 Des, permintaan owner). **PR #31**.
   - **Keputusan owner** (1 Des): (1) kontrak bulanan/sewa diakui **per bulan
     sewa**, berjangkar ke tanggal mulai kontrak, sama dengan membership;
     (2) booking pendek yang lewat dengan DP saja → DP diakui, sisanya tetap
     tagihan; (3) RO10 (lunas Rp7.000.000 dari impor, tanpa jurnal) dicatat ke
     buku besar sesuai tanggal bayarnya.
   - **Migration `20261201180000_reservation_payments_and_periods.sql`** —
-    **belum di produksi** (diterapkan saat merge). Isinya: `payment_status`
+    **sudah di produksi** (`apply_migration` sebelum merge). Isinya: `payment_status`
     `partial` (CHECK DROP+ADD); tabel `reservation_payments` (satu baris per
     uang masuk, bisa menunjuk satu termin) dan `reservation_periods` (bulan
     kontrak); kolom ledger `reservation_payment_id` / `reservation_period_id`
@@ -126,6 +126,14 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     melebihi uang yang dibayar; kontrak jadi selesai setelah bulan terakhir);
     backfill: termin berstatus lunas tanpa jurnal diposting (di produksi:
     RO10). Saldo dibayar & diterima di muka selalu dibaca dari buku besar.
+  - **Migration `20261201190000_contract_period_end_inclusive.sql`** —
+    **sudah di produksi**. Ditemukan saat membaca hasil backfill di produksi:
+    impor register menyimpan akhir kontrak sebagai hari terakhir pukul
+    23:59:59, sedangkan fungsi membacanya sebagai batas eksklusif, sehingga
+    RO10 jadi Rp3.557.377 + Rp3.442.623. Kini waktu lewat tengah malam berarti
+    hari itu termasuk; jadwal yang belum diakui disusun ulang. RO10 di produksi:
+    16 Nov–15 Des dan 16 Des–15 Jan, masing-masing Rp3.500.000; pembayaran
+    Rp7.000.000 bertanggal 16 Nov (tanggal `paid_at` termin dari impor).
   - **Halaman booking**: bagian **Pembayaran** (dibayar / sisa, riwayat,
     tabel termin dengan "Tandai lunas" per termin, status pengakuan bulan
     kontrak, formulir "Catat pembayaran" untuk DP/sebagian dengan tanggal &
@@ -153,6 +161,14 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-coworking-admin`, `test-coworking-extras-ui`, `test-members-ui`,
     `test-staff-permissions`, `test-memberships-and-events`,
     `test-membership-ledger` — 0 gagal setelah `db reset`.
+  - **System Reference versi 35** (atas permintaan owner, 1 Des): masthead,
+    §2 (tabel baru, harga per mode, fasilitas), §13 (pembayaran bertahap,
+    pengakuan per bulan kontrak, refund, indeks once-only tiga kunci, RO10),
+    §17 (tujuh langkah cron), §19.22 (fungsi pengakuan membership tak pernah
+    dipanggil) dan §19.23 (akhir kontrak ditulis dua cara), §20 (lede, §20.7
+    pembayaran ditolak di site ber-`owner_id`, §20.8 cicilan ditutup, §20.9),
+    §21 (unit baru, booking di front desk, tabel izin), dan catatan revisi
+    untuk PR #28–#31. §20.6 tidak dicek ulang.
 
 - **Pembatalan booking yang sudah lunas, dengan pengembalian dana** (1 Des,
   permintaan owner). **PR #30**.
