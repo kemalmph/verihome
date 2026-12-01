@@ -32,7 +32,7 @@ export default async function AdminCronPage() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/admin/cron" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Tugas harian</h1>
           <p className="text-ink-2 mt-1 max-w-2xl">

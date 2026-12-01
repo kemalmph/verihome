@@ -36,7 +36,7 @@ export default async function CoworkingSitesPage() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/site" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Site</h1>
           <p className="text-ink-2 mt-1">
@@ -66,60 +66,62 @@ export default async function CoworkingSitesPage() {
               </p>
             </div>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="bg-[#efeae8] text-left">
-                <tr>
-                  <Th>Nama</Th>
-                  <Th>Tipe</Th>
-                  <Th>Area</Th>
-                  <Th>Pemilik</Th>
-                  <Th>Status</Th>
-                  <Th className="text-right">Unit</Th>
-                  <Th className="text-right">Kapasitas</Th>
-                  <Th>Jam</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {sites.map((s) => (
-                  <tr key={s.id} className="border-t border-[#e8e3e0] hover:bg-[#faf9f8]">
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/site/${s.slug}`}
-                        className="font-medium text-brand-ink hover:underline"
-                      >
-                        {s.name}
-                      </Link>
-                      {s.address && (
-                        <div className="text-xs text-ink-3 mt-0.5">{s.address}</div>
-                      )}
-                      <Link
-                        href={`/site/${s.slug}/dashboard`}
-                        className="text-xs text-ink-3 hover:text-brand-ink hover:underline"
-                      >
-                        Dashboard operator →
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-ink-2">{siteTypeLabel(s.site_type)}</td>
-                    <td className="px-4 py-3 text-ink-2">{s.area ?? "—"}</td>
-                    <td className="px-4 py-3 text-ink-2">{s.owner_name ?? "—"}</td>
-                    <td className="px-4 py-3">
-                      <StatusPill status={s.status} />
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-ink-2">
-                      {s.unit_count}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-ink-2">
-                      {s.capacity}
-                    </td>
-                    <td className="px-4 py-3 text-ink-2">
-                      {s.opening_time && s.closing_time
-                        ? `${s.opening_time.slice(0, 5)}–${s.closing_time.slice(0, 5)}`
-                        : "24 jam"}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[#efeae8] text-left">
+                  <tr>
+                    <Th>Nama</Th>
+                    <Th>Tipe</Th>
+                    <Th>Area</Th>
+                    <Th>Pemilik</Th>
+                    <Th>Status</Th>
+                    <Th className="text-right">Unit</Th>
+                    <Th className="text-right">Kapasitas</Th>
+                    <Th>Jam</Th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {sites.map((s) => (
+                    <tr key={s.id} className="border-t border-[#e8e3e0] hover:bg-[#faf9f8]">
+                      <td className="px-4 py-3">
+                        <Link
+                          href={`/site/${s.slug}`}
+                          className="font-medium text-brand-ink hover:underline"
+                        >
+                          {s.name}
+                        </Link>
+                        {s.address && (
+                          <div className="text-xs text-ink-3 mt-0.5">{s.address}</div>
+                        )}
+                        <Link
+                          href={`/site/${s.slug}/dashboard`}
+                          className="text-xs text-ink-3 hover:text-brand-ink hover:underline"
+                        >
+                          Dashboard operator →
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-ink-2">{siteTypeLabel(s.site_type)}</td>
+                      <td className="px-4 py-3 text-ink-2">{s.area ?? "—"}</td>
+                      <td className="px-4 py-3 text-ink-2">{s.owner_name ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        <StatusPill status={s.status} />
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-ink-2">
+                        {s.unit_count}
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-ink-2">
+                        {s.capacity}
+                      </td>
+                      <td className="px-4 py-3 text-ink-2">
+                        {s.opening_time && s.closing_time
+                          ? `${s.opening_time.slice(0, 5)}–${s.closing_time.slice(0, 5)}`
+                          : "24 jam"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 

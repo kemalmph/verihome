@@ -47,7 +47,7 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref={`/site/${site.slug}/dashboard`} />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         <nav className="text-sm text-ink-3 mb-4">
           <Link href="/site" className="hover:underline">Site</Link>
           <span className="mx-2">/</span>
@@ -136,17 +136,19 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
           {units.length === 0 ? (
             <p className="p-8 text-center text-ink-3 text-sm">Belum ada unit di site ini.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left">
-                <tr className="border-b border-[#e8e3e0]">
-                  <Th>Unit</Th><Th>Tipe</Th><Th className="text-right">Luas</Th>
-                  <Th className="text-right">Price list</Th><Th>Keadaan</Th><Th>Penyewa</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {units.map((u) => <UnitRow key={u.id} u={u} />)}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left">
+                  <tr className="border-b border-[#e8e3e0]">
+                    <Th>Unit</Th><Th>Tipe</Th><Th className="text-right">Luas</Th>
+                    <Th className="text-right">Price list</Th><Th>Keadaan</Th><Th>Penyewa</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {units.map((u) => <UnitRow key={u.id} u={u} />)}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
@@ -156,16 +158,18 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
           {instalments.overdue.length + instalments.upcoming.length === 0 ? (
             <p className="p-8 text-center text-ink-3 text-sm">Tidak ada tagihan terbuka.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left">
-                <tr className="border-b border-[#e8e3e0]">
-                  <Th>Jatuh tempo</Th><Th>Unit</Th><Th>Penyewa</Th><Th>Termin</Th><Th className="text-right">Jumlah</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...instalments.overdue, ...instalments.upcoming].map((i) => <InstalmentRow key={i.id} i={i} />)}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left">
+                  <tr className="border-b border-[#e8e3e0]">
+                    <Th>Jatuh tempo</Th><Th>Unit</Th><Th>Penyewa</Th><Th>Termin</Th><Th className="text-right">Jumlah</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...instalments.overdue, ...instalments.upcoming].map((i) => <InstalmentRow key={i.id} i={i} />)}
+                </tbody>
+              </table>
+            </div>
           )}
           <p className="px-5 py-3 text-xs text-ink-3 border-t border-[#e8e3e0]">
             Jadwal ini mencatat apa yang terutang. Penandaan lunas di sini belum
@@ -250,9 +254,9 @@ function Th({ children, className = "" }: { children: React.ReactNode; className
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "alert" }) {
   return (
-    <div className={`bg-white border rounded-lg p-5 ${tone === "alert" ? "border-[#e2b3ab]" : "border-line-strong"}`}>
+    <div className={`min-w-0 bg-white border rounded-lg p-5 ${tone === "alert" ? "border-[#e2b3ab]" : "border-line-strong"}`}>
       <div className="text-xs uppercase tracking-wide text-ink-3">{label}</div>
-      <div className={`text-2xl font-bold mt-1 tabular-nums ${tone === "alert" ? "text-[#8c3a2c]" : "text-ink"}`}>
+      <div className={`text-2xl font-bold mt-1 tabular-nums break-words ${tone === "alert" ? "text-[#8c3a2c]" : "text-ink"}`}>
         {value}
       </div>
       {hint && <div className="text-xs text-ink-3 mt-1">{hint}</div>}

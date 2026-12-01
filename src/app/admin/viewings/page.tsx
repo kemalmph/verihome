@@ -26,7 +26,7 @@ export default async function AdminViewingsPage() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/admin/viewings" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-ink">Viewings</h1>
           <p className="text-ink-3 text-sm mt-1">All property viewing requests</p>

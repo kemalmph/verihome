@@ -23,13 +23,13 @@ export default async function AdminConsultationsPage() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/admin/consultations" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12">
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Consultations</h1>
           <p className="text-ink-2 mt-1">{consultations?.length ?? 0} total</p>
         </header>
 
-        <div className="bg-white rounded-2xl border border-line shadow-card overflow-hidden">
+        <div className="bg-white rounded-2xl border border-line shadow-card overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-canvas border-b border-line-strong">

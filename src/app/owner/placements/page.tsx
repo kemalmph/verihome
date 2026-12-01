@@ -25,7 +25,7 @@ export default async function OwnerPlacementsPage() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref="/owner/placements" />
-      <main className="flex-1 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-10 pt-20 md:pt-10 max-w-3xl">
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-10 pt-20 md:pt-10 max-w-3xl">
         <h1 className="text-3xl font-bold text-ink mb-6">{t("owner.placements.title")}</h1>
 
         <section className="bg-white rounded-2xl border border-line shadow-card p-5 mb-8">
