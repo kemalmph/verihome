@@ -99,13 +99,15 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
-- **Unit & fasilitas khusus member** (1 Des, permintaan owner). Belum ada PR.
+- **Unit & fasilitas khusus member** (1 Des, permintaan owner). **PR #32**.
   - **Aturan owner**: sewa private office dan pemakaian hot desk wajib member,
     yang mendaftar dulu (membership di site itu). Unit lain dan fasilitas
     gedung punya centang "Khusus member" yang hanya bisa diubah superstaff ke
     atas.
-  - **Migration `20261201200000_members_only_units.sql`** — **belum di
-    produksi**. `lettable_units.members_only` (centang) dan
+  - **Migration `20261201200000_members_only_units.sql`** — **sudah di
+    produksi** (`apply_migration` sebelum merge; diverifikasi: satu versi
+    fungsi, EXECUTE hanya `postgres` dan `service_role`, unit khusus member =
+    Coworking Desk + 13 RO). `lettable_units.members_only` (centang) dan
     `requires_membership` (GENERATED: centang, atau tipe `private_room` /
     `hot_desk` — tidak bisa dimatikan); `site_amenities.members_only`
     (ditampilkan, tidak ditegakkan, karena fasilitas tidak dipesan).
@@ -136,7 +138,10 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-admin-nav` 1051/0; `test-coworking-admin`, `test-coworking-extras-ui`,
     `test-members-ui`, `test-staff-permissions`, `test-memberships-and-events`,
     `test-membership-ledger` — 0 gagal setelah `db reset`.
-  - **Dampak di produksi setelah diterapkan**: Coworking Desk dan semua RO
+  - **System Reference versi 36** (atas permintaan owner): §21 *Members
+    only*, izin ke-15 `site.member_rules`, dua baris tabel front desk; §2
+    kolom baru; lede §20, masthead, dan footer.
+  - **Dampak di produksi**: Coworking Desk dan semua RO
     langsung khusus member. Co&Co Lokalima belum punya member, jadi hot desk
     belum bisa dipesan sampai ada member aktif (daftar di halaman Member,
     lalu aktifkan lewat pembayaran).
