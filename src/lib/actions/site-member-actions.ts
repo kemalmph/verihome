@@ -48,7 +48,7 @@ export interface SiteMemberRow {
   profession: string | null;
   status: "active" | "inactive";
   joined_on: string;
-  /** Units this member holds now or next (monthly and longer; not hourly/daily). */
+  /** Long-let units held now or next, plus short-let units (hot desk, rooms) booked for today. */
   units: string[];
   /** The member's group (company) at this site, if any. */
   group: { id: string; name: string } | null;
@@ -88,29 +88,38 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
     .eq("site_id", siteId)
     .not("site_member_id", "is", null);
 
-  // Units held: running or upcoming reservations on long-let units, matched
-  // by the member's account or by one of their memberships.
+  // Units held (owner, 3 Dec 2026): long-let units (monthly and up) running
+  // or upcoming; short-let units (hourly/daily — hot desk, meeting room) only
+  // when booked for today, so the desk knows where to seat the member.
+  // Matched by the member's account or by one of their memberships.
+  const todayYmd = jakartaToday();
+  const dayStart = new Date(`${todayYmd}T00:00:00+07:00`).toISOString();
+  const dayEnd = new Date(new Date(`${todayYmd}T00:00:00+07:00`).getTime() + 86400000).toISOString();
   const { data: unitRows } = await admin
     .from("lettable_units").select("id, name, letting_mode").eq("site_id", siteId);
-  const longUnits = new Map((unitRows ?? [])
-    .filter((u) => u.letting_mode !== "hourly" && u.letting_mode !== "daily")
-    .map((u) => [u.id as string, u.name as string]));
-  const { data: held } = longUnits.size
+  const unitInfo = new Map((unitRows ?? []).map((u) => [u.id as string, {
+    name: u.name as string, short: u.letting_mode === "hourly" || u.letting_mode === "daily",
+  }]));
+  const { data: held } = unitInfo.size
     ? await admin
         .from("unit_reservations")
-        .select("unit_id, user_id, membership_id")
-        .in("unit_id", [...longUnits.keys()])
+        .select("unit_id, user_id, membership_id, starts_at, ends_at")
+        .in("unit_id", [...unitInfo.keys()])
         .in("status", ["pending", "confirmed"])
         .gt("ends_at", new Date().toISOString())
+        .order("starts_at")
     : { data: [] };
   const memberOfMembership = new Map((ms ?? []).map((m) => [m.id as string, m.site_member_id as string]));
   const memberOfUser = new Map((members ?? []).map((m) => [m.user_id as string, m.id as string]));
   const unitsByMember = new Map<string, Set<string>>();
   for (const r of held ?? []) {
+    const u = unitInfo.get(r.unit_id);
+    if (!u) continue;
+    if (u.short && !(r.starts_at < dayEnd && r.ends_at > dayStart)) continue;
     const who = (r.membership_id && memberOfMembership.get(r.membership_id)) || (r.user_id && memberOfUser.get(r.user_id));
     if (!who) continue;
     if (!unitsByMember.has(who)) unitsByMember.set(who, new Set());
-    unitsByMember.get(who)!.add(longUnits.get(r.unit_id)!);
+    unitsByMember.get(who)!.add(u.short ? `${u.name} (hari ini)` : u.name);
   }
 
   const today = jakartaToday();

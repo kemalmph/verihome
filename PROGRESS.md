@@ -25,7 +25,8 @@ tangan di sini akan basi pada commit berikutnya.
 - Member: kolom jenis kelamin & profesi (`site_members.gender`,
   `.profession`, migration `20261203090000`); tabel member menampilkan
   tanggal bergabung, unit yang disewa (reservasi bulanan+ yang berjalan/akan
-  datang), dan tombol Edit; profil member read-only sampai "Edit info member".
+  datang, plus hot desk/ruangan per jam-harian yang dibooking hari ini,
+  ditandai "(hari ini)"), dan tombol Edit; profil member read-only sampai "Edit info member".
 
 ---
 
