@@ -7,11 +7,14 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-03 · branch kerja
 `claude/eloquent-franklin-1ujdb5` (dashboard site, front office, member —
 lihat "Sesi 3 Des 2026" di bawah; migration `20261203090000` **sudah di
-produksi**; belum ada PR). Sebelumnya: PR #36, System Reference versi 40.
+produksi**; **PR #37**; System Reference versi 41).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 3 Des 2026 (permintaan owner)
+### Sesi 3 Des 2026 (permintaan owner) — PR #37
+
+System Reference diperbarui ke versi 41 atas permintaan owner: §2, §21
+(The site menu, Site members), lede §20, masthead, footer.
 
 - `/contact` (tujuan menu Pricing): blok "See available listings" dihapus;
   tombol "Start registration" → "Contact us" (mailto); email kontak
