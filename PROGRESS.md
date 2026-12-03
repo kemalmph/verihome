@@ -7,7 +7,7 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-03 · branch kerja
 `claude/eloquent-franklin-1ujdb5` (dashboard site, front office, member —
 lihat "Sesi 3 Des 2026" di bawah; migration `20261203090000` **sudah di
-produksi**; **PR #37**; System Reference versi 41).
+produksi**; **PR #37**, **PR #38**; System Reference versi 42).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
@@ -25,6 +25,9 @@ System Reference diperbarui ke versi 41 atas permintaan owner: §2, §21
 - Front office: tombol "Booking" di header sempat ditambahkan (PR #37), lalu
   dibuang atas permintaan owner (PR #38) — booking cukup dari kartu
   "Sewa ruangan".
+- System Reference versi 42 (atas permintaan owner, setelah PR #38): sebutan
+  tombol Booking dihapus dari §21 (The site menu, baris Front office) dan
+  dari catatan revisi PR #37 di footer.
 - `SearchSelect` (`src/components/forms/`): pemilih member yang bisa diketik,
   dipakai di penjualan lepas, booking, dan jual membership.
 - Member: kolom jenis kelamin & profesi (`site_members.gender`,
