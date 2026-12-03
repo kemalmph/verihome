@@ -101,6 +101,23 @@ export interface SiteDashboard {
   /** The viewer's permissions on this site, for the page to choose what to show. */
   perms: SitePermission[];
   ending_soon: DashboardEnding[];
+  /** Site members by status (site_members). */
+  members: { active: number; inactive: number };
+  /** Bookings touching this week (Mon–Sun, Jakarta), cancelled left out. */
+  week_bookings: DashboardWeekBooking[];
+  /** Monday and Sunday of this week, YYYY-MM-DD. */
+  week: { from: string; to: string };
+}
+
+export interface DashboardWeekBooking {
+  id: string;
+  code: string;
+  unit_name: string;
+  tenant: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  payment_status: string;
 }
 
 const DAY = 1000 * 60 * 60 * 24;
@@ -241,8 +258,48 @@ export async function getSiteDashboard(siteId: string): Promise<SiteDashboard | 
 
   const due = instalments.filter((i) => i.status === "due");
 
+  // ── members ───────────────────────────────────────────────────────────────
+  const { data: smRows } = await admin.from("site_members").select("status").eq("site_id", siteId);
+  const members = {
+    active: (smRows ?? []).filter((m) => m.status === "active").length,
+    inactive: (smRows ?? []).filter((m) => m.status === "inactive").length,
+  };
+
+  // ── this week's bookings (Mon–Sun, Jakarta) ────────────────────────────────
+  const todayYmd = jakartaDate(new Date());
+  const t0 = new Date(`${todayYmd}T00:00:00Z`);
+  const monday = new Date(t0.getTime() - ((t0.getUTCDay() + 6) % 7) * DAY);
+  const sunday = new Date(monday.getTime() + 6 * DAY);
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  const weekFrom = `${ymd(monday)}T00:00:00+07:00`;
+  const weekTo = `${ymd(new Date(sunday.getTime() + DAY))}T00:00:00+07:00`;
+  const { data: weekRows } = unitIds.length
+    ? await admin
+        .from("unit_reservations")
+        .select("id, reservation_code, unit_id, tenant_name, user_id, starts_at, ends_at, status, payment_status")
+        .in("unit_id", unitIds)
+        .neq("status", "cancelled")
+        .lt("starts_at", new Date(weekTo).toISOString())
+        .gte("starts_at", new Date(weekFrom).toISOString())
+        .order("starts_at")
+        .limit(200)
+    : { data: [] };
+  const week_bookings: DashboardWeekBooking[] = (weekRows ?? []).map((r) => ({
+    id: r.id,
+    code: r.reservation_code,
+    unit_name: unitNameById.get(r.unit_id) ?? "—",
+    tenant: nameOf(r),
+    starts_at: r.starts_at,
+    ends_at: r.ends_at,
+    status: r.status,
+    payment_status: r.payment_status,
+  }));
+
   return {
     site,
+    members,
+    week_bookings,
+    week: { from: ymd(monday), to: ymd(sunday) },
     units: dashUnits,
     totals: {
       units: dashUnits.length,

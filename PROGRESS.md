@@ -4,12 +4,32 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-01 · branch kerja
-`claude/serene-cannon-7hs4hh` (folio: koreksi/refund, cetak tagihan,
-membership ke folio — di atas folio member, paket bundling, daftar harga
-Co&Co; migration `20261201235000`, `20261202090000`, `20261202120000`
-**sudah di produksi**; **PR #36**; System Reference versi 40). Posisi sebenarnya selalu dari `git log -15 --oneline` —
-hash yang ditulis tangan di sini akan basi pada commit berikutnya.
+Terakhir diperbarui: 2026-12-03 · branch kerja
+`claude/eloquent-franklin-1ujdb5` (dashboard site, front office, member —
+lihat "Sesi 3 Des 2026" di bawah; migration `20261203090000` **sudah di
+produksi**; **PR #37**; System Reference versi 41).
+Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
+tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 3 Des 2026 (permintaan owner) — PR #37
+
+System Reference diperbarui ke versi 41 atas permintaan owner: §2, §21
+(The site menu, Site members), lede §20, masthead, footer.
+
+- `/contact` (tujuan menu Pricing): blok "See available listings" dihapus;
+  tombol "Start registration" → "Contact us" (mailto); email kontak
+  di-hardcode `contact@cosystem.co` (bukan lagi `TEAM_EMAIL`).
+- Dashboard site: tabel semua unit diganti ringkasan per tipe unit (jumlah,
+  tersedia sekarang); tile member aktif/nonaktif; panel booking minggu ini
+  (Sen–Min, Jakarta). Data dari `getSiteDashboard`.
+- Front office: tombol "Booking" di header (lompat ke form sewa ruangan).
+- `SearchSelect` (`src/components/forms/`): pemilih member yang bisa diketik,
+  dipakai di penjualan lepas, booking, dan jual membership.
+- Member: kolom jenis kelamin & profesi (`site_members.gender`,
+  `.profession`, migration `20261203090000`); tabel member menampilkan
+  tanggal bergabung, unit yang disewa (reservasi bulanan+ yang berjalan/akan
+  datang, plus hot desk/ruangan per jam-harian yang dibooking hari ini,
+  ditandai "(hari ini)"), dan tombol Edit; profil member read-only sampai "Edit info member".
 
 ---
 

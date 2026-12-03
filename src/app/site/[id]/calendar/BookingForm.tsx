@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSelect } from "@/components/forms/SearchSelect";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -239,20 +240,19 @@ export function NewBookingForm({
               : "Pilih bila pemesannya member; kosongkan untuk tamu umum"}
             className="sm:col-span-2"
           >
-            <select
+            <SearchSelect
               name="membership_id"
               value={memberId}
               required={unit?.requires_membership}
-              onChange={(e) => { setMemberId(e.target.value); setFolio(""); }}
+              onChange={(v) => { setMemberId(v); setFolio(""); }}
               className={inputCls}
-            >
-              <option value="">{unit?.requires_membership ? "— pilih member —" : "— bukan member —"}</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.holder}{m.plan_name ? ` · ${m.plan_name}` : ""} · s/d {m.ends_on}
-                </option>
-              ))}
-            </select>
+              emptyLabel={unit?.requires_membership ? undefined : "— bukan member —"}
+              placeholder="Ketik nama member…"
+              options={members.map((m) => ({
+                value: m.id,
+                label: `${m.holder}${m.plan_name ? ` · ${m.plan_name}` : ""} · s/d ${m.ends_on}`,
+              }))}
+            />
           </Field>
         )}
 

@@ -126,7 +126,7 @@ export default async function MembersPage({ params, searchParams }: {
             )}
 
             <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden">
-              <MemberTable siteSlug={site.slug} members={members} />
+              <MemberTable siteSlug={site.slug} members={members} canEdit={can("site.members")} />
             </section>
 
             <LegacyMemberships rows={memberships.filter((m) => !m.site_member_id)} />
