@@ -110,12 +110,20 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
             <h1 className="text-3xl font-bold text-ink">Front office</h1>
             <p className="text-ink-2 mt-1">{today.label} · waktu Jakarta</p>
           </div>
-          {canSellMembership && (
-            <Link href={`/site/${site.slug}/members?tambah=1`} className={pill.secondary}>
-              <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">person_add</span>
-              Tambah member
-            </Link>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {canBook && (
+              <a href="#booking" className={pill.primary}>
+                <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">event_available</span>
+                Booking
+              </a>
+            )}
+            {canSellMembership && (
+              <Link href={`/site/${site.slug}/members?tambah=1`} className={pill.secondary}>
+                <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">person_add</span>
+                Tambah member
+              </Link>
+            )}
+          </div>
         </header>
 
         {/* ── today at the desk ───────────────────────────────────────── */}
@@ -194,7 +202,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
           )}
 
           {canBook && (
-            <Counter icon="meeting_room" title="Sewa ruangan" text="Ruang rapat atau studio per jam, hot desk per hari.">
+            <Counter id="booking" icon="meeting_room" title="Sewa ruangan" text="Ruang rapat atau studio per jam, hot desk per hari.">
               <NewBookingForm
                 siteId={site.id}
                 siteSlug={site.slug}
@@ -282,9 +290,9 @@ function SaleStatus({ status }: { status: "unpaid" | "charged" | "paid" | "void"
   return <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${cls}`}>{label}</span>;
 }
 
-function Counter({ icon, title, text, children }: { icon: string; title: string; text: string; children: React.ReactNode }) {
+function Counter({ id, icon, title, text, children }: { id?: string; icon: string; title: string; text: string; children: React.ReactNode }) {
   return (
-    <section className="bg-white border border-line rounded-2xl shadow-card p-5 min-w-0">
+    <section id={id} className="scroll-mt-20 bg-white border border-line rounded-2xl shadow-card p-5 min-w-0">
       <div className="flex items-start gap-3 mb-4">
         <span aria-hidden className="w-10 h-10 shrink-0 rounded-xl bg-brand-soft text-brand material-symbols-outlined flex items-center justify-center">{icon}</span>
         <div className="min-w-0">

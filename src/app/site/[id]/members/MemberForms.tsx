@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSelect } from "@/components/forms/SearchSelect";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -64,7 +65,7 @@ const tgl = (ymd: string) =>
  * browser: a site has tens or hundreds of members, not thousands, and the
  * page already holds them all.
  */
-export function MemberTable({ siteSlug, members }: { siteSlug: string; members: SiteMemberRow[] }) {
+export function MemberTable({ siteSlug, members, canEdit = false }: { siteSlug: string; members: SiteMemberRow[]; canEdit?: boolean }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "inactive" | "no_plan" | "ending">("active");
 
@@ -77,6 +78,7 @@ export function MemberTable({ siteSlug, members }: { siteSlug: string; members: 
       if (filter === "ending" && !(m.current?.status === "active" && membershipEndsSoon(m.current.period, m.current.days_left))) return false;
       if (!needle) return true;
       return [m.name, m.email, m.phone, m.company_name, m.group?.name, m.current?.code, m.current?.plan_name]
+        .concat(m.profession, ...m.units)
         .some((v) => v?.toLowerCase().includes(needle));
     });
   }, [members, q, filter]);
@@ -124,7 +126,7 @@ export function MemberTable({ siteSlug, members }: { siteSlug: string; members: 
           <table className="w-full min-w-max text-sm">
             <thead className="text-left">
               <tr className="border-b border-line">
-                <Th>Member</Th><Th>Grup / perusahaan</Th><Th>Membership</Th><Th>Berlaku sampai</Th><Th>Status</Th>
+                <Th>Member</Th><Th>Grup / perusahaan</Th><Th>Bergabung</Th><Th>Unit disewa</Th><Th>Membership</Th><Th>Berlaku sampai</Th><Th>Status</Th><Th><span className="sr-only">Aksi</span></Th>
               </tr>
             </thead>
             <tbody>
@@ -144,6 +146,11 @@ export function MemberTable({ siteSlug, members }: { siteSlug: string; members: 
                         {m.group.name}
                       </Link>
                     ) : (m.company_name ?? "—")}
+                    {m.profession && <div className="text-xs text-ink-3">{m.profession}</div>}
+                  </td>
+                  <td className="px-4 py-3 text-ink-2 whitespace-nowrap">{tgl(m.joined_on)}</td>
+                  <td className="px-4 py-3 text-ink-2">
+                    {m.units.length > 0 ? m.units.join(", ") : <span className="text-xs text-ink-3">—</span>}
                   </td>
                   <td className="px-4 py-3">
                     {m.current ? (
@@ -169,6 +176,11 @@ export function MemberTable({ siteSlug, members }: { siteSlug: string; members: 
                   </td>
                   <td className="px-4 py-3">
                     <StatusChip active={m.status === "active"} />
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {canEdit && <Link href={`/site/${siteSlug}/members/${m.id}?edit=1#profil`} className={smallBtn} aria-label={`Edit ${m.name ?? m.email ?? "member"}`}>
+                      Edit
+                    </Link>}
                   </td>
                 </tr>
               ))}
@@ -253,6 +265,16 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
         <Field label="Bergabung sejak">
           <input name="joined_on" type="date" className={inputCls} />
         </Field>
+        <Field label="Jenis kelamin">
+          <select name="gender" defaultValue="" className={inputCls}>
+            <option value="">— tidak diisi —</option>
+            <option value="male">Laki-laki</option>
+            <option value="female">Perempuan</option>
+          </select>
+        </Field>
+        <Field label="Profesi">
+          <input name="profession" className={inputCls} placeholder="Desainer, developer, konsultan…" />
+        </Field>
         <Field label="Catatan" className="sm:col-span-2">
           <textarea name="notes" rows={2} className={areaCls} />
         </Field>
@@ -272,8 +294,10 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
   );
 }
 
-export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: {
+export function EditMemberForm({ siteId, member, canEditProfile, groups = [], startEditing = false }: {
   siteId: string;
+  /** Open in edit mode (the member list's "Edit" link, ?edit=1). */
+  startEditing?: boolean;
   member: SiteMemberRow;
   /** Active groups of this site, for the group field. */
   groups?: { id: string; name: string }[];
@@ -285,6 +309,7 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: 
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(startEditing && canEditProfile);
   const [, startTransition] = useTransition();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -294,11 +319,12 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: 
     setBusy(false);
     if ("error" in res) { setError(res.error ?? "Gagal menyimpan."); return; }
     setSaved(true);
+    setEditing(false);
     if (res.note) setNote(res.note);
     startTransition(() => router.refresh());
   }
 
-  const ro = !canEditProfile;
+  const ro = !editing;
   return (
     <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <Field label="Nama lengkap">
@@ -315,6 +341,16 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: 
       </Field>
       <Field label="Bergabung sejak">
         <input name="joined_on" type="date" defaultValue={member.joined_on} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Jenis kelamin">
+        <select name="gender" defaultValue={member.gender ?? ""} disabled={ro} className={inputCls}>
+          <option value="">— tidak diisi —</option>
+          <option value="male">Laki-laki</option>
+          <option value="female">Perempuan</option>
+        </select>
+      </Field>
+      <Field label="Profesi">
+        <input name="profession" defaultValue={member.profession ?? ""} disabled={ro} className={inputCls} />
       </Field>
       <Field label="Grup / perusahaan" hint="Membership grup dikelola dari halaman grup">
         <select name="group_id" defaultValue={member.group?.id ?? ""} disabled={ro} className={inputCls}>
@@ -340,10 +376,22 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [] }: 
           <ErrorNote text={error} />
           {note && <WarnNote text={note} />}
           <div className="flex items-center gap-3 mt-2">
-            <button type="submit" disabled={busy} className={pill.primarySm}>
-              {busy ? "Menyimpan…" : "Simpan perubahan"}
-            </button>
-            {saved && !error && <span className="text-sm text-success-ink">Tersimpan.</span>}
+            {editing ? (
+              <>
+                <button type="submit" disabled={busy} className={pill.primarySm}>
+                  {busy ? "Menyimpan…" : "Simpan perubahan"}
+                </button>
+                <button type="button" onClick={(e) => { e.currentTarget.form?.reset(); setEditing(false); setError(""); }} className={smallBtn}>
+                  Batal
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => { setEditing(true); setSaved(false); }} className={pill.primarySm}>
+                <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">edit</span>
+                Edit info member
+              </button>
+            )}
+            {saved && !error && !editing && <span className="text-sm text-success-ink">Tersimpan.</span>}
           </div>
         </div>
       )}
@@ -410,10 +458,10 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {!siteMemberId && (
           <Field label="Member" className="sm:col-span-2" hint="Belum terdaftar? Tambahkan dulu sebagai member">
-            <select name="site_member_id" required value={pickedMember} onChange={(e) => { setPickedMember(e.target.value); setFolio(""); }} className={inputCls}>
-              <option value="" disabled>— pilih member —</option>
-              {(members ?? []).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
+            <SearchSelect name="site_member_id" required value={pickedMember}
+              onChange={(v) => { setPickedMember(v); setFolio(""); }} className={inputCls}
+              placeholder="Ketik nama member…"
+              options={(members ?? []).map((m) => ({ value: m.id, label: m.label }))} />
           </Field>
         )}
         <Field label="Paket" className="sm:col-span-2">

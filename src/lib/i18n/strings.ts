@@ -354,13 +354,10 @@ export const STRINGS = {
   "contact.sub":          { id: "Ceritakan jenis aset dan jumlah unit Anda — ruang kerja, kos, rumah kontrakan, atau kombinasinya. Tim kami menyesuaikan konfigurasi sistemnya, termasuk membantu memindahkan data yang sudah ada.", en: "Tell us what you hold and how many units — workspaces, rooms, rental houses, or a mix. Our team configures the system to match, and helps move across the records you already keep." },
   "contact.registerTitle":{ id: "Daftarkan Properti Anda", en: "Register Your Property" },
   "contact.registerBody": { id: "Isi detail properti Anda dan tim kami menghubungi balik untuk membahas konfigurasi serta langkah onboarding.", en: "Fill in your property details and our team will come back to you about configuration and the onboarding steps." },
-  "contact.registerCta":  { id: "Mulai Pendaftaran", en: "Start Registration" },
+  "contact.registerCta":  { id: "Hubungi Kami", en: "Contact Us" },
   "contact.talkTitle":    { id: "Bicara Langsung",  en: "Talk to Us Directly" },
   "contact.talkBody":     { id: "Punya pertanyaan sebelum mendaftar? Hubungi kami langsung.", en: "Questions before you register? Get in touch." },
   "contact.noChannels":   { id: "Silakan gunakan formulir pendaftaran properti di samping — tim kami akan menghubungi Anda balik.", en: "Please use the property registration form alongside — our team will come back to you." },
-  "contact.renterTitle":  { id: "Mencari ruang kerja atau hunian untuk disewa?", en: "Looking for a workspace or a home to rent?" },
-  "contact.renterBody":   { id: "Halaman ini untuk pemilik dan pengelola properti. Kalau Anda sedang mencari tempat, jelajahi unit yang tersedia.", en: "This page is for owners and managers. If you are looking for a place, browse what is available." },
-  "contact.renterCta":    { id: "Lihat Listing Tersedia", en: "See Available Listings" },
 
   // ── Terms and privacy ─────────────────────────────────────────────────────
   "legal.terms.title":    { id: "Syarat & Ketentuan", en: "Terms & Conditions" },

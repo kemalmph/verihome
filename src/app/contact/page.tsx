@@ -1,8 +1,9 @@
-import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { getLocale } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/strings";
+
+const CONTACT_EMAIL = "contact@cosystem.co";
 
 export async function generateMetadata() {
   const lang = await getLocale();
@@ -15,14 +16,15 @@ export async function generateMetadata() {
 /**
  * The route every CTA on the homepage points at.
  *
- * No invented contact details. The email comes from TEAM_EMAIL, and the
+ * The email is contact@cosystem.co (owner, 3 Dec 2026). The
  * WhatsApp button renders only when NEXT_PUBLIC_WHATSAPP holds a number —
  * a button that opens a chat with nobody is worse than no button, because
  * the visitor blames themselves and leaves.
  */
 export default async function ContactPage() {
   const lang = await getLocale();
-  const email = process.env.TEAM_EMAIL ?? null;
+  // The public contact address (owner, 3 Dec 2026).
+  const email = CONTACT_EMAIL;
 
   // Digits only: wa.me rejects spaces, dashes and a leading +.
   const waRaw = process.env.NEXT_PUBLIC_WHATSAPP ?? "";
@@ -54,12 +56,12 @@ export default async function ContactPage() {
               <p className="mt-3 text-ink-2 leading-relaxed">
                 {t("contact.registerBody", lang)}
               </p>
-              <Link
-                href="/list-your-property"
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
                 className="mt-6 inline-block px-5 py-3 rounded-lg bg-brand text-white font-semibold hover:bg-brand-strong transition-colors"
               >
                 {t("contact.registerCta", lang)}
-              </Link>
+              </a>
             </div>
 
             <div className="bg-white border border-line-strong rounded-2xl p-8">
@@ -103,20 +105,6 @@ export default async function ContactPage() {
             </div>
           </div>
 
-          <div className="mt-12 bg-white border border-line-strong rounded-2xl p-8">
-            <h2 className="text-lg font-bold text-ink">
-              {t("contact.renterTitle", lang)}
-            </h2>
-            <p className="mt-2 text-ink-2">
-              {t("contact.renterBody", lang)}
-            </p>
-            <Link
-              href="/listings"
-              className="mt-5 inline-flex items-center gap-2 text-brand-ink font-semibold hover:underline"
-            >
-              {t("contact.renterCta", lang)} <span aria-hidden>→</span>
-            </Link>
-          </div>
         </div>
       </main>
       <Footer />

@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSelect } from "@/components/forms/SearchSelect";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSiteSale, settleSiteSale, voidSiteSale } from "@/lib/actions/site-sale-actions";
@@ -113,10 +114,10 @@ export function NewSaleForm({ siteId, catalog, members }: {
         ) : (
           <label className="block">
             <span className={flow.label}>Member</span>
-            <select name="site_member_id" required value={memberId} onChange={(e) => { setMemberId(e.target.value); setFolio(""); }} className={flow.field}>
-              <option value="" disabled>— pilih member —</option>
-              {members.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
+            <SearchSelect name="site_member_id" required value={memberId}
+              onChange={(v) => { setMemberId(v); setFolio(""); }} className={flow.field}
+              placeholder="Ketik nama member…"
+              options={members.map((m) => ({ value: m.id, label: m.label }))} />
           </label>
         )}
         {buyerKind === "member" && member && (

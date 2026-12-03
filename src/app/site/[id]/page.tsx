@@ -3,9 +3,9 @@ import { hasSitePermission } from "@/lib/auth/site-permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
-import { getSiteDashboard, type DashboardUnit } from "@/lib/actions/coworking-dashboard";
+import { getSiteDashboard } from "@/lib/actions/coworking-dashboard";
 import { SITE_PAGES } from "@/lib/nav/menu";
-import { unitTypeLabel, paymentStatusLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
+import { unitTypeLabel, paymentStatusLabel } from "@/lib/coworking/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +23,13 @@ const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const tanggal = (iso: string) =>
   new Date(iso).toLocaleDateString("id-ID", {
     day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta",
+  });
+
+const tglPendek = (ymd: string) =>
+  new Date(`${ymd}T00:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
+const waktu = (iso: string) =>
+  new Date(iso).toLocaleString("id-ID", {
+    weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
   });
 
 /**
@@ -44,7 +51,17 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
   // instalments: null without site.billing. committed_monthly: null without
   // site.revenue (global finance only, §20.7). Tiles are drawn only for what
   // the viewer was given.
-  const { site, units, totals, instalments, ending_soon } = d;
+  const { site, units, totals, instalments, ending_soon, members, week_bookings, week } = d;
+
+  // Units by type: how many, and how many are free right now.
+  const typeMap = new Map<string, { type: string; total: number; available: number }>();
+  for (const u of units) {
+    const t = typeMap.get(u.unit_type) ?? { type: u.unit_type, total: 0, available: 0 };
+    t.total += 1;
+    if (u.status === "available" && !u.occupied_by) t.available += 1;
+    typeMap.set(u.unit_type, t);
+  }
+  const types = [...typeMap.values()].sort((a, b) => unitTypeLabel(a.type).localeCompare(unitTypeLabel(b.type), "id"));
   const overdue = instalments?.overdue ?? [];
 
   // Occupancy by area, not by unit count. Twelve empty cupboards and one let
@@ -68,13 +85,14 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
         </header>
 
         {/* ── the numbers ─────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
           <Stat
             label="Keterisian"
             value={`${occPct}%`}
             hint={`${totals.sqm_occupied.toFixed(1)} dari ${totals.sqm_total.toFixed(1)} m²`}
           />
           <Stat label="Terisi" value={`${totals.occupied} unit`} hint={`${totals.vacant} kosong`} />
+          <Stat label="Member aktif" value={`${members.active}`} hint={`${members.inactive} nonaktif`} />
           {totals.committed_monthly !== null && (
             <Stat
               label="Sewa terikat"
@@ -132,29 +150,65 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
           </section>
         )}
 
-        {/* ── units ───────────────────────────────────────────────────── */}
-        <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-8">
-          <h2 className="px-5 py-3 bg-[#efeae8] text-sm font-semibold text-ink">
-            Unit ({units.length})
-          </h2>
-          {units.length === 0 ? (
-            <p className="p-8 text-center text-ink-3 text-sm">Belum ada unit di site ini.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-max">
+        {/* ── unit types ──────────────────────────────────────────────── */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden min-w-0">
+            <h2 className="px-5 py-3 bg-cream-2 border-b border-line text-sm font-semibold text-ink">
+              Tipe unit ({units.length} unit)
+            </h2>
+            {types.length === 0 ? (
+              <p className="p-8 text-center text-ink-3 text-sm">Belum ada unit di site ini.</p>
+            ) : (
+              <table className="w-full text-sm">
                 <thead className="text-left">
-                  <tr className="border-b border-[#e8e3e0]">
-                    <Th>Unit</Th><Th>Tipe</Th><Th className="text-right">Luas</Th>
-                    <Th className="text-right">Price list</Th><Th>Keadaan</Th><Th>Penyewa</Th>
+                  <tr className="border-b border-line">
+                    <Th>Tipe</Th><Th className="text-right">Jumlah</Th><Th className="text-right">Tersedia</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {units.map((u) => <UnitRow key={u.id} u={u} />)}
+                  {types.map((t) => (
+                    <tr key={t.type} className="border-b border-line last:border-0">
+                      <td className="px-4 py-3 font-medium text-ink">{unitTypeLabel(t.type)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-ink-2">{t.total}</td>
+                      <td className={`px-4 py-3 text-right tabular-nums font-semibold ${t.available > 0 ? "text-success-ink" : "text-ink-3"}`}>
+                        {t.available}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-            </div>
-          )}
-        </section>
+            )}
+            <p className="px-5 py-3 border-t border-line text-xs text-ink-3">
+              Tersedia: unit aktif yang tidak sedang terisi saat ini. Detail unit ada di{" "}
+              <Link href={`/site/${site.slug}/facilities`} className="text-brand-ink hover:underline">Facilities</Link>.
+            </p>
+          </section>
+
+          {/* ── this week's bookings ──────────────────────────────────── */}
+          <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden min-w-0">
+            <h2 className="px-5 py-3 bg-cream-2 border-b border-line text-sm font-semibold text-ink">
+              Booking minggu ini ({week_bookings.length})
+              <span className="font-normal text-ink-3"> · {tglPendek(week.from)} – {tglPendek(week.to)}</span>
+            </h2>
+            {week_bookings.length === 0 ? (
+              <p className="p-8 text-center text-ink-3 text-sm">Belum ada booking minggu ini.</p>
+            ) : (
+              <ul className="divide-y divide-line max-h-96 overflow-y-auto">
+                {week_bookings.map((b) => (
+                  <li key={b.id} className="px-5 py-3 text-sm flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/site/booking/${b.code}`} className="font-medium text-brand-ink hover:underline truncate block" title={b.tenant}>
+                        {b.tenant}
+                      </Link>
+                      <div className="text-xs text-ink-3">{b.unit_name} · {waktu(b.starts_at)}</div>
+                    </div>
+                    <Pill tone={b.payment_status === "paid" ? "free" : "warn"}>{paymentStatusLabel(b.payment_status)}</Pill>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
 
         {instalments && (
           <p className="text-sm text-ink-3">
@@ -164,50 +218,6 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
         )}
       </main>
     </div>
-  );
-}
-
-function UnitRow({ u }: { u: DashboardUnit }) {
-  const occ = u.occupied_by;
-  return (
-    <tr className="border-b border-[#f0ecea] last:border-0 hover:bg-[#faf9f8]">
-      <td className="px-4 py-3 font-medium text-ink">{u.name}</td>
-      <td className="px-4 py-3 text-ink-2">{unitTypeLabel(u.unit_type)}</td>
-      <td className="px-4 py-3 text-right tabular-nums text-ink-2">
-        {u.size_sqm !== null ? `${u.size_sqm} m²` : "—"}
-      </td>
-      <td className="px-4 py-3 text-right tabular-nums">
-        {u.price !== null
-          ? (
-            <>
-              <span className="text-ink-2">{rupiah(u.price)}</span>
-              <span className="text-ink-3 text-xs">{pricePeriodLabel(u.letting_mode)}</span>
-            </>
-          )
-          : <span className="text-[#8c3a2c]">belum ada harga</span>}
-      </td>
-      <td className="px-4 py-3">
-        {u.status !== "available"
-          ? <Pill tone="muted">{u.status === "maintenance" ? "Perbaikan" : "Tidak aktif"}</Pill>
-          : occ
-            ? <Pill tone="busy">Terisi s/d {tanggal(occ.ends_at)}</Pill>
-            : u.next_up
-              ? <Pill tone="warn">Mulai {tanggal(u.next_up.starts_at)}</Pill>
-              : <Pill tone="free">Kosong</Pill>}
-      </td>
-      <td className="px-4 py-3 text-ink-2">
-        {occ ? (
-          <>
-            <div className="max-w-xs truncate" title={occ.tenant}>{occ.tenant}</div>
-            <div className="text-xs text-ink-3">
-              {occ.contract_ref ?? "tanpa no. kontrak"} · {paymentStatusLabel(occ.payment_status)}
-            </div>
-          </>
-        ) : u.next_up ? (
-          <div className="max-w-xs truncate text-ink-3" title={u.next_up.tenant}>{u.next_up.tenant}</div>
-        ) : "—"}
-      </td>
-    </tr>
   );
 }
 

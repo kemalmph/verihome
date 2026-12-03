@@ -21,10 +21,10 @@ const tgl = (ymd: string) =>
 /** One site member: their profile at this site and every membership they hold here. */
 export default async function SiteMemberPage({ params, searchParams }: {
   params: Promise<{ id: string; memberId: string }>;
-  searchParams: Promise<{ baru?: string }>;
+  searchParams: Promise<{ baru?: string; edit?: string }>;
 }) {
   const { id: param, memberId } = await params;
-  const { baru } = await searchParams;
+  const { baru, edit } = await searchParams;
   const access = await requireSitePage(param, "site.members.view");
   const can = (p: SitePermission) => hasSitePermission(access.perms, p);
 
@@ -71,9 +71,9 @@ export default async function SiteMemberPage({ params, searchParams }: {
           </p>
         )}
 
-        <section className="bg-white border border-line rounded-3xl shadow-card p-6 mb-6">
+        <section id="profil" className="bg-white border border-line rounded-3xl shadow-card p-6 mb-6 scroll-mt-20">
           <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">Profil member</h2>
-          <EditMemberForm siteId={site.id} member={member} canEditProfile={can("site.members")}
+          <EditMemberForm siteId={site.id} member={member} canEditProfile={can("site.members")} startEditing={edit === "1"}
             groups={groups.filter((g) => g.status === "active").map((g) => ({ id: g.id, name: g.name }))} />
           {member.group && (
             <p className="mt-4 text-sm text-ink-3">

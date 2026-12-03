@@ -26,6 +26,11 @@ const txt = (fd: FormData, k: string) => {
   return v === "" ? null : v;
 };
 
+const gender = (fd: FormData) => {
+  const g = txt(fd, "gender");
+  return g === "male" || g === "female" ? g : null;
+};
+
 const jakartaToday = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit",
@@ -39,8 +44,12 @@ export interface SiteMemberRow {
   phone: string | null;
   company_name: string | null;
   notes: string | null;
+  gender: "male" | "female" | null;
+  profession: string | null;
   status: "active" | "inactive";
   joined_on: string;
+  /** Units this member holds now or next (monthly and longer; not hourly/daily). */
+  units: string[];
   /** The member's group (company) at this site, if any. */
   group: { id: string; name: string } | null;
   /** The membership that matters today: active first, then pending, then the latest. */
@@ -66,7 +75,7 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
 
   const { data: members } = await admin
     .from("site_members")
-    .select("id, user_id, status, company_name, notes, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+    .select("id, user_id, status, company_name, notes, gender, profession, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
     .eq("site_id", siteId);
 
   const { data: groups } = await admin
@@ -78,6 +87,31 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
     .select("id, site_member_id, membership_code, status, payment_status, period, starts_on, ends_on, membership_plans(name)")
     .eq("site_id", siteId)
     .not("site_member_id", "is", null);
+
+  // Units held: running or upcoming reservations on long-let units, matched
+  // by the member's account or by one of their memberships.
+  const { data: unitRows } = await admin
+    .from("lettable_units").select("id, name, letting_mode").eq("site_id", siteId);
+  const longUnits = new Map((unitRows ?? [])
+    .filter((u) => u.letting_mode !== "hourly" && u.letting_mode !== "daily")
+    .map((u) => [u.id as string, u.name as string]));
+  const { data: held } = longUnits.size
+    ? await admin
+        .from("unit_reservations")
+        .select("unit_id, user_id, membership_id")
+        .in("unit_id", [...longUnits.keys()])
+        .in("status", ["pending", "confirmed"])
+        .gt("ends_at", new Date().toISOString())
+    : { data: [] };
+  const memberOfMembership = new Map((ms ?? []).map((m) => [m.id as string, m.site_member_id as string]));
+  const memberOfUser = new Map((members ?? []).map((m) => [m.user_id as string, m.id as string]));
+  const unitsByMember = new Map<string, Set<string>>();
+  for (const r of held ?? []) {
+    const who = (r.membership_id && memberOfMembership.get(r.membership_id)) || (r.user_id && memberOfUser.get(r.user_id));
+    if (!who) continue;
+    if (!unitsByMember.has(who)) unitsByMember.set(who, new Set());
+    unitsByMember.get(who)!.add(longUnits.get(r.unit_id)!);
+  }
 
   const today = jakartaToday();
   const byMember = new Map<string, NonNullable<typeof ms>>();
@@ -102,6 +136,9 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
       phone: u?.phone_whatsapp ?? null,
       company_name: sm.company_name,
       notes: sm.notes,
+      gender: (sm.gender as "male" | "female" | null) ?? null,
+      profession: sm.profession ?? null,
+      units: [...(unitsByMember.get(sm.id) ?? [])].sort((a, b) => a.localeCompare(b, "id", { numeric: true })),
       status: sm.status as "active" | "inactive",
       joined_on: sm.joined_on,
       group: sm.group_id && groupName.has(sm.group_id)
@@ -220,6 +257,8 @@ export async function addSiteMember(siteId: string, fd: FormData) {
         user_id: userId,
         company_name: txt(fd, "company_name"),
         notes: txt(fd, "notes"),
+        gender: gender(fd),
+        profession: txt(fd, "profession"),
         joined_on,
         added_by: access.actor.userId,
       })
@@ -274,6 +313,8 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
         status,
         company_name: txt(fd, "company_name"),
         notes: txt(fd, "notes"),
+        gender: gender(fd),
+        profession: txt(fd, "profession"),
         ...(joined_on ? { joined_on } : {}),
         ...groupPatch,
       })
