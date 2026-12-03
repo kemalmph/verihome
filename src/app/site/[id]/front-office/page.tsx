@@ -111,12 +111,6 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
             <p className="text-ink-2 mt-1">{today.label} · waktu Jakarta</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canBook && (
-              <a href="#booking" className={pill.primary}>
-                <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">event_available</span>
-                Booking
-              </a>
-            )}
             {canSellMembership && (
               <Link href={`/site/${site.slug}/members?tambah=1`} className={pill.secondary}>
                 <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">person_add</span>

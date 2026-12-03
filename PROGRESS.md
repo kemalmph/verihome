@@ -22,7 +22,8 @@ System Reference diperbarui ke versi 41 atas permintaan owner: §2, §21
 - Dashboard site: tabel semua unit diganti ringkasan per tipe unit (jumlah,
   tersedia sekarang); tile member aktif/nonaktif; panel booking minggu ini
   (Sen–Min, Jakarta). Data dari `getSiteDashboard`.
-- Front office: tombol "Booking" di header (lompat ke form sewa ruangan).
+- Front office: tombol "Booking" di header sempat ditambahkan (PR #37), lalu
+  dibuang atas permintaan owner — booking cukup dari kartu "Sewa ruangan".
 - `SearchSelect` (`src/components/forms/`): pemilih member yang bisa diketik,
   dipakai di penjualan lepas, booking, dan jual membership.
 - Member: kolom jenis kelamin & profesi (`site_members.gender`,
