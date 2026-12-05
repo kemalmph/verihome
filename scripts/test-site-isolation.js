@@ -167,7 +167,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.sale = (await one("insert into site_sales(site_id, sale_code, buyer_name, total) values ($1,$2,$3,10000) returning id", [S.id, `PJ-ISO${tag}-${RUN}`, `Pembeli ${tag}`])).id;
     await q("insert into site_sale_items(sale_id, item_id, name, qty, sell_price, cost_price) values ($1,$2,'Air',2,5000,1000)", [S.sale, S.item]);
     // A bundle with the meeting room (20261201235000), and one of goods only.
-    S.bundle = (await one("insert into site_bundles(site_id, name, price, unit_id, unit_qty) values ($1,$2,200000,$3,1) returning id", [S.id, `Paket ${tag}`, S.room])).id;
+    S.bundle = (await one("insert into site_bundles(site_id, name, price) values ($1,$2,200000) returning id", [S.id, `Paket ${tag}`])).id;
+    await q("insert into site_bundle_units(bundle_id, site_id, unit_id, qty) values ($1,$2,$3,1)", [S.bundle, S.id, S.room]);
     await q("insert into site_bundle_items(bundle_id, item_id, qty) values ($1,$2,2)", [S.bundle, S.item]);
     S.goodsBundle = (await one("insert into site_bundles(site_id, name, price) values ($1,$2,9000) returning id", [S.id, `Paket barang ${tag}`])).id;
     await q("insert into site_bundle_items(bundle_id, item_id, qty) values ($1,$2,2)", [S.goodsBundle, S.item]);
@@ -293,6 +294,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from folio_payments where site_id=$1 order by id", [B.id]),
       q("select id, credit_limit from site_members where site_id=$1 order by id", [B.id]),
       q("select bi.* from site_bundle_items bi join site_bundles b on b.id=bi.bundle_id where b.site_id=$1 order by bi.id", [B.id]),
+      q("select * from site_bundle_units where site_id=$1 order by id", [B.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -397,10 +399,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createSiteSale(A, folio smB)", "createSiteSale", [A.id, F({ site_member_id: B.sm, folio: "member", lines: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
     ["createBundle(B)", "createBundle", [B.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
     ["createBundle(A, item B)", "createBundle", [A.id, F({ name: "HACK", price: "1", components: JSON.stringify([{ item_id: B.item, qty: 1 }]) })]],
-    ["createBundle(A, unit B)", "createBundle", [A.id, F({ name: "HACK", price: "1", unit_id: B.room, unit_qty: "1", components: JSON.stringify([{ item_id: A.item, qty: 1 }]) })]],
+    ["createBundle(A, unit B)", "createBundle", [A.id, F({ name: "HACK", price: "1", units: JSON.stringify([{ unit_id: B.room, qty: 1 }]), components: JSON.stringify([{ item_id: A.item, qty: 1 }]), amenities: "[]", extra_costs: "[]" })]],
     ["setBundleStatus(bundleB)", "setBundleStatus", [B.bundle, "retired"]],
     ["createSiteSale(A, bundle B)", "createSiteSale", [A.id, F({ lines: JSON.stringify([{ bundle_id: B.goodsBundle, qty: 1 }]) })]],
-    ["createSiteReservation(A, bundle B)", "createSiteReservation", [A.id, F({ bundle_id: B.bundle, tenant_name: "HACK", date: "2031-02-02", start_time: "10:00" })]],
+    ["createSiteReservation(A, bundle B)", "createSiteReservation", [A.id, F({ bundle_id: B.bundle, tenant_name: "HACK", [`slot_date_${B.room}`]: "2031-02-02", [`slot_time_${B.room}`]: "10:00" })]],
     ["voidSiteSale(saleB)", "voidSiteSale", [B.sale, F({ reason: "HACK" })]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
     ["revokeSiteStaffRoleForm(B)", "revokeSiteStaffRoleForm", [null, F({ site_id: B.id, user_id: users.staffB.id, role: "front_office" })]],

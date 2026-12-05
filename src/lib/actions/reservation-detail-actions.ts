@@ -88,6 +88,8 @@ export interface ReservationDetail {
   utilities_included: boolean;
   event_title: string | null;
   membership_holder: string | null;
+  /** The bundle it was sold from, and the other bookings of the same sale (20261206090000). */
+  bundle: { name: string; siblings: { id: string; code: string; unit_name: string; starts_at: string; ends_at: string; status: string }[] } | null;
   items: ResItem[];
   documents: ResDocument[];
   /**
@@ -116,7 +118,8 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     .select(`
       id, reservation_code, unit_id, tenant_name, tenant_contact, notes, user_id, contract_ref,
       letting_mode, seats, starts_at, ends_at, status, payment_status, total_price, unit_price, utilities_included,
-      event_id, membership_id, discount_amount, discount_note, pass_units, cost_total,
+      event_id, membership_id, discount_amount, discount_note, pass_units, cost_total, bundle_group_id,
+      site_bundles(name),
       lettable_units!inner(name, unit_type, site_id, price, sites!inner(id, name, slug, payment_methods)),
       events(title),
       memberships(member_name)
@@ -199,6 +202,23 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
       }
     : null;
 
+  let bundle: ReservationDetail["bundle"] = null;
+  const bundleName = first<{ name: string }>(r.site_bundles)?.name ?? null;
+  if (bundleName) {
+    const { data: sib } = r.bundle_group_id
+      ? await admin.from("unit_reservations")
+          .select("id, reservation_code, starts_at, ends_at, status, lettable_units(name)")
+          .eq("bundle_group_id", r.bundle_group_id).neq("id", r.id).order("starts_at")
+      : { data: [] };
+    bundle = {
+      name: bundleName,
+      siblings: (sib ?? []).map((x) => ({
+        id: x.id, code: x.reservation_code, starts_at: x.starts_at, ends_at: x.ends_at, status: x.status,
+        unit_name: first<{ name: string }>(x.lettable_units)?.name ?? "—",
+      })),
+    };
+  }
+
   const unitCost = Number(r.cost_total ?? 0);
   const cogs = items.reduce((n, i) => n + i.qty * i.cost_price, 0) + unitCost;
   const item_sales = items.reduce((n, i) => n + i.qty * i.sell_price, 0);
@@ -240,6 +260,7 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     // cast would compile and then be undefined at runtime.
     event_title: first<{ title: string }>(r.events)?.title ?? null,
     membership_holder: first<{ member_name: string | null }>(r.memberships)?.member_name ?? null,
+    bundle,
     // Item lines carry cost prices; without site.revenue they go out
     // without them.
     items: seeMoney ? items : items.map((i) => ({ ...i, cost_price: 0 })),

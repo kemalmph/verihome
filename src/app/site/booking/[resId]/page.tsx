@@ -104,6 +104,24 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             {r.event_title && ` · untuk event: ${r.event_title}`}
             {r.membership_holder && ` · kuota member: ${r.membership_holder}`}
           </p>
+          {r.bundle && (
+            <p className="text-sm text-ink-2 mt-1" data-bundle-group>
+              Paket: <span className="font-semibold text-ink">{r.bundle.name}</span>
+              {r.bundle.siblings.length > 0 && (
+                <>
+                  {" · bersama "}
+                  {r.bundle.siblings.map((x, i) => (
+                    <span key={x.id}>
+                      {i > 0 && ", "}
+                      <Link href={`/site/booking/${x.code}`} className="text-brand-ink underline">
+                        {x.unit_name} ({waktu(x.starts_at)})
+                      </Link>
+                    </span>
+                  ))}
+                </>
+              )}
+            </p>
+          )}
           {(r.tenant_contact || r.seats > 1) && (
             <p className="text-sm text-ink-2 mt-1">
               {r.tenant_contact && `Kontak: ${r.tenant_contact}`}

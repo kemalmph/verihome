@@ -124,18 +124,19 @@ export async function createSiteSale(siteId: string, fd: FormData) {
       }
     }
 
-    // Bundles: this site's, active, without a unit. Cost is the parts' cost.
+    // Bundles: this site's, active, without a unit. Cost is the items' cost
+    // plus extra_cost (amenity costs and extra lines, 20261206090000).
     const bundleLines: { bundle_id: string; name: string; unit: string; qty: number; sell_price: number; cost_price: number }[] = [];
     if (wantedBundles.size) {
       const { data: bundles } = await admin
         .from("site_bundles")
-        .select("id, site_id, name, price, status, unit_id, extra_cost, site_bundle_items(qty, items(cost_price))")
+        .select("id, site_id, name, price, status, extra_cost, site_bundle_items(qty, items(cost_price)), site_bundle_units(id)")
         .in("id", [...wantedBundles.keys()]);
       const bById = new Map((bundles ?? []).map((b) => [b.id as string, b]));
       for (const [id, qty] of wantedBundles) {
         const b = bById.get(id);
         if (!b || b.site_id !== siteId || b.status !== "active") return { error: "Not found." };
-        if (b.unit_id) return { error: `${b.name} berisi sewa unit. Jual lewat Sewa ruangan.` };
+        if ((b.site_bundle_units ?? []).length > 0) return { error: `${b.name} berisi sewa unit. Jual lewat Sewa ruangan.` };
         const cost = ((b.site_bundle_items ?? []) as { qty: number; items: unknown }[]).reduce((n, c) => {
           const it = (Array.isArray(c.items) ? c.items[0] : c.items) as { cost_price: number } | null;
           return n + Number(c.qty) * Number(it?.cost_price ?? 0);

@@ -24,7 +24,7 @@ BEGIN
     RAISE EXCEPTION 'dummy catalog has been sold % time(s); retire it instead of deleting', v_sold;
   END IF;
 
-  DELETE FROM site_bundles WHERE name LIKE '% · dummy';   -- cascades to site_bundle_items
+  DELETE FROM site_bundles WHERE name LIKE '% · dummy';   -- cascades to site_bundle_items/_units/_amenities/_costs
   DELETE FROM site_bundle_items bi USING items i WHERE bi.item_id = i.id AND i.name LIKE '% · dummy';
   DELETE FROM items WHERE name LIKE '% · dummy';
 END

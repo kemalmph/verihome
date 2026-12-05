@@ -12,7 +12,9 @@ import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
 import { NewPlanForm, PlanCard } from "../members/MemberForms";
 import { NewItemForm } from "./CatalogForm";
 import { listBundles, type BundleRow } from "@/lib/actions/bundle-actions";
-import { NewBundleForm, BundleStatusButton } from "./BundleForms";
+import { NewBundleForm, BundleStatusButton, CostBreakdown } from "./BundleForms";
+import { bundleCostLines } from "@/lib/coworking/bundle-cost";
+import { getAmenityAssignments } from "@/lib/actions/amenity-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +44,8 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
   ]);
   const bundles: BundleRow[] = can("site.catalog") ? await listBundles(id) : [];
   const vouchers: VoucherRow[] = can("site.catalog") ? await listVouchers(id) : [];
+  const amen = can("site.catalog") ? await getAmenityAssignments(id) : null;
+  const siteAmenities = amen ? amen.all.filter((a) => amen.site.includes(a.id)).map((a) => ({ id: a.id, label: a.label })) : [];
   const costs = await getUnitCosts(id);
   if (!result) notFound();
   const { site, units } = result;
@@ -172,6 +176,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
                 items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, sell_price: i.sell_price, cost_price: i.cost_price }))}
                 units={units.filter((u) => u.status === "available" && (u.letting_mode === "hourly" || u.letting_mode === "daily"))
                   .map((u) => ({ id: u.id, name: u.name, letting_mode: u.letting_mode, price: u.price === null ? null : Number(u.price), cost_price: costs[u.id] ?? 0 }))}
+                amenities={siteAmenities}
               />
             </div>
             {bundles.length === 0 ? (
@@ -190,7 +195,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
                           {b.status === "retired"
                             ? <span className="text-xs rounded-full bg-canvas text-ink-3 px-2.5 py-0.5 font-semibold">Tidak dijual</span>
                             : <span className="text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-0.5 font-semibold">Dijual</span>}
-                          <span className="text-xs rounded-full bg-cream text-ink-2 px-2.5 py-0.5">{b.unit ? "Booking" : "Penjualan lepas"}</span>
+                          <span className="text-xs rounded-full bg-cream text-ink-2 px-2.5 py-0.5">{b.units.length > 0 ? (b.units.length > 1 ? `Booking ${b.units.length} unit` : "Booking") : "Penjualan lepas"}</span>
                         </div>
                         <div className="mt-1 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink whitespace-nowrap">
                           {rupiah(b.price)}
@@ -199,21 +204,37 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
                           )}
                         </div>
                         <div className="mt-0.5 text-xs text-ink-3" data-bundle-margin>
-                          HPP {rupiah(b.cost)}{b.extra_cost > 0 ? ` (termasuk tambahan ${rupiah(b.extra_cost)})` : ""} · margin <Margin price={b.price} cost={b.cost} />
+                          HPP {rupiah(b.cost)} · margin <Margin price={b.price} cost={b.cost} />
                         </div>
                         <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                          {b.unit && (
-                            <span className="rounded-full bg-brand-soft text-brand-ink px-2.5 py-1 font-semibold">
-                              {b.unit.name} · {b.unit_qty?.toLocaleString("id-ID")} {b.unit.letting_mode === "hourly" ? "jam" : "hari"}
+                          {b.units.map((u) => (
+                            <span key={u.unit_id} className="rounded-full bg-brand-soft text-brand-ink px-2.5 py-1 font-semibold">
+                              {u.name} · {u.qty.toLocaleString("id-ID")} {u.letting_mode === "hourly" ? "jam" : "hari"}
                             </span>
-                          )}
+                          ))}
                           {b.components.map((c) => (
                             <span key={c.item_id} className="rounded-full bg-cream border border-line px-2.5 py-1 text-ink-2">
                               {c.qty.toLocaleString("id-ID")}× {c.name}
                             </span>
                           ))}
+                          {b.amenities.map((a) => (
+                            <span key={a.amenity_id} className="rounded-full bg-cream border border-line px-2.5 py-1 text-ink-2 inline-flex items-center gap-1">
+                              {a.icon && <span aria-hidden className="material-symbols-outlined text-sm">{a.icon}</span>}{a.label}
+                            </span>
+                          ))}
                         </div>
                         {b.notes && <p className="mt-2 text-sm text-ink-3">{b.notes}</p>}
+                        <details className="mt-3" data-bundle-hpp>
+                          <summary className="cursor-pointer text-xs font-semibold text-ink-2">Rincian HPP</summary>
+                          <div className="mt-2">
+                            <CostBreakdown price={b.price} lines={bundleCostLines({
+                              units: b.units.map((u) => ({ name: u.name, letting_mode: u.letting_mode, qty: u.qty, cost_price: u.cost_price })),
+                              items: b.components.map((c) => ({ name: c.name, unit: c.unit, qty: c.qty, cost_price: c.cost_price })),
+                              amenities: b.amenities.filter((a) => a.cost > 0).map((a) => ({ label: a.label, cost: a.cost })),
+                              extras: b.extra_costs,
+                            })} />
+                          </div>
+                        </details>
                       </div>
                       <BundleStatusButton bundleId={b.id} status={b.status} />
                     </div>

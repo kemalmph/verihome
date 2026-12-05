@@ -5,12 +5,66 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-05 · branch kerja
-`claude/keen-volta-b4pgsy` (harga: Flex, diskon/voucher, metode bayar, HPP —
-lihat "Sesi 5 Des 2026" di bawah; migration `20261205090000` **sudah di
-produksi**, tercatat sebagai versi `20261205084300`; **PR #39**; System
-Reference versi 43).
+`claude/keen-volta-b4pgsy` (paket bundling multi-komponen + rincian HPP —
+lihat "Sesi 5 Des 2026 (lanjutan)" di bawah; migration `20261206090000`
+**belum di produksi**, belum ada PR. Sebelumnya: harga, Flex, diskon/voucher,
+metode bayar, HPP — **PR #39**, migration `20261205090000` di produksi
+sebagai versi `20261205084300`; System Reference versi 43).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 5 Des 2026 (lanjutan, permintaan owner) — paket bundling: banyak komponen, rincian HPP
+
+Permintaan owner: saat membuat paket, (1) tampilkan rincian perhitungan HPP;
+(2) unit, fasilitas, barang dan jasa bisa lebih dari satu; (3) HPP tambahan
+bisa lebih dari satu, dengan field keterangan dan angka yang jelas terpisah.
+Keputusan owner (via pertanyaan di session): paket multi-unit dijual dengan
+**jadwal per unit** (satu booking per unit, harga paket dibagi menurut harga
+normal tiap unit, satu unit penuh → seluruh paket ditolak); fasilitas =
+**amenity site** (termasuk dalam paket, tidak dibooking, boleh ber-HPP).
+
+Migration `20261206090000_bundle_components.sql` (**belum diterapkan ke
+produksi** — terapkan lewat MCP `apply_migration` saat PR-nya di-merge; tidak
+mengganti fungsi lama, jadi tidak perlu cek md5):
+
+- Tabel baru (RLS on, service_role saja): `site_bundle_units` (unit + lama
+  jam/hari, FK komposit ke unit site yang sama + trigger cek site paket),
+  `site_bundle_amenities` (amenity + HPP per paket), `site_bundle_costs`
+  (keterangan wajib + jumlah > 0).
+- Backfill: `site_bundles.unit_id/unit_qty` → `site_bundle_units`;
+  `extra_cost > 0` → satu baris biaya "HPP tambahan". Kolom
+  `unit_id/unit_qty` jadi **legacy** (tidak ditulis lagi; dibuang di
+  migration berikutnya setelah kode lama hilang dari produksi).
+  `site_bundles.extra_cost` kini = jumlah baris biaya + HPP fasilitas, ditulis
+  oleh `createBundle`; jalur penjualan lepas tetap membacanya.
+- `unit_reservations.bundle_group_id` mengikat booking-booking dari satu
+  penjualan paket. Fungsi `create_bundle_bookings` membuat semuanya dalam satu
+  transaksi (memanggil `create_unit_reservation_if_available` per unit, isi
+  paket di booking pertama, voucher di booking pertama, folio per booking);
+  penolakan menyebut unitnya di DETAIL.
+- Kode: `createBundle` menerima JSON `units`, `components`, `amenities`,
+  `extra_costs` (amenity harus milik site; satu unit saja tetap ditolak).
+  `createSiteReservation` dengan `bundle_id` → `createBundleBooking`
+  (field `slot_date_<unit>` / `slot_time_<unit>`; harga, diskon, dan biaya
+  tambahan dibagi dengan `splitByWeight`). Form paket di Harga: baris unit,
+  barang/jasa, fasilitas, HPP tambahan (label "Keterangan" dan "Jumlah (Rp)"),
+  tabel "Rincian perhitungan HPP" (komponen, jumlah, HPP satuan, subtotal,
+  total, harga, margin); daftar paket punya "Rincian HPP" yang bisa dibuka.
+  Form booking: "Jadwal tiap unit". Halaman booking menautkan booking lain
+  dari paket yang sama. `scripts/dev-seed/dummy-catalog.sql` menulis
+  `site_bundle_units`.
+- Belum: membatalkan satu booking dari paket tidak ikut membatalkan yang
+  lain (dibatalkan satu per satu).
+- Tes: `test-bundles` 53/0 (baru: multi-unit, fasilitas, baris HPP, rincian,
+  pembagian harga, semua-atau-tidak-sama-sekali), `test-pricing` 46/0,
+  `test-site-isolation` 1862/0, `test-front-office-booking` 72/0,
+  `test-walk-in-sales` 29/0, `test-folio` 42/0, `test-staff-permissions`
+  612/0, `test-unit-reservations` dan `test-memberships-and-events` lulus.
+  `test-admin-nav` 2677/2: dua cek listing di /admin gagal karena data
+  properti menumpuk di DB lokal (lulus di DB bersih), tidak terkait paket.
+- System Reference **tidak** diubah (read-only kecuali owner minta). Bagian
+  yang terdampak: §2 (tabel paket baru, `bundle_group_id`), §21 (bundles:
+  multi-unit, jadwal per unit, fasilitas, rincian HPP), §20.7 (HPP paket).
 
 ### Sesi 5 Des 2026 (permintaan owner) — harga, diskon, metode bayar, HPP — PR #39
 
