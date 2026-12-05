@@ -6,7 +6,8 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-05 · branch kerja
 `claude/keen-volta-b4pgsy` (harga: Flex, diskon/voucher, metode bayar, HPP —
-lihat "Sesi 5 Des 2026" di bawah; migration `20261205090000`).
+lihat "Sesi 5 Des 2026" di bawah; migration `20261205090000` **sudah di
+produksi**, tercatat sebagai versi `20261205084300`).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
@@ -50,9 +51,30 @@ Migration `20261205090000_pricing_flex_vouchers_methods_cogs.sql`:
   `unit_reservations.unit_cost`/`cost_total` saat transaksi dibuat. Halaman
   Harga menampilkan kolom HPP/margin; Keuangan site punya kartu Margin
   (hanya `site.revenue`, §20.7).
-- Tes baru `scripts/test-pricing.js` (46 lulus). Tes lama yang selectornya
-  basi sejak `SearchSelect` (walk-in-sales, folio, front-office-booking)
-  diperbarui.
+- **Produksi**: md5 (`prosrc`) tujuh fungsi uang yang diganti/dibungkus
+  dicocokkan dengan repo sebelum `apply_migration` — identik. Sesudahnya:
+  `site_vouchers` RLS on, tanpa grant anon/authenticated (tabel maupun
+  fungsi), satu versi per fungsi, md5 sama dengan lokal. Saat diterapkan:
+  23 membership, 0 booking ber-membership, 0 penjualan lepas — perubahan
+  `membership_usage` tidak mengubah angka yang sudah ada.
+- Urutan di aksi pembayaran: penjaga akses **lalu** validasi metode bayar
+  (kalau terbalik, `test-site-isolation` menangkapnya: rekaman site lain
+  dijawab "Pilih metode bayar" alih-alih "Not found.").
+- Tes: `test-pricing` baru (46/0). Lulus: site-isolation 1862/0, admin-nav
+  3735/0, staff-permissions 613/0, folio 42/0, walk-in-sales 29/0,
+  front-office-booking 72/0, memberships-and-events 47/0, bundles 22/0,
+  unit-reservations, membership-ledger. Tes lama yang selectornya basi sejak
+  `SearchSelect` (walk-in-sales, folio, front-office-booking) diperbarui;
+  label "HPP konsumsi" di halaman booking kini "HPP" (termasuk HPP unit).
+- **Masih rusak, bukan dari perubahan ini** (selector/fixture basi):
+  `test-member-groups` (`select[name=group_id]` nonaktif sampai "Edit info
+  member", PR #37), `test-members-ui` (form paket pindah ke Harga),
+  `test-coworking-admin` (fixture tak idempoten, lihat Berikutnya #5).
+  Pelunasan grup dengan metode bayar belum teruji lewat UI — hanya lewat
+  RPC yang sama dengan pelunasan membership tunggal.
+- Lokal: sesudah `supabase db reset`, jalankan `scripts/seed-test-admin.js`;
+  kalau `admin@verihome.id` sudah dibuat tes lain, passwordnya tidak ikut
+  di-set, dan suite UI gagal login ("Invalid login credentials").
 
 ### Sesi 3 Des 2026 (permintaan owner) — PR #37
 
