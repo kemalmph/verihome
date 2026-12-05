@@ -233,6 +233,62 @@ export async function postFolioMembershipMonths(): Promise<StepResult> {
   return r;
 }
 
+// ── 2f. Monthly folio statements by email ───────────────────────────────────
+//
+// Owner, 5 Dec 2026: each folio with a balance owed gets its statement by
+// email once a month (20261207100000). Runs on the first seven days of the
+// month (Jakarta) so a failed send — provider down, no key — is retried the
+// next morning; folio_statement_sends_auto_once lets only one through per
+// folio per month. After postFolioMembershipMonths, so last month's served
+// membership months are already on the statement.
+export const STATEMENT_DAYS = 7;
+
+export async function sendMonthlyFolioStatements(): Promise<StepResult> {
+  const r = empty("send-folio-statements");
+  const { emailStatement, jakartaToday, monthlyWindow } = await import("@/lib/coworking/folio-statements");
+  const today = jakartaToday();
+  if (Number(today.slice(8, 10)) > STATEMENT_DAYS) {
+    r.notes = { skipped: `only on days 1-${STATEMENT_DAYS} of the month` };
+    return r;
+  }
+  const admin = createAdminClient();
+  const { data: sites, error: se } = await admin.from("sites").select("id").eq("folio_statement_auto", true);
+  if (se) { r.failed = 1; r.errors.push({ id: "-", error: se.message }); return r; }
+  const ids = (sites ?? []).map((s) => s.id as string);
+  if (!ids.length) return r;
+
+  const { data: charges, error } = await admin.from("folio_charges")
+    .select("site_id, site_member_id, group_id, amount, paid_amount, adjusted_amount")
+    .in("site_id", ids).eq("status", "open");
+  if (error) { r.failed = 1; r.errors.push({ id: "-", error: error.message }); return r; }
+
+  const owed = new Map<string, { siteId: string; kind: "member" | "group"; id: string; owed: number }>();
+  for (const c of charges ?? []) {
+    const kind = c.site_member_id ? "member" : "group";
+    const id = (c.site_member_id ?? c.group_id) as string;
+    const k = `${c.site_id}|${kind}|${id}`;
+    const a = owed.get(k) ?? { siteId: c.site_id as string, kind, id, owed: 0 };
+    a.owed += Number(c.amount) - Number(c.paid_amount) - Number(c.adjusted_amount);
+    owed.set(k, a);
+  }
+
+  const w = monthlyWindow(today);
+  const skipped: Record<string, number> = {};
+  for (const f of owed.values()) {
+    if (f.owed <= 0) continue;
+    r.candidates++;
+    const res = await emailStatement({
+      siteId: f.siteId, holder: { kind: f.kind, id: f.id },
+      from: w.from, to: w.to, trigger: "auto", periodMonth: w.periodMonth,
+    });
+    if (res.ok) r.succeeded++;
+    else if ("skipped" in res && res.skipped) skipped[res.error] = (skipped[res.error] ?? 0) + 1;
+    else { r.failed++; r.errors.push({ id: `${f.kind}:${f.id}`, error: res.error }); }
+  }
+  if (Object.keys(skipped).length) r.notes = { skipped };
+  return r;
+}
+
 // ── 3. Reminders ────────────────────────────────────────────────────────────
 export async function sendDueReminders(): Promise<StepResult> {
   const admin = createAdminClient();
@@ -312,6 +368,7 @@ export const DAILY_STEPS = [
   recogniseReservationPeriods,
   recogniseMembershipPeriods,
   postFolioMembershipMonths,
+  sendMonthlyFolioStatements,
   sendDueReminders,
   expireLapsedCredits,
 ] as const;

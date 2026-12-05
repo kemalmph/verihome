@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   createMemberGroup, updateMemberGroup, setMembersGroup, createGroupMemberships,
   renewGroupMemberships, setGroupMembershipsStatus, settleGroupMemberships,
-  type MemberGroupRow,
+  chargeGroupMembershipsToFolio, type MemberGroupRow,
 } from "@/lib/actions/member-group-actions";
 import type { PlanRow } from "@/lib/actions/membership-actions";
 import { MEMBERSHIP_STATUS_LABEL, PAYMENT_STATUSES } from "@/lib/coworking/taxonomy";
@@ -198,7 +198,9 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
     const res = await createGroupMemberships(siteId, groupId, fd);
     setBusy(false);
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
-    setMsg({ kind: "ok", text: `${res.created} membership dibuat, ditagihkan ke grup (belum lunas).` });
+    setMsg({ kind: "ok", text: res.on_folio
+      ? `${res.created} membership dibuat dan ditagihkan ke folio grup (aktif; tiap bulan diposting saat dijalani).`
+      : `${res.created} membership dibuat, ditagihkan ke grup (belum lunas).` });
     done();
   }
 
@@ -245,6 +247,13 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
               <select name="status" defaultValue="pending" className={inputCls}>
                 <option value="pending">Menunggu</option>
                 <option value="active">Aktif</option>
+              </select>
+            </Field>
+            <Field label="Pembayaran" className="sm:col-span-2"
+              hint="Folio grup: semua membership langsung aktif dan tiap bulannya masuk tagihan perusahaan (dicek ke batas kredit grup).">
+              <select name="folio" defaultValue="" className={inputCls}>
+                <option value="">Bayar langsung (dicatat lunas oleh keuangan)</option>
+                <option value="group">Tagihkan ke folio grup (bayar belakangan)</option>
               </select>
             </Field>
             <Field label="Catatan" className="sm:col-span-2"><textarea name="notes" rows={2} className={areaCls} /></Field>
@@ -376,6 +385,9 @@ export interface GroupMembershipLine {
   price: number;
   status: string;
   payment_status: string;
+  /** Already charged to a folio (paid through it, not marked paid here). */
+  on_folio: boolean;  /** Unpaid, pending/active, not on a folio, priced: can go to the group folio. Computed on the server, so it holds when payment_status is hidden. */
+  folio_chargeable: boolean;
 }
 
 export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBilling, methods = [] }: {
@@ -394,7 +406,10 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
   const [method, setMethod] = useState(methods[0] ?? "");
   const [, startTransition] = useTransition();
   const selected = rows.filter((r) => s.has(r.id));
-  const selectedUnpaid = selected.filter((r) => r.payment_status !== "paid" && r.status !== "cancelled");
+  const selectedUnpaid = selected.filter((r) => r.payment_status !== "paid" && r.status !== "cancelled" && !r.on_folio);
+  // Chargeable to the group folio: unpaid, not cancelled or expired, not there yet, with a price.
+  const selectedForFolio = selected.filter((r) => r.folio_chargeable);
+  const folioTotal = selectedForFolio.reduce((a, r) => a + r.price, 0);
   const total = selectedUnpaid.reduce((a, r) => a + r.price, 0);
   const canSelect = canStatus || canBilling;
 
@@ -405,6 +420,16 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
     setBusy(false);
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
     setMsg({ kind: "ok", text: `${res.changed} membership → ${MEMBERSHIP_STATUS_LABEL[to]}.` });
+    s.clear(); startTransition(() => router.refresh());
+  }
+  async function toFolio() {
+    const skipped = selected.length - selectedForFolio.length;
+    if (!confirm(`Tagihkan ${selectedForFolio.length} membership ke folio grup? Semua langsung aktif; tiap bulannya menjadi tagihan perusahaan.${skipped ? ` ${skipped} yang lunas, dibatalkan, atau sudah di folio tidak ikut.` : ""}`)) return;
+    setMsg(null); setBusy(true);
+    const res = await chargeGroupMembershipsToFolio(siteId, groupId, selectedForFolio.map((r) => r.id));
+    setBusy(false);
+    if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
+    setMsg({ kind: "ok", text: `${res.charged} membership ditagihkan ke folio grup.` });
     s.clear(); startTransition(() => router.refresh());
   }
   async function settle() {
@@ -429,6 +454,11 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
             <span className="text-xs text-ink-3 self-center mr-1">{s.sel.length} dipilih</span>
             {canStatus && <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={() => status("active")}>Aktifkan</button>}
             {canStatus && <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={() => status("cancelled")}>Batalkan</button>}
+            {canStatus && (
+              <button type="button" className={smallBtn} disabled={!selectedForFolio.length || busy} onClick={toFolio}>
+                Tagihkan ke folio grup{selectedForFolio.length ? ` (${rupiah(folioTotal)})` : ""}
+              </button>
+            )}
             {canBilling && (
               <PaymentMethodSelect methods={methods} value={method} onChange={setMethod} label={null} className="w-36" />
             )}
@@ -471,9 +501,15 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
                   <td className="px-4 py-3 text-ink-2">{r.plan ?? "—"}</td>
                   <td className="px-4 py-3 text-ink-2 whitespace-nowrap">{tgl(r.starts_on)} – {tgl(r.ends_on)}</td>
                   <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap text-ink-2">{rupiah(r.price)}</td>
-                  <td className="px-4 py-3 text-ink-2">{MEMBERSHIP_STATUS_LABEL[r.status] ?? r.status}</td>
+                  <td className="px-4 py-3 text-ink-2">
+                    {MEMBERSHIP_STATUS_LABEL[r.status] ?? r.status}
+                    {!canBilling && r.on_folio && <span className="ml-2 text-xs rounded-full bg-brand-soft text-brand-ink px-2 py-0.5 font-semibold" data-on-folio>Di folio</span>}
+                  </td>
                   {canBilling && (
-                    <td className={`px-4 py-3 ${r.payment_status === "paid" ? "text-success-ink font-semibold" : "text-ink-2"}`}>{payLabel(r.payment_status)}</td>
+                    <td className={`px-4 py-3 ${r.payment_status === "paid" ? "text-success-ink font-semibold" : "text-ink-2"}`}>
+                      {payLabel(r.payment_status)}
+                      {r.on_folio && <span className="ml-2 text-xs rounded-full bg-brand-soft text-brand-ink px-2 py-0.5 font-semibold" data-on-folio>Di folio</span>}
+                    </td>
                   )}
                 </tr>
               ))}

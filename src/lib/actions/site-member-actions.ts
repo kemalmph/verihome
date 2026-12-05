@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
+import { findOrCreateMemberUser } from "@/lib/coworking/member-user";
 
 /**
  * Site members: a Cosystem user who is a member of one site
@@ -221,43 +222,9 @@ export async function addSiteMember(siteId: string, fd: FormData) {
     const joined_on = txt(fd, "joined_on") ?? jakartaToday();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(joined_on)) return { error: "Tanggal bergabung tidak valid." };
 
-    // public.users carries the email (handle_new_user copies it), and
-    // service_role cannot read auth.users (§19.21).
-    const { data: existing } = await admin
-      .from("users").select("id, name, phone_whatsapp")
-      // Case-insensitive equality: ilike with the pattern characters escaped,
-      // so "a_b@x.id" cannot match "axb@x.id".
-      .ilike("email", email.replace(/[\\%_]/g, (c) => `\\${c}`))
-      .limit(2);
-    if ((existing ?? []).length > 1) {
-      return { error: "Ada lebih dari satu akun dengan email ini. Hubungi admin Cosystem." };
-    }
-
-    let userId: string;
-    let created = false;
-    if (existing && existing.length === 1) {
-      userId = existing[0].id as string;
-      // Fill blanks only. An existing person's profile is theirs; we do not
-      // overwrite a name they chose with what the front desk typed.
-      const patch: Record<string, string> = {};
-      if (!existing[0].name) patch.name = name;
-      if (!existing[0].phone_whatsapp && phone) patch.phone_whatsapp = phone;
-      if (Object.keys(patch).length) await admin.from("users").update(patch).eq("id", userId);
-    } else {
-      const { data: au, error: authErr } = await admin.auth.admin.createUser({
-        email,
-        email_confirm: false,
-        user_metadata: { full_name: name },
-      });
-      if (authErr || !au?.user) return { error: authErr?.message ?? "Akun tidak bisa dibuat." };
-      userId = au.user.id;
-      created = true;
-      // handle_new_user made the row; upsert in case the trigger is late or gone.
-      await admin.from("users").upsert(
-        { id: userId, name, email, phone_whatsapp: phone },
-        { onConflict: "id" },
-      );
-    }
+    const who = await findOrCreateMemberUser(admin, { name, email, phone });
+    if ("error" in who) return { error: who.error };
+    const { userId, created } = who;
 
     const { data: sm, error } = await admin
       .from("site_members")

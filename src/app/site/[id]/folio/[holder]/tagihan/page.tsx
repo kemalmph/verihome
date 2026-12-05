@@ -5,14 +5,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getFolioStatement, type FolioHolder } from "@/lib/actions/folio-actions";
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
+import { StatementSheet } from "@/components/folio/StatementSheet";
+import { hasSitePermission } from "@/lib/auth/site-permissions";
+import { listStatementSends } from "@/lib/actions/statement-actions";
+import { statementContact } from "@/lib/coworking/folio-statements";
+import { SendStatement } from "./SendStatement";
 
 export const dynamic = "force-dynamic";
 
-const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
-const tgl = (ymd: string) =>
-  new Date(`${ymd}T00:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const KIND: Record<string, string> = { charge: "Tagihan", payment: "Pembayaran", correction: "Koreksi", refund: "Refund" };
 
 /**
  * A folio statement to print or save as PDF and send to the member or the
@@ -39,6 +40,11 @@ export default async function FolioStatementPage({ params, searchParams }: {
   if (!st) notFound();
   const { data: site } = await createAdminClient().from("sites").select("name, slug, address").eq("id", access.siteId).single();
   const back = `/site/${site!.slug}/folio/${raw}`;
+  // Sending is billing (site.billing); the desk can print, not send.
+  const canSend = hasSitePermission(access.perms, "site.billing");
+  const [contact, history] = canSend
+    ? await Promise.all([statementContact(access.siteId, holder), listStatementSends(access.siteId, holder)])
+    : [null, []];
 
   return (
     <main className="min-h-screen bg-canvas print:bg-white py-8 px-4">
@@ -57,83 +63,12 @@ export default async function FolioStatementPage({ params, searchParams }: {
         </form>
       </div>
 
-      <article className="print-sheet max-w-3xl mx-auto bg-white border border-line rounded-2xl p-8 text-ink" data-statement>
-        <header className="flex flex-wrap justify-between gap-6 border-b border-line pb-5 mb-6">
-          <div>
-            <p className="text-xl font-extrabold tracking-[-0.03em]">{site!.name}</p>
-            {site!.address && <p className="text-sm text-ink-3 max-w-xs">{site!.address}</p>}
-          </div>
-          <div className="text-right">
-            <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-brand-ink">Tagihan folio</p>
-            <p className="text-sm text-ink-2">{tgl(from)} – {tgl(to)}</p>
-            <p className="text-xs text-ink-3">Dicetak {tgl(today)}</p>
-          </div>
-        </header>
+      {canSend && contact && (
+        <SendStatement siteId={access.siteId} holder={holder} from={from} to={to}
+          email={contact.email} phone={contact.phone} history={history} />
+      )}
 
-        <section className="mb-6">
-          <p className="text-xs text-ink-3">Kepada</p>
-          <p className="text-lg font-bold">{st.folio.sub && holder.kind === "group" ? st.folio.sub : st.folio.name}</p>
-          {holder.kind === "group" && st.folio.sub && <p className="text-sm text-ink-3">{st.folio.name}</p>}
-          {holder.kind === "member" && st.folio.sub && <p className="text-sm text-ink-3">{st.folio.sub}</p>}
-        </section>
-
-        <table className="w-full text-sm mb-6">
-          <thead>
-            <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-3">
-              <th className="py-2 pr-3 font-semibold">Tanggal</th>
-              <th className="py-2 pr-3 font-semibold">Keterangan</th>
-              <th className="py-2 pl-3 font-semibold text-right">Jumlah</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-b border-line">
-              <td className="py-2 pr-3 text-ink-2 whitespace-nowrap">{tgl(from)}</td>
-              <td className="py-2 pr-3 font-medium">Saldo awal</td>
-              <td className="py-2 pl-3 text-right tabular-nums font-medium whitespace-nowrap">{rupiah(st.opening)}</td>
-            </tr>
-            {st.lines.length === 0 && (
-              <tr><td colSpan={3} className="py-4 text-center text-ink-3">Tidak ada transaksi pada periode ini.</td></tr>
-            )}
-            {st.lines.map((l, i) => (
-              <tr key={i} className="border-b border-line" data-statement-line={l.kind}>
-                <td className="py-2 pr-3 text-ink-2 whitespace-nowrap align-top">{tgl(l.date)}</td>
-                <td className="py-2 pr-3 align-top">
-                  <span className="text-xs text-ink-3">{KIND[l.kind]}</span> {l.description}
-                  {l.kind === "refund" && <span className="block text-xs text-ink-3">Uang dikembalikan; tidak mengubah saldo.</span>}
-                </td>
-                <td className="py-2 pl-3 text-right tabular-nums whitespace-nowrap align-top">
-                  {l.effect < 0 ? `−${rupiah(-l.effect)}` : l.effect > 0 ? rupiah(l.effect) : `(${rupiah(l.amount)})`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={2} className="pt-3 pr-3 font-bold">Saldo akhir — harus dibayar</td>
-              <td className="pt-3 pl-3 text-right tabular-nums text-lg font-extrabold whitespace-nowrap" data-statement-closing>{rupiah(st.closing)}</td>
-            </tr>
-          </tfoot>
-        </table>
-
-        {st.upcoming.length > 0 && (
-          <section className="mb-6">
-            <p className="text-sm font-semibold mb-1">Akan ditagihkan</p>
-            <p className="text-xs text-ink-3 mb-2">Booking yang belum dipakai dan bulan membership yang belum dijalani. Belum termasuk saldo di atas.</p>
-            <ul className="text-sm divide-y divide-line">
-              {st.upcoming.map((u, i) => (
-                <li key={i} className="py-1.5 flex justify-between gap-3">
-                  <span className="text-ink-2">{u.description}</span>
-                  <span className="tabular-nums whitespace-nowrap">{rupiah(u.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <footer className="border-t border-line pt-4 text-xs text-ink-3">
-          Mohon lakukan pembayaran sebesar saldo akhir dan sertakan nama {holder.kind === "group" ? "perusahaan" : "member"} pada keterangan transfer.
-        </footer>
-      </article>
+      <StatementSheet site={site!} st={st} holder={holder} from={from} to={to} today={today} />
     </main>
   );
 }

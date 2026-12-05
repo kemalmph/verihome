@@ -241,11 +241,86 @@ export async function createGroupMemberships(siteId: string, groupId: string, fd
       contract_ref: null,
       notes: txt(fd, "notes"),
     }));
-    const { error } = await admin.from("memberships").insert(rows);
+    // Pay later on the company folio (owner, 5 Dec 2026): checked before
+    // anything is written.
+    const toFolio = txt(fd, "folio") === "group";
+    if (toFolio) {
+      const blocked = await folioBlocked(siteId);
+      if (blocked) return { error: blocked };
+    }
+
+    const { data: created, error } = await admin.from("memberships").insert(rows).select("id");
     if (error) return { error: error.message };
 
+    if (toFolio) {
+      const made = (created ?? []).map((r) => r.id as string);
+      const { error: fe } = await admin.rpc("charge_group_memberships_to_folio", {
+        p_group_id: g.id, p_membership_ids: made, p_actor: null,
+      });
+      if (fe) {
+        // Nothing was charged (one transaction); the new rows go with it, so
+        // the batch is all or nothing.
+        await admin.from("memberships").delete().in("id", made);
+        return { error: await explainGroupFolioError(fe) };
+      }
+    }
+
     revalidatePath(`/site/${siteId}/members`);
-    return { success: true as const, created: rows.length };
+    return { success: true as const, created: rows.length, on_folio: toFolio };
+  });
+}
+
+/** Folio charging is refused on a third-party site until revenue share is decided (§20.7). */
+async function folioBlocked(siteId: string) {
+  const { data: own } = await createAdminClient().from("sites").select("owner_id").eq("id", siteId).maybeSingle();
+  return own?.owner_id
+    ? "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan."
+    : null;
+}
+
+async function explainGroupFolioError(e: { message: string; details?: string | null }) {
+  if (/membership_not_found/.test(e.message)) return "Not found.";
+  if (/nothing_selected/.test(e.message)) return "Pilih membership yang ditagihkan ke folio.";
+  if (/not_chargeable/.test(e.message)) {
+    return `Membership ${e.details ?? ""} tidak bisa ditagihkan ke folio: sudah lunas, dibatalkan, atau berakhir.`.replace("  ", " ");
+  }
+  if (/nothing_to_pay/.test(e.message)) return `Membership ${e.details ?? ""} berharga Rp0; tidak ada yang ditagihkan.`.replace("  ", " ");
+  const { explainFolioError } = await import("@/lib/actions/folio-actions");
+  const text = await explainFolioError(e.message);
+  return e.details && !/batas kredit|tidak aktif|Not found/.test(text) ? `${e.details}: ${text}` : text;
+}
+
+/**
+ * Put many of the group's unpaid memberships on the GROUP's folio at once —
+ * all of them or none (charge_group_memberships_to_folio). Each month becomes
+ * a pending charge, counted against the group's credit limit, posted as it
+ * is served; the memberships become active. Until now this was one membership
+ * at a time from each member's profile. site.members, like charging one.
+ */
+export async function chargeGroupMembershipsToFolio(siteId: string, groupId: string, membershipIds: string[]) {
+  return siteGuard(async () => {
+    const access = await requireSiteAccess(siteId, "site.members");
+    const g = await siteGroup(siteId, groupId);
+    if (!g) return { error: "Not found." };
+    const list = [...new Set((membershipIds ?? []).map(String).filter(looksLikeUuid))];
+    if (list.length === 0) return { error: "Pilih membership yang ditagihkan ke folio." };
+    if (list.length > MAX_BATCH) return { error: `Paling banyak ${MAX_BATCH} membership sekali proses.` };
+    // Another site's or another group's membership is not-found, before any
+    // other answer (the database checks again).
+    const admin = createAdminClient();
+    const { data: own } = await admin.from("memberships").select("id")
+      .eq("site_id", siteId).eq("group_id", g.id).in("id", list);
+    if ((own?.length ?? 0) !== list.length) return { error: "Not found." };
+    if (g.status !== "active") return { error: "Grup ini diarsipkan. Folionya tidak menerima tagihan baru." };
+    const blocked = await folioBlocked(siteId);
+    if (blocked) return { error: blocked };
+    const { data: n, error } = await admin.rpc("charge_group_memberships_to_folio", {
+      p_group_id: g.id, p_membership_ids: list, p_actor: access.actor.userId,
+    });
+    if (error) return { error: await explainGroupFolioError(error) };
+    revalidatePath(`/site/${siteId}/members`);
+    revalidatePath(`/site/${siteId}/folio`);
+    return { success: true as const, charged: Number(n) };
   });
 }
 

@@ -4,6 +4,8 @@ import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listFolios } from "@/lib/actions/folio-actions";
+import { getFolioStatementAuto } from "@/lib/actions/statement-actions";
+import { AutoStatementToggle } from "./AutoStatementToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,8 @@ export default async function FoliosPage({ params }: { params: Promise<{ id: str
   const base = `/site/${site!.slug}`;
   const owed = folios.reduce((n, f) => n + f.owed, 0);
   const pending = folios.reduce((n, f) => n + f.pending, 0);
+  const canBilling = hasSitePermission(access.perms, "site.billing");
+  const auto = canBilling ? await getFolioStatementAuto(access.siteId) : null;
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -36,6 +40,7 @@ export default async function FoliosPage({ params }: { params: Promise<{ id: str
             Tagihan bayar-belakangan per member dan per perusahaan. Terutang {rupiah(owed)} · tertunda {rupiah(pending)}.
           </p>
         </header>
+        {auto !== null && <AutoStatementToggle siteId={access.siteId} initial={auto} />}
         <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden">
           {folios.length === 0 ? (
             <p className="p-8 text-center text-sm text-ink-3">Tidak ada folio dengan saldo.</p>

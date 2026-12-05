@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listMemberships, listPlans, type MembershipRow } from "@/lib/actions/membership-actions";
 import { getSiteMember } from "@/lib/actions/site-member-actions";
 import { listMemberGroups } from "@/lib/actions/member-group-actions";
+import { memberApplications } from "@/lib/actions/member-form-actions";
 import { MEMBERSHIP_STATUS_LABEL } from "@/lib/coworking/taxonomy";
 import { EditMemberForm, MembershipControls, NewMembershipForm, StatusChip } from "../MemberForms";
 
@@ -36,9 +37,11 @@ export default async function SiteMemberPage({ params, searchParams }: {
   const member = await getSiteMember(site.id, memberId);
   if (!member) notFound();
 
-  const [memberships, plans, groups] = await Promise.all([
+  const [memberships, plans, groups, applications] = await Promise.all([
     listMemberships(site.id, member.id), listPlans(site.id), listMemberGroups(site.id),
+    memberApplications(site.id, member.id),
   ]);
+  const formAnswers = applications.filter((a) => a.answers.length > 0);
   const base = `/site/${site.slug}/members`;
 
   return (
@@ -84,6 +87,23 @@ export default async function SiteMemberPage({ params, searchParams }: {
               {" "}— membership grup dibuat dan diperpanjang dari halaman grup.
             </p>
           )}
+          {/* What they answered on the site's signup form (20261207090000). */}
+          {formAnswers.map((a) => (
+            <div key={a.id} className="mt-5 border-t border-line pt-4" data-form-answers>
+              <p className="text-sm font-semibold text-ink">Data formulir: {a.form_title}</p>
+              <p className="text-xs text-ink-3 mb-2">
+                Diisi sendiri lewat formulir pendaftaran, {new Date(a.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}.
+              </p>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                {a.answers.map((x) => (
+                  <div key={x.id} className="min-w-0">
+                    <dt className="text-xs text-ink-3">{x.label}</dt>
+                    <dd className="text-ink-2 break-words whitespace-pre-line">{x.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
         </section>
 
         <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6">
