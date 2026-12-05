@@ -7,11 +7,19 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-05 · branch kerja
 `claude/keen-volta-b4pgsy` (harga: Flex, diskon/voucher, metode bayar, HPP —
 lihat "Sesi 5 Des 2026" di bawah; migration `20261205090000` **sudah di
-produksi**, tercatat sebagai versi `20261205084300`; **PR #39**).
+produksi**, tercatat sebagai versi `20261205084300`; **PR #39**; System
+Reference versi 43).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
 ### Sesi 5 Des 2026 (permintaan owner) — harga, diskon, metode bayar, HPP — PR #39
+
+System Reference diperbarui ke versi 43 atas permintaan owner (setelah merge
+PR #39): masthead, §2 (`site_vouchers`, kolom harga, baris RLS), §13
+(*Discounts are netted, methods are labels, cost is never posted*, total
+penjualan lepas neto), lede §20, §20.7 (HPP & margin), §21 (*Prices,
+discounts, payment methods and cost*, dua baris tabel front desk, catatan di
+Members only, Member groups, menu Finance & Prices), footer.
 
 Permintaan owner: paket Flex x hari/bulan, diskon & voucher, variasi sistem
 pembayaran, HPP di harga unit/paket supaya margin terlihat. Keputusan owner
