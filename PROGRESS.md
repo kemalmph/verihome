@@ -7,11 +7,11 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-05 · branch kerja
 `claude/keen-volta-b4pgsy` (harga: Flex, diskon/voucher, metode bayar, HPP —
 lihat "Sesi 5 Des 2026" di bawah; migration `20261205090000` **sudah di
-produksi**, tercatat sebagai versi `20261205084300`).
+produksi**, tercatat sebagai versi `20261205084300`; **PR #39**).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 5 Des 2026 (permintaan owner) — harga, diskon, metode bayar, HPP
+### Sesi 5 Des 2026 (permintaan owner) — harga, diskon, metode bayar, HPP — PR #39
 
 Permintaan owner: paket Flex x hari/bulan, diskon & voucher, variasi sistem
 pembayaran, HPP di harga unit/paket supaya margin terlihat. Keputusan owner
