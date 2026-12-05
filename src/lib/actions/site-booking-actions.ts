@@ -7,6 +7,7 @@ import { explainFolioError } from "@/lib/actions/folio-actions";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
 import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
+import { splitByWeight } from "@/lib/coworking/bundle-cost";
 
 /**
  * Front-office booking: a meeting room, a studio or a day at a hot desk,
@@ -84,34 +85,194 @@ function addHours(hhmm: string, hours: number): string | null {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+type Admin = ReturnType<typeof createAdminClient>;
+
+/**
+ * Pay later on a member folio (20261202090000): the member's own, or their
+ * group's. Needs a member linked to an account; refused at a site run for
+ * someone else.
+ */
+async function resolveFolio(
+  admin: Admin, folio: string | null, membershipId: string | null, siteId: string,
+): Promise<{ folioMember: string | null; folioGroup: string | null } | { error: string }> {
+  if (!folio) return { folioMember: null, folioGroup: null };
+  if (folio !== "member" && folio !== "group") return { error: "Folio tidak dikenal." };
+  if (!membershipId) return { error: "Pilih member untuk ditagihkan ke folio." };
+  const { data: ms } = await admin.from("memberships").select("site_member_id, site_id").eq("id", membershipId).maybeSingle();
+  if (!ms || ms.site_id !== siteId || !ms.site_member_id) {
+    return { error: "Membership ini belum terhubung ke akun member, jadi belum punya folio." };
+  }
+  const folioMember = ms.site_member_id as string;
+  let folioGroup: string | null = null;
+  if (folio === "group") {
+    const { data: sm } = await admin.from("site_members").select("group_id").eq("id", folioMember).maybeSingle();
+    if (!sm?.group_id) return { error: "Member ini tidak tergabung dalam grup." };
+    folioGroup = sm.group_id as string;
+  }
+  const { data: own } = await admin.from("sites").select("owner_id").eq("id", siteId).maybeSingle();
+  if (own?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
+  return { folioMember, folioGroup };
+}
+
+/**
+ * A bundle with units (20261206090000; owner's choice "jadwal per unit"):
+ * one booking per unit, each at the time the desk gives it —
+ * slot_date_<unit id> and, for an hourly unit, slot_time_<unit id>; the end
+ * follows from the unit's length in the bundle.
+ *
+ * The bundle price (× seats when every unit is shared) is split over the
+ * bookings by each unit's normal price for its length; a voucher or manual
+ * discount comes off the whole and is split the same way, as is the extra
+ * cost. No quota and no member discount: the bundle is its own price.
+ * create_bundle_bookings writes them all in one transaction, so one unit
+ * taken refuses the whole bundle.
+ */
+async function createBundleBooking(siteId: string, bundleId: string, fd: FormData) {
+  const access = await requireRecordAccess("bundle", bundleId, "site.reservations", siteId);
+  const admin = createAdminClient();
+  const [{ data: b }, { data: site }] = await Promise.all([
+    admin.from("site_bundles")
+      .select(
+        "id, name, price, status, extra_cost, " +
+        "site_bundle_items(qty, items(id, name, cost_price)), " +
+        "site_bundle_units(qty, sort, lettable_units(id, name, unit_type, letting_mode, status, exclusive_use, capacity, price, requires_membership))",
+      )
+      .eq("id", bundleId).eq("site_id", access.siteId).maybeSingle(),
+    admin.from("sites").select("id, slug, opening_time, closing_time").eq("id", access.siteId).maybeSingle(),
+  ]);
+  type U = { id: string; name: string; unit_type: string; letting_mode: string; status: string; exclusive_use: boolean; capacity: number; price: number | null; requires_membership: boolean };
+  type Raw = {
+    id: string; name: string; price: number; status: string; extra_cost: number;
+    site_bundle_items: { qty: number; items: unknown }[] | null;
+    site_bundle_units: { qty: number; sort: number; lettable_units: unknown }[] | null;
+  };
+  const bundle = b as unknown as Raw | null;
+  if (!bundle || !site || bundle.status !== "active") return { error: "Paket ini sudah tidak dijual." };
+  const one = <T,>(v: unknown) => (Array.isArray(v) ? v[0] : v) as T;
+  const parts = [...(bundle.site_bundle_units ?? [])].sort((a, z) => a.sort - z.sort)
+    .map((r) => ({ qty: Number(r.qty), unit: one<U>(r.lettable_units) }));
+  if (parts.length === 0) return { error: `${bundle.name} tidak berisi unit. Jual lewat penjualan barang & jasa.` };
+
+  for (const { unit } of parts) {
+    if (unit.status !== "available") return { error: `${unit.name} sedang tidak bisa disewakan.` };
+    if (unit.price === null) return { error: `${unit.name} belum punya harga. Isi harganya dulu di halaman site.` };
+  }
+
+  const membershipId = txt(fd, "membership_id");
+  const membersOnly = parts.find((p) => p.unit.requires_membership);
+  if (membersOnly && !membershipId) {
+    return { error: `${membersOnly.unit.name} khusus member. Pilih member, atau daftarkan dulu di halaman Member.` };
+  }
+  const tenantName = txt(fd, "tenant_name");
+  if (!tenantName && !membershipId) return { error: "Nama pemesan harus diisi." };
+  const folio = txt(fd, "folio");
+  const fol = await resolveFolio(admin, folio, membershipId, access.siteId);
+  if ("error" in fol) return { error: fol.error };
+
+  // Several copies of the bundle only when every unit is shared (a desk
+  // area): an exclusive room holds one party whatever the count.
+  const allShared = parts.every((p) => !p.unit.exclusive_use);
+  const n = allShared ? parseInt(((fd.get("seats") as string) ?? "1"), 10) : 1;
+  if (!Number.isInteger(n) || n < 1) return { error: "Jumlah kursi minimal 1." };
+  for (const { unit } of parts) {
+    if (!unit.exclusive_use && n > Number(unit.capacity)) return { error: `${unit.name} hanya punya ${unit.capacity} kursi.` };
+  }
+
+  const open = (site.opening_time as string | null)?.slice(0, 5) ?? null;
+  const close = (site.closing_time as string | null)?.slice(0, 5) ?? null;
+  const slots: { unit_id: string; starts_at: string; ends_at: string; seats: number; weight: number }[] = [];
+  for (const { unit, qty } of parts) {
+    const date = txt(fd, `slot_date_${unit.id}`);
+    if (!date || !DATE.test(date)) return { error: `Isi tanggal untuk ${unit.name}.` };
+    let startsAt: string;
+    let endsAt: string;
+    if (unit.letting_mode === "hourly") {
+      const from = txt(fd, `slot_time_${unit.id}`);
+      if (!from || !TIME.test(from)) return { error: `Isi jam mulai untuk ${unit.name}.` };
+      const to = addHours(from, qty);
+      if (!to) return { error: `${unit.name} melewati tengah malam. Mulai lebih awal.` };
+      if (open && close && (from < open || to > close)) {
+        return { error: `${unit.name} di luar jam operasional site (${open}–${close}).` };
+      }
+      startsAt = jakarta(date, from);
+      endsAt = jakarta(date, to);
+    } else {
+      let last = date;
+      for (let i = 1; i < qty; i++) last = nextDay(last);
+      startsAt = jakarta(date, "00:00");
+      endsAt = jakarta(nextDay(last), "00:00");
+    }
+    const seats = unit.exclusive_use ? 1 : n;
+    slots.push({ unit_id: unit.id, starts_at: startsAt, ends_at: endsAt, seats, weight: Number(unit.price) * qty * seats });
+  }
+
+  const gross = Number(bundle.price) * n;
+  const manual = readManualDiscount(fd);
+  if (manual && "error" in manual) return { error: manual.error };
+  const disc = await resolveDiscounts(admin, {
+    siteId: access.siteId,
+    scope: "bookings",
+    base: gross,
+    memberPct: 0,
+    voucherCode: txt(fd, "voucher_code"),
+    manual,
+    canManual: hasSitePermission(access.perms, "site.billing"),
+  });
+  if ("error" in disc) return { error: disc.error };
+
+  const weights = slots.map((s) => s.weight);
+  const prices = splitByWeight(disc.net, weights);
+  const discounts = splitByWeight(disc.discount, weights);
+  const extras = splitByWeight(Math.round(Number(bundle.extra_cost ?? 0) * n), weights);
+  const items = (bundle.site_bundle_items ?? []).map((c) => {
+    const it = one<{ id: string; name: string; cost_price: number }>(c.items);
+    return { item_id: it.id, name: it.name, qty: Number(c.qty) * n, cost_price: Number(it.cost_price), notes: `Paket: ${bundle.name}` };
+  });
+
+  const { data, error } = await admin.rpc("create_bundle_bookings", {
+    p_bundle_id: bundle.id,
+    p_slots: slots.map((s, i) => ({
+      unit_id: s.unit_id, starts_at: s.starts_at, ends_at: s.ends_at, seats: s.seats,
+      total_price: prices[i], discount_amount: discounts[i], extra_cost: extras[i],
+    })),
+    p_tenant_name: tenantName,
+    p_tenant_contact: txt(fd, "tenant_contact"),
+    p_notes: txt(fd, "notes"),
+    p_membership_id: membershipId,
+    p_voucher_id: disc.voucherId,
+    p_discount_note: disc.note,
+    p_items: items,
+    p_folio_member: fol.folioMember,
+    p_folio_group: fol.folioGroup,
+    p_actor: access.actor.userId,
+  });
+  if (error) {
+    const uid = (error.details ?? "").match(/unit:([0-9a-f-]{36})/)?.[1];
+    const name = parts.find((p) => p.unit.id === uid)?.unit.name ?? bundle.name;
+    const msg = explainDiscountError(error.message) ?? (/credit_limit|folio_|already_partly_paid/.test(error.message) ? await explainFolioError(error.message) : null);
+    return { error: msg ?? `${explain(error.message, name)}${parts.length > 1 ? " Paket tidak disimpan; tidak ada unit yang dipesan." : ""}` };
+  }
+
+  const rows = (data ?? []) as { reservation_code: string }[];
+  revalidatePath(`/site/${site.slug}/calendar`);
+  revalidatePath(`/site/${site.slug}/dashboard`);
+  return {
+    success: true as const,
+    code: rows[0]?.reservation_code ?? null,
+    codes: rows.map((r) => r.reservation_code),
+    total: disc.net,
+    pricing: disc.note,
+  };
+}
+
 export async function createSiteReservation(siteId: string, fd: FormData) {
   return siteGuard(async () => {
-    // A bundle with a unit (20261201235000) fixes the unit, the length and
-    // the price; its items are added to the booking as included.
+    // A bundle with units (20261201235000, 20261206090000) is its own path:
+    // one booking per unit, all or none.
     const bundleId = txt(fd, "bundle_id");
-    let bundle: {
-      id: string; name: string; price: number; unit_id: string; unit_qty: number; extra_cost: number;
-      items: { item_id: string; name: string; qty: number; cost_price: number }[];
-    } | null = null;
-    if (bundleId) {
-      const access0 = await requireRecordAccess("bundle", bundleId, "site.reservations", siteId);
-      const { data: b } = await createAdminClient()
-        .from("site_bundles")
-        .select("id, name, price, status, unit_id, unit_qty, extra_cost, site_bundle_items(qty, items(id, name, cost_price))")
-        .eq("id", bundleId).eq("site_id", access0.siteId).maybeSingle();
-      if (!b || b.status !== "active") return { error: "Paket ini sudah tidak dijual." };
-      if (!b.unit_id) return { error: `${b.name} tidak berisi unit. Jual lewat penjualan barang & jasa.` };
-      bundle = {
-        id: b.id, name: b.name, price: Number(b.price), unit_id: b.unit_id, unit_qty: Number(b.unit_qty),
-        extra_cost: Number(b.extra_cost ?? 0),
-        items: ((b.site_bundle_items ?? []) as { qty: number; items: unknown }[]).map((c) => {
-          const it = (Array.isArray(c.items) ? c.items[0] : c.items) as { id: string; name: string; cost_price: number };
-          return { item_id: it.id, name: it.name, qty: Number(c.qty), cost_price: Number(it.cost_price) };
-        }),
-      };
-    }
+    if (bundleId) return createBundleBooking(siteId, bundleId, fd);
 
-    const unitId = bundle?.unit_id ?? txt(fd, "unit_id");
+    const unitId = txt(fd, "unit_id");
     if (!unitId) return { error: "Pilih unit yang dipesan." };
 
     // The unit's site, from the database; siteId from the form must agree.
@@ -148,24 +309,9 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     // Pay later on a member folio (20261202090000): the member's own, or
     // their group's. Needs a member; refused at a site run for someone else.
     const folio = txt(fd, "folio");
-    let folioMember: string | null = null;
-    let folioGroup: string | null = null;
-    if (folio) {
-      if (folio !== "member" && folio !== "group") return { error: "Folio tidak dikenal." };
-      if (!membershipId) return { error: "Pilih member untuk ditagihkan ke folio." };
-      const { data: ms } = await admin.from("memberships").select("site_member_id, site_id").eq("id", membershipId).maybeSingle();
-      if (!ms || ms.site_id !== access.siteId || !ms.site_member_id) {
-        return { error: "Membership ini belum terhubung ke akun member, jadi belum punya folio." };
-      }
-      folioMember = ms.site_member_id as string;
-      if (folio === "group") {
-        const { data: sm } = await admin.from("site_members").select("group_id").eq("id", folioMember).maybeSingle();
-        if (!sm?.group_id) return { error: "Member ini tidak tergabung dalam grup." };
-        folioGroup = sm.group_id as string;
-      }
-      const { data: own } = await admin.from("sites").select("owner_id").eq("id", access.siteId).maybeSingle();
-      if (own?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
-    }
+    const fol = await resolveFolio(admin, folio, membershipId, access.siteId);
+    if ("error" in fol) return { error: fol.error };
+    const { folioMember, folioGroup } = fol;
 
     let startsAt: string;
     let endsAt: string;
@@ -173,8 +319,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     if (unit.letting_mode === "hourly") {
       const date = txt(fd, "date");
       const from = txt(fd, "start_time");
-      const to = bundle ? (from && TIME.test(from) ? addHours(from, bundle.unit_qty) : null) : txt(fd, "end_time");
-      if (bundle && from && TIME.test(from) && !to) return { error: `${bundle.name} melewati tengah malam. Mulai lebih awal.` };
+      const to = txt(fd, "end_time");
       if (!date || !DATE.test(date) || !from || !TIME.test(from) || !to || !TIME.test(to)) {
         return { error: "Isi tanggal, jam mulai, dan jam selesai." };
       }
@@ -192,13 +337,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       endsAt = jakarta(date, to);
     } else {
       const first = txt(fd, "start_date");
-      let last = txt(fd, "end_date") ?? first;
-      if (bundle && first && DATE.test(first)) {
-        // The bundle's days, the first one included.
-        let d = first;
-        for (let i = 1; i < bundle.unit_qty; i++) d = nextDay(d);
-        last = d;
-      }
+      const last = txt(fd, "end_date") ?? first;
       if (!first || !DATE.test(first) || !last || !DATE.test(last)) {
         return { error: "Isi tanggal mulai dan tanggal terakhir." };
       }
@@ -216,8 +355,8 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     }
 
     // ── Price (20261205090000) ──────────────────────────────────────────
-    // Gross as the database would compute it (rate × length × seats), or the
-    // bundle's price per seat. Then, for a member booking without a bundle:
+    // Gross as the database would compute it (rate × length × seats). Then,
+    // for a member booking:
     // the part the month's quota covers is free (Flex: day passes on a daily
     // desk, meeting-room hours on an hourly meeting room), the member
     // discount comes off the rest; then a voucher, then a manual discount.
@@ -225,10 +364,10 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       ? (Date.parse(endsAt) - Date.parse(startsAt)) / 3_600_000
       : Math.ceil((Date.parse(endsAt) - Date.parse(startsAt)) / 86_400_000);
     const rate = Number(unit.price);
-    const gross = bundle ? bundle.price * seats : Math.round(rate * lengthUnits * seats);
+    const gross = Math.round(rate * lengthUnits * seats);
     let passUnits = 0;
     let memberPct = 0;
-    if (membershipId && !bundle) {
+    if (membershipId) {
       const { data: ms } = await admin.from("memberships")
         .select("site_id, discount_pct, day_passes_per_month, meeting_room_hours_per_month")
         .eq("id", membershipId).maybeSingle();
@@ -262,7 +401,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       canManual: hasSitePermission(access.perms, "site.billing"),
     });
     if ("error" in disc) return { error: disc.error };
-    const priced = passUnits > 0 || disc.discount > 0 || !!bundle;
+    const priced = passUnits > 0 || disc.discount > 0;
 
     const { data, error } = await admin.rpc("create_unit_reservation_if_available", {
       p_unit_id: unit.id,
@@ -270,8 +409,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       p_starts_at: startsAt,
       p_ends_at: endsAt,
       p_seats: seats,
-      // A bundle sells at its own price, per seat on a shared unit; any
-      // quota or discount is already off it.
+      // Any quota or discount is already off it.
       p_total_price: priced ? disc.net : null,
       // Held until someone cancels it: nothing expires front-desk bookings,
       // and a timer the operator cannot see would free a room behind them.
@@ -288,13 +426,12 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     // Record what the price was made of. The quota and the voucher are
     // checked again by the database here, under locks (membership_pass_guard,
     // voucher_use_guard); if either refuses, the booking goes back out.
-    if (row?.id && (passUnits > 0 || disc.discount > 0 || (bundle && bundle.extra_cost > 0))) {
+    if (row?.id && (passUnits > 0 || disc.discount > 0)) {
       const { error: pe } = await admin.from("unit_reservations").update({
         pass_units: passUnits,
         discount_amount: disc.discount,
         discount_note: disc.note,
         voucher_id: disc.voucherId,
-        cost_total: Number(row.cost_total ?? 0) + (bundle ? bundle.extra_cost * seats : 0),
       }).eq("id", row.id);
       if (pe) {
         await admin.from("unit_reservations").delete().eq("id", row.id);
@@ -302,20 +439,6 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       }
     }
 
-    if (bundle && row?.reservation_code) {
-      // The booking exists and holds the unit; record which bundle it was and
-      // what came with it. Included lines are free on the bill (the CHECK on
-      // reservation_items says so) and keep their cost for margin.
-      const { data: res } = await admin.from("unit_reservations")
-        .update({ bundle_id: bundle.id }).eq("reservation_code", row.reservation_code).select("id").single();
-      if (res && bundle.items.length) {
-        const { error: ie } = await admin.from("reservation_items").insert(bundle.items.map((c) => ({
-          reservation_id: res.id, item_id: c.item_id, name: c.name, qty: c.qty * seats,
-          cost_price: c.cost_price, sell_price: 0, included: true, notes: `Paket: ${bundle!.name}`,
-        })));
-        if (ie) return { error: `Booking tersimpan (${row.reservation_code}), tapi isi paket gagal dicatat: ${ie.message}` };
-      }
-    }
     // Nothing left to bill (all on the quota or discounted away): no folio line.
     if (folio && row?.reservation_code && disc.net > 0) {
       const { data: res } = await admin.from("unit_reservations").select("id").eq("reservation_code", row.reservation_code).single();

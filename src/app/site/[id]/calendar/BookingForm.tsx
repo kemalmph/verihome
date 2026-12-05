@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { createSiteReservation } from "@/lib/actions/site-booking-actions";
 import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
 import { DiscountFields } from "@/components/forms/DiscountFields";
+import type { BookingBundle } from "@/lib/coworking/bundle-cost";
 
 const inputCls =
   "w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
@@ -51,17 +52,8 @@ export interface BookingMember {
   group_name?: string | null;
 }
 
-/** A bundle with a unit: fixes the unit, the length and the price (20261201235000). */
-export interface BookingBundle {
-  id: string;
-  name: string;
-  price: number;
-  unit_id: string;
-  /** Hours for an hourly unit, days for a daily one. */
-  unit_qty: number;
-  /** "5× Cappuccino, 5× Snack" — shown under the select. */
-  includes: string;
-}
+/** A bundle with units (20261201235000, 20261206090000): fixes the units, their lengths and the price. */
+export type { BookingBundle } from "@/lib/coworking/bundle-cost";
 
 /** Minutes since midnight from "HH:MM"; NaN when unreadable. */
 const minutes = (hhmm: string) => {
@@ -79,7 +71,7 @@ const daysInclusive = (a: string, b: string) =>
  * estimate; the database computes the one that is stored.
  */
 export function NewBookingForm({
-  siteId, siteSlug, units, members, defaultDay, openingTime, closingTime, bundles = [], canManualDiscount = false,
+  siteId, siteSlug, units, members, defaultDay, openingTime, closingTime, bundles: allBundles = [], canManualDiscount = false,
 }: {
   /** site.billing: may give a manual discount; a voucher anyone may use. */
   canManualDiscount?: boolean;
@@ -111,37 +103,42 @@ export function NewBookingForm({
   const [folio, setFolio] = useState<"" | "member" | "group">("");
   const chosen = members.find((m) => m.id === memberId) ?? null;
 
+  // Only bundles whose every unit can be booked here.
+  const byUnit = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
+  const bundles = useMemo(
+    () => allBundles.filter((b) => b.units.every((x) => byUnit.get(x.unit_id)?.price != null)),
+    [allBundles, byUnit],
+  );
   const bundle = bundles.find((b) => b.id === bundleId) ?? null;
-  const unit = units.find((u) => u.id === (bundle?.unit_id ?? unitId)) ?? null;
+  // A bundle books each of its units at its own time ("jadwal per unit").
+  const parts = bundle ? bundle.units.map((x) => ({ ...x, unit: byUnit.get(x.unit_id)! })) : [];
+  const [slots, setSlots] = useState<Record<string, { date: string; time: string }>>({});
+  const slot = (uid: string) => slots[uid] ?? { date, time: from };
+  const setSlot = (uid: string, patch: Partial<{ date: string; time: string }>) =>
+    setSlots((s) => ({ ...s, [uid]: { ...(s[uid] ?? { date, time: from }), ...patch } }));
+
+  const unit = bundle ? null : (units.find((u) => u.id === unitId) ?? null);
   const hourly = unit?.letting_mode === "hourly";
+  const requiresMembership = bundle ? parts.some((p) => p.unit.requires_membership) : !!unit?.requires_membership;
+  const membersOnlyName = bundle ? parts.find((p) => p.unit.requires_membership)?.unit.name : unit?.name;
+  // Seats: a shared unit alone, or a bundle whose every unit is shared.
+  const shared = bundle ? parts.every((p) => !p.unit.exclusive_use) : !!unit && !unit.exclusive_use;
+  const capacity = bundle ? Math.min(...parts.map((p) => p.unit.capacity)) : (unit?.capacity ?? 1);
   const hours = openingTime && closingTime
     ? `${openingTime.slice(0, 5)}–${closingTime.slice(0, 5)}`
     : null;
 
-  // With a bundle the end follows from its length.
-  const bundleEnd = useMemo(() => {
-    if (!bundle || !unit) return null;
-    if (unit.letting_mode === "hourly") {
-      const m = minutes(from) + Math.round(bundle.unit_qty * 60);
-      if (!Number.isFinite(m) || m > 24 * 60) return null;
-      return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-    }
-    const d = new Date(`${date}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + bundle.unit_qty - 1);
-    return d.toISOString().slice(0, 10);
-  }, [bundle, unit, from, date]);
-
-  const estimate = useMemo(() => {
-    if (!unit || unit.price === null) return null;
-    const n = unit.exclusive_use ? 1 : Math.max(1, seats || 1);
+  const estimate = (() => {
+    const n = shared ? Math.max(1, seats || 1) : 1;
     if (bundle) return { total: bundle.price * n, what: `paket ${bundle.name}` };
+    if (!unit || unit.price === null) return null;
     if (hourly) {
       const len = (minutes(to) - minutes(from)) / 60;
       return len > 0 ? { total: unit.price * len * n, what: `${len.toLocaleString("id-ID")} jam` } : null;
     }
     const d = daysInclusive(date, lastDay);
     return d > 0 ? { total: unit.price * d * n, what: `${d} hari` } : null;
-  }, [unit, hourly, from, to, date, lastDay, seats, bundle]);
+  })();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -149,7 +146,7 @@ export function NewBookingForm({
     setBusy(true);
     const fd = new FormData(e.currentTarget);
     // The daily form names its first day "start_date"; the hourly one "date".
-    if (!hourly) fd.set("start_date", date);
+    if (!bundle && !hourly) fd.set("start_date", date);
     const res = await createSiteReservation(siteId, fd);
     setBusy(false);
     if (!("success" in res) || !res.success) { setError(("error" in res && res.error) || "Booking gagal disimpan."); return; }
@@ -200,7 +197,7 @@ export function NewBookingForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {bundles.length > 0 && (
-          <Field label="Paket (opsional)" hint={bundle ? `Termasuk: ${bundle.includes}` : "Paket menentukan unit, lama sewa, dan harga"} className="sm:col-span-2">
+          <Field label="Paket (opsional)" hint={bundle ? (bundle.includes ? `Termasuk: ${bundle.includes}` : undefined) : "Paket menentukan unit, lama sewa, dan harga"} className="sm:col-span-2">
             <select name="bundle_id" value={bundleId} onChange={(e) => { setBundleId(e.target.value); setSeats(1); }} className={inputCls}>
               <option value="">— tanpa paket —</option>
               {bundles.map((b) => (
@@ -209,36 +206,37 @@ export function NewBookingForm({
             </select>
           </Field>
         )}
-        <Field label="Unit" className="sm:col-span-2">
-          <select
-            name="unit_id"
-            value={bundle?.unit_id ?? unitId}
-            disabled={!!bundle}
-            onChange={(e) => { setUnitId(e.target.value); setSeats(1); }}
-            className={inputCls}
-          >
-            {units.map((u) => (
-              <option key={u.id} value={u.id} disabled={u.price === null}>
-                {u.name} · {unitTypeLabel(u.unit_type)}{u.requires_membership ? " · khusus member" : ""} ·{" "}
-                {u.price === null ? "belum ada harga" : `${idr(u.price)}${pricePeriodLabel(u.letting_mode)}`}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {!bundle && (
+          <Field label="Unit" className="sm:col-span-2">
+            <select
+              name="unit_id"
+              value={unitId}
+              onChange={(e) => { setUnitId(e.target.value); setSeats(1); }}
+              className={inputCls}
+            >
+              {units.map((u) => (
+                <option key={u.id} value={u.id} disabled={u.price === null}>
+                  {u.name} · {unitTypeLabel(u.unit_type)}{u.requires_membership ? " · khusus member" : ""} ·{" "}
+                  {u.price === null ? "belum ada harga" : `${idr(u.price)}${pricePeriodLabel(u.letting_mode)}`}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         {/* Members only: the booker is a member chosen from the list — they
             register first, on the Members page. Other units take any name,
             and a member may still be chosen so the booking counts against
             their membership. */}
-        {unit?.requires_membership && members.length === 0 ? (
+        {requiresMembership && members.length === 0 ? (
           <div className="sm:col-span-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-            {unit.name} khusus member, dan belum ada member aktif di site ini.{" "}
+            {membersOnlyName} khusus member, dan belum ada member aktif di site ini.{" "}
             <Link href={`/site/${siteSlug}/members`} className="underline font-medium">Daftarkan member dulu</Link>.
           </div>
         ) : (
           <Field
-            label={unit?.requires_membership ? "Member" : "Member (opsional)"}
-            hint={unit?.requires_membership
+            label={requiresMembership ? "Member" : "Member (opsional)"}
+            hint={requiresMembership
               ? "Unit ini khusus member. Belum terdaftar? Daftarkan dulu di halaman Member."
               : "Pilih bila pemesannya member; kosongkan untuk tamu umum"}
             className="sm:col-span-2"
@@ -246,10 +244,10 @@ export function NewBookingForm({
             <SearchSelect
               name="membership_id"
               value={memberId}
-              required={unit?.requires_membership}
+              required={requiresMembership}
               onChange={(v) => { setMemberId(v); setFolio(""); }}
               className={inputCls}
-              emptyLabel={unit?.requires_membership ? undefined : "— bukan member —"}
+              emptyLabel={requiresMembership ? undefined : "— bukan member —"}
               placeholder="Ketik nama member…"
               options={members.map((m) => ({
                 value: m.id,
@@ -270,7 +268,7 @@ export function NewBookingForm({
           </Field>
         )}
 
-        {!memberId && !unit?.requires_membership && (
+        {!memberId && !requiresMembership && (
           <>
             <Field label="Nama pemesan">
               <input name="tenant_name" required className={inputCls} placeholder="Nama orang atau perusahaan" />
@@ -281,7 +279,47 @@ export function NewBookingForm({
           </>
         )}
 
-        {hourly ? (
+        {bundle ? (
+          <div className="sm:col-span-2 space-y-3" data-bundle-slots>
+            <p className="text-sm font-medium text-ink">Jadwal tiap unit</p>
+            {parts.map(({ unit: u, qty, unit_id }) => {
+              const sl = slot(unit_id);
+              const isHourly = u.letting_mode === "hourly";
+              let end: string | null;
+              if (isHourly) {
+                const m = minutes(sl.time) + Math.round(qty * 60);
+                end = Number.isFinite(m) && m <= 24 * 60
+                  ? `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}` : null;
+              } else {
+                const d = new Date(`${sl.date}T00:00:00Z`);
+                d.setUTCDate(d.getUTCDate() + qty - 1);
+                end = Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+              }
+              return (
+                <div key={unit_id} data-bundle-slot={u.name} className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-line p-3">
+                  <div className="sm:col-span-3 text-sm text-ink">
+                    <span className="font-semibold">{u.name}</span>
+                    <span className="text-ink-3"> · {qty.toLocaleString("id-ID")} {isHourly ? "jam" : "hari"}</span>
+                  </div>
+                  <Field label={isHourly ? "Tanggal" : "Tanggal mulai"} hint={isHourly && hours ? `Jam operasional ${hours}` : undefined}>
+                    <input type="date" name={`slot_date_${unit_id}`} required value={sl.date}
+                      onChange={(e) => setSlot(unit_id, { date: e.target.value })} className={inputCls} />
+                  </Field>
+                  {isHourly && (
+                    <Field label="Mulai">
+                      <input type="time" name={`slot_time_${unit_id}`} required step={1800} value={sl.time}
+                        onChange={(e) => setSlot(unit_id, { time: e.target.value })} className={inputCls} />
+                    </Field>
+                  )}
+                  <Field label={isHourly ? "Selesai" : "Tanggal terakhir"} hint="Dari paket">
+                    <input type={isHourly ? "time" : "date"} readOnly value={end ?? ""} className={`${inputCls} bg-canvas`}
+                      aria-label={`Selesai ${u.name}`} />
+                  </Field>
+                </div>
+              );
+            })}
+          </div>
+        ) : hourly ? (
           <>
             <Field label="Tanggal" hint={hours ? `Jam operasional ${hours}` : "Waktu Jakarta"} className="sm:col-span-2">
               <input type="date" name="date" required value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
@@ -289,10 +327,8 @@ export function NewBookingForm({
             <Field label="Mulai">
               <input type="time" name="start_time" required step={1800} value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
             </Field>
-            <Field label="Selesai" hint={bundle ? `${bundle.unit_qty.toLocaleString("id-ID")} jam, dari paket` : undefined}>
-              {bundle
-                ? <input type="time" readOnly value={bundleEnd ?? ""} className={`${inputCls} bg-canvas`} aria-label="Selesai" />
-                : <input type="time" name="end_time" required step={1800} value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />}
+            <Field label="Selesai">
+              <input type="time" name="end_time" required step={1800} value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
             </Field>
           </>
         ) : (
@@ -300,18 +336,16 @@ export function NewBookingForm({
             <Field label="Tanggal mulai">
               <input type="date" required value={date} onChange={(e) => { setDate(e.target.value); if (lastDay < e.target.value) setLastDay(e.target.value); }} className={inputCls} />
             </Field>
-            <Field label="Tanggal terakhir" hint={bundle ? `${bundle.unit_qty} hari, dari paket` : "Termasuk hari ini; sama dengan tanggal mulai untuk satu hari"}>
-              {bundle
-                ? <input type="date" readOnly value={bundleEnd ?? ""} className={`${inputCls} bg-canvas`} aria-label="Tanggal terakhir" />
-                : <input type="date" name="end_date" required min={date} value={lastDay} onChange={(e) => setLastDay(e.target.value)} className={inputCls} />}
+            <Field label="Tanggal terakhir" hint="Termasuk hari ini; sama dengan tanggal mulai untuk satu hari">
+              <input type="date" name="end_date" required min={date} value={lastDay} onChange={(e) => setLastDay(e.target.value)} className={inputCls} />
             </Field>
           </>
         )}
 
-        {unit && !unit.exclusive_use && (
-          <Field label="Jumlah kursi" hint={`Kapasitas ${unit.capacity} kursi`}>
+        {shared && (
+          <Field label={bundle ? "Jumlah orang" : "Jumlah kursi"} hint={bundle ? `Harga paket × jumlah orang · kapasitas ${capacity} kursi` : `Kapasitas ${capacity} kursi`}>
             <input
-              type="number" name="seats" min={1} max={unit.capacity} required
+              type="number" name="seats" min={1} max={capacity} required
               value={seats} onChange={(e) => setSeats(parseInt(e.target.value, 10) || 1)}
               className={inputCls}
             />
@@ -328,7 +362,7 @@ export function NewBookingForm({
       {estimate && (
         <p className="mt-4 text-sm text-ink-2">
           Perkiraan total: <span className="font-semibold text-ink tabular-nums whitespace-nowrap">{idr(estimate.total)}</span>
-          <span className="text-ink-3"> · {estimate.what}{unit && !unit.exclusive_use && seats > 1 ? ` × ${seats} kursi` : ""}</span>
+          <span className="text-ink-3"> · {estimate.what}{shared && seats > 1 ? ` × ${seats} ${bundle ? "orang" : "kursi"}` : ""}</span>
           {chosen && !bundle && (
             <span className="block text-xs text-ink-3 mt-1">
               Sebelum jatah bulanan membership (Flex / jam ruang rapat) dan diskon member — keduanya dihitung otomatis saat disimpan.

@@ -14,6 +14,7 @@ import { listItems } from "@/lib/actions/reservation-detail-actions";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
 import { NewSaleForm, SaleControls } from "./SaleForms";
 import { listBundles } from "@/lib/actions/bundle-actions";
+import { toBookingBundle } from "@/lib/coworking/bundle-cost";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -57,11 +58,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
     canBook ? listSiteSales(id, { limit: 100 }) : Promise.resolve([]),
   ]);
   const bundles = canBook ? await listBundles(id, { activeOnly: true }) : [];
-  const includes = (b: (typeof bundles)[number]) =>
-    b.components.map((c) => `${c.qty.toLocaleString("id-ID")}× ${c.name}`).join(", ");
-  const bookingBundles = bundles.filter((b) => b.unit).map((b) => ({
-    id: b.id, name: b.name, price: b.price, unit_id: b.unit!.id, unit_qty: b.unit_qty ?? 1, includes: includes(b),
-  }));
+  const bookingBundles = bundles.filter((b) => b.units.length > 0).map(toBookingBundle);
   // Today's walk-in sales (Jakarta day), newest first.
   const jktDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(iso));
   const todaysSales = sales.filter((x) => jktDay(x.created_at) === today.ymd);
@@ -217,7 +214,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
               <NewSaleForm
                 siteId={site.id}
                 catalog={[
-                  ...bundles.filter((b) => !b.unit).map((b) => ({ id: `b:${b.id}`, name: `Paket: ${b.name}`, unit: "paket", sell_price: b.price, kind: "bundle" })),
+                  ...bundles.filter((b) => b.units.length === 0).map((b) => ({ id: `b:${b.id}`, name: `Paket: ${b.name}`, unit: "paket", sell_price: b.price, kind: "bundle" })),
                   ...catalog.map((c) => ({ id: c.id, name: c.name, unit: c.unit, sell_price: c.sell_price, kind: c.kind })),
                 ]}
                 members={activeMembers}

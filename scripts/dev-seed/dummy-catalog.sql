@@ -50,11 +50,13 @@ BEGIN
     CONTINUE WHEN EXISTS (SELECT 1 FROM site_bundles WHERE site_id = v_site AND name = r.name);
     CONTINUE WHEN r.unit_name IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM lettable_units WHERE site_id = v_site AND name = r.unit_name);
-    INSERT INTO site_bundles (site_id, name, price, unit_id, unit_qty)
-    VALUES (v_site, r.name, r.price,
-            (SELECT id FROM lettable_units WHERE site_id = v_site AND name = r.unit_name),
-            r.unit_qty)
+    INSERT INTO site_bundles (site_id, name, price)
+    VALUES (v_site, r.name, r.price)
     RETURNING id INTO v_bundle;
+    -- Units live in site_bundle_units (20261206090000).
+    INSERT INTO site_bundle_units (bundle_id, site_id, unit_id, qty)
+    SELECT v_bundle, v_site, u.id, r.unit_qty
+      FROM lettable_units u WHERE u.site_id = v_site AND u.name = r.unit_name;
     INSERT INTO site_bundle_items (bundle_id, item_id, qty)
     SELECT v_bundle, i.id, (p->>1)::numeric
       FROM jsonb_array_elements(r.parts) p

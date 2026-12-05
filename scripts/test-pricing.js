@@ -347,8 +347,9 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 
   // ── bundle extra cost, on Prices and on a booking ────────────────────────
   {
-    const b = await one(`insert into site_bundles(site_id, name, price, unit_id, unit_qty, extra_cost) values ($1,$2,500000,$3,2,40000) returning id`, [site.id, `Rapat ${RUN}`, room.id]);
+    const b = await one(`insert into site_bundles(site_id, name, price, extra_cost) values ($1,$2,500000,40000) returning id`, [site.id, `Rapat ${RUN}`]);
     await db.query("insert into site_bundle_items(bundle_id, item_id, qty) values ($1,$2,4)", [b.id, kopi.id]);
+    await db.query("insert into site_bundle_units(bundle_id, site_id, unit_id, qty) values ($1,$2,$3,2)", [b.id, site.id, room.id]);
     const { ctx, p } = await open(bo, `/site/${slug}/prices`);
     const t = await p.locator(`[data-bundle="Rapat ${RUN}"] [data-bundle-margin]`).textContent();
     // 2 h × 50.000 + 4 × 8.000 + 40.000 = 172.000; margin 328.000.

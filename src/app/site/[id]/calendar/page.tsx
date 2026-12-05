@@ -9,6 +9,7 @@ import { NewEventForm, EventControls } from "./EventForm";
 import { NewBookingForm } from "./BookingForm";
 import { listMemberships } from "@/lib/actions/membership-actions";
 import { listBundles } from "@/lib/actions/bundle-actions";
+import { toBookingBundle } from "@/lib/coworking/bundle-cost";
 
 export const dynamic = "force-dynamic";
 
@@ -51,12 +52,9 @@ export default async function SiteCalendarPage({
       }))
     : [];
 
-  // Bundles with a unit can be booked here too (20261201235000).
+  // Bundles with units can be booked here too (20261201235000, 20261206090000).
   const bookingBundles = canBook
-    ? (await listBundles(id, { activeOnly: true })).filter((b) => b.unit).map((b) => ({
-        id: b.id, name: b.name, price: b.price, unit_id: b.unit!.id, unit_qty: b.unit_qty ?? 1,
-        includes: b.components.map((c) => `${c.qty.toLocaleString("id-ID")}× ${c.name}`).join(", "),
-      }))
+    ? (await listBundles(id, { activeOnly: true })).filter((b) => b.units.length > 0).map(toBookingBundle)
     : [];
 
   // One lookup instead of scanning every booking for every cell.
