@@ -57,7 +57,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   const ana = await person("ana", site.id, null);
   const group = await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [site.id, `PT Ana ${RUN}`]);
   const sm = await one("insert into site_members(site_id, user_id, group_id) values ($1,$2,$3) returning id", [site.id, ana.id, group.id]);
-  const ms = await one(`insert into memberships(membership_code, site_id, site_member_id, member_name, starts_on, ends_on, price, period, status, payment_status)
+  await one(`insert into memberships(membership_code, site_id, site_member_id, member_name, starts_on, ends_on, price, period, status, payment_status)
     values ($1,$2,$3,$4, current_date - 1, current_date + 60, 500000, 'monthly', 'active', 'unpaid') returning id`, [`MB-F-${RUN}`, site.id, sm.id, `ana ${RUN}`]);
 
   const browser = await chromium.launch();
