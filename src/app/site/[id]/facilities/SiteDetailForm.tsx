@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateSite } from "@/lib/actions/coworking-actions";
 import { SITE_STATUSES, SITE_TYPES, siteStatusLabel, siteTypeLabel } from "@/lib/coworking/taxonomy";
+import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/coworking/payment-methods";
 
 interface Site {
   id: string;
@@ -17,6 +18,8 @@ interface Site {
   opening_time: string | null;
   closing_time: string | null;
   notes: string | null;
+  /** Accepted payment methods (20261205090000). */
+  payment_methods?: string[] | null;
 }
 
 export function SiteDetailForm({
@@ -96,6 +99,9 @@ export function SiteDetailForm({
             )}
           </Item>
           <Item label="Jam operasional">{hours}</Item>
+          <Item label="Metode bayar diterima" className="sm:col-span-2">
+            {(site.payment_methods ?? []).map(paymentMethodLabel).join(", ")}
+          </Item>
           <Item label="Catatan" className="sm:col-span-2">
             {site.notes && <span className="whitespace-pre-line">{site.notes}</span>}
           </Item>
@@ -168,6 +174,21 @@ export function SiteDetailForm({
         <Field label="Jam tutup">
           <input type="time" name="closing_time" defaultValue={hhmm(site.closing_time)} className={inputCls} />
         </Field>
+
+        <div className="sm:col-span-2">
+          <input type="hidden" name="payment_methods_present" value="1" />
+          <span className="block text-sm font-medium text-ink mb-1">Metode bayar diterima</span>
+          <div className="flex flex-wrap gap-x-5 gap-y-2" data-payment-methods>
+            {PAYMENT_METHODS.map((m) => (
+              <label key={m.value} className="inline-flex items-center gap-2 text-sm text-ink-2">
+                <input type="checkbox" name="payment_methods" value={m.value}
+                  defaultChecked={(site.payment_methods ?? []).includes(m.value)} />
+                {m.label}
+              </label>
+            ))}
+          </div>
+          <span className="block text-xs text-ink-3 mt-1">Pilihan yang muncul saat mencatat pembayaran. Semua tetap dibukukan ke akun kas.</span>
+        </div>
 
         <Field label="Catatan" className="sm:col-span-2">
           <textarea name="notes" rows={2} defaultValue={site.notes ?? ""} className={inputCls} />

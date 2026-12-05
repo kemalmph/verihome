@@ -112,6 +112,13 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             </p>
           )}
           {r.notes && <p className="text-sm text-ink-3 mt-1 whitespace-pre-line">{r.notes}</p>}
+          {(r.pass_units > 0 || r.discount_amount > 0) && (
+            <p className="text-sm text-ink-2 mt-1" data-pricing>
+              {r.pass_units > 0 && `Jatah membership: ${r.pass_units.toLocaleString("id-ID")} ${r.letting_mode === "daily" ? "hari" : "jam"} gratis`}
+              {r.pass_units > 0 && r.discount_amount > 0 && " · "}
+              {r.discount_amount > 0 && `Diskon ${rupiah(r.discount_amount)}${r.discount_note ? ` — ${r.discount_note}` : ""}`}
+            </p>
+          )}
           {folioCharge && folioHref && (
             <p className="text-sm mt-2 inline-flex flex-wrap items-center gap-2 rounded-full bg-brand-soft text-brand-ink px-3 py-1" data-on-folio>
               Ditagihkan ke folio · {folioCharge.status === "pending" ? "tertunda sampai dipakai" : folioCharge.status === "paid" ? "lunas" : "terutang"} ·{" "}
@@ -127,7 +134,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           </div>
           {(payable || cancellable || refundable) && (
             <div className="flex flex-wrap items-start gap-2">
-              {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.outstanding)} />}
+              {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.outstanding)} methods={r.payment_methods} />}
               {cancellable && <CancelBooking reservationId={r.id} label={r.reservation_code} />}
               {refundable && <RefundCancel reservationId={r.id} label={r.reservation_code} total={r.paid_total} />}
             </div>
@@ -174,7 +181,12 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           {/* Item sales, COGS and margin: site.revenue only (global finance)
               until the revenue-share decision (§20.7). Null otherwise. */}
           {r.item_sales !== null && <Stat label="Barang terjual" value={rupiah(r.item_sales)} />}
-          {r.cogs !== null && <Stat label="HPP konsumsi" value={rupiah(r.cogs)} tone={r.cogs > 0 ? "cost" : undefined} />}
+          {r.cogs !== null && <Stat
+            label="HPP"
+            value={rupiah(r.cogs)}
+            hint={r.unit_cost_total ? `unit ${rupiah(r.unit_cost_total)} + konsumsi ${rupiah(r.cogs - r.unit_cost_total)}` : "konsumsi"}
+            tone={r.cogs > 0 ? "cost" : undefined}
+          />}
           {r.margin !== null && (
             <Stat
               label="Margin"
@@ -195,6 +207,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             paidTotal={r.paid_total}
             outstanding={r.outstanding}
             payments={r.payments}
+            methods={r.payment_methods}
             instalments={r.instalments}
             months={r.months}
             canPay={canTakeMoney}

@@ -29,7 +29,7 @@ export default async function SiteMemberPage({ params, searchParams }: {
   const can = (p: SitePermission) => hasSitePermission(access.perms, p);
 
   const { data: site } = await createAdminClient()
-    .from("sites").select("id, name, slug").eq("id", access.siteId).maybeSingle();
+    .from("sites").select("id, name, slug, payment_methods").eq("id", access.siteId).maybeSingle();
   if (!site) notFound();
 
   // Looked up within this site: another site's member is a 404 here.
@@ -107,7 +107,8 @@ export default async function SiteMemberPage({ params, searchParams }: {
                 <tbody>
                   {memberships.map((m) => (
                     <Row key={m.id} m={m} siteId={site.id}
-                      canStatus={can("site.members")} canPayment={can("site.billing")} />
+                      canStatus={can("site.members")} canPayment={can("site.billing")}
+                      methods={(site.payment_methods ?? []) as string[]} />
                   ))}
                 </tbody>
               </table>
@@ -116,7 +117,7 @@ export default async function SiteMemberPage({ params, searchParams }: {
         </section>
 
         {can("site.members") && member.status === "active" && (
-          <NewMembershipForm siteId={site.id} siteMemberId={member.id} plans={plans} defaultCompany={member.company_name} groupName={member.group?.name ?? null} />
+          <NewMembershipForm siteId={site.id} siteMemberId={member.id} plans={plans} defaultCompany={member.company_name} groupName={member.group?.name ?? null} canManualDiscount={can("site.billing")} />
         )}
         {member.status !== "active" && (
           <p className="text-sm text-ink-3">Member nonaktif tidak bisa dibuatkan membership baru.</p>
@@ -140,7 +141,8 @@ function Th({ children, className = "" }: { children: React.ReactNode; className
   );
 }
 
-function Row({ m, siteId, canStatus, canPayment }: {
+function Row({ m, siteId, canStatus, canPayment, methods }: {
+  methods: string[];
   m: MembershipRow; siteId: string; canStatus: boolean; canPayment: boolean;
 }) {
   return (
@@ -176,6 +178,7 @@ function Row({ m, siteId, canStatus, canPayment }: {
           onFolio={m.on_folio}
           canStatus={canStatus}
           canPayment={canPayment}
+          methods={methods}
         />
       </td>
     </tr>

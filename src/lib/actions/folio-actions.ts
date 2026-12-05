@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { NotFoundError } from "@/lib/auth/guards";
+import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
 
 /**
  * Member folios — the guest ledger (20261202090000).
@@ -203,7 +204,10 @@ export async function recordFolioPayment(siteId: string, fd: FormData) {
     if (!raw) return { error: "Isi jumlah yang dibayar." };
     const paidOn = String(fd.get("paid_on") ?? "").trim() || null;
     if (paidOn && !/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return { error: "Tanggal bayar tidak valid." };
-    const { error } = await admin.rpc("record_folio_payment", {
+    const method = String(fd.get("payment_method") ?? "");
+    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
+    const { error } = await admin.rpc("record_folio_payment_by", {
+      p_method: method,
       p_site_id: siteId,
       p_site_member_id: holder.kind === "member" ? holder.id : null,
       p_group_id: holder.kind === "group" ? holder.id : null,
@@ -211,7 +215,7 @@ export async function recordFolioPayment(siteId: string, fd: FormData) {
       p_notes: String(fd.get("notes") ?? "").trim() || null,
       p_actor: access.actor.userId,
     });
-    if (error) return { error: explainFolio(error.message) };
+    if (error) return { error: explainPaymentMethodError(error.message) ?? explainFolio(error.message) };
     revalidatePath(`/site/${site?.slug ?? siteId}/folio`);
     return { success: true as const };
   });

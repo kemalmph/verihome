@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSiteReservation } from "@/lib/actions/site-booking-actions";
 import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
+import { DiscountFields } from "@/components/forms/DiscountFields";
 
 const inputCls =
   "w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
@@ -78,8 +79,10 @@ const daysInclusive = (a: string, b: string) =>
  * estimate; the database computes the one that is stored.
  */
 export function NewBookingForm({
-  siteId, siteSlug, units, members, defaultDay, openingTime, closingTime, bundles = [],
+  siteId, siteSlug, units, members, defaultDay, openingTime, closingTime, bundles = [], canManualDiscount = false,
 }: {
+  /** site.billing: may give a manual discount; a voucher anyone may use. */
+  canManualDiscount?: boolean;
   /** Active bundles with a unit; picking one fixes unit, length and price. */
   bundles?: BookingBundle[];
   siteId: string;
@@ -320,10 +323,17 @@ export function NewBookingForm({
         </Field>
       </div>
 
+      <DiscountFields canManual={canManualDiscount} labelClass="block text-sm font-medium text-ink mb-1" fieldClass={inputCls} className="mt-4" />
+
       {estimate && (
         <p className="mt-4 text-sm text-ink-2">
           Perkiraan total: <span className="font-semibold text-ink tabular-nums whitespace-nowrap">{idr(estimate.total)}</span>
           <span className="text-ink-3"> · {estimate.what}{unit && !unit.exclusive_use && seats > 1 ? ` × ${seats} kursi` : ""}</span>
+          {chosen && !bundle && (
+            <span className="block text-xs text-ink-3 mt-1">
+              Sebelum jatah bulanan membership (Flex / jam ruang rapat) dan diskon member — keduanya dihitung otomatis saat disimpan.
+            </span>
+          )}
         </p>
       )}
 

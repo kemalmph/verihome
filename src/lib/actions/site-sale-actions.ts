@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRecordAccess, requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { explainFolioError } from "@/lib/actions/folio-actions";
+import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
+import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
 
 /**
  * Walk-in sales (20261201230000): goods and services sold at the front
@@ -37,6 +39,10 @@ export interface SaleRow {
   buyer: string;
   site_member_id: string | null;
   total: number;
+  /** Taken off the lines (20261205090000); total is already net of it. */
+  discount_amount: number;
+  discount_note: string | null;
+  payment_method: string | null;
   /** charged: on a member folio (20261202090000), paid through it. */
   status: "unpaid" | "charged" | "paid" | "void";
   notes: string | null;
@@ -123,7 +129,7 @@ export async function createSiteSale(siteId: string, fd: FormData) {
     if (wantedBundles.size) {
       const { data: bundles } = await admin
         .from("site_bundles")
-        .select("id, site_id, name, price, status, unit_id, site_bundle_items(qty, items(cost_price))")
+        .select("id, site_id, name, price, status, unit_id, extra_cost, site_bundle_items(qty, items(cost_price))")
         .in("id", [...wantedBundles.keys()]);
       const bById = new Map((bundles ?? []).map((b) => [b.id as string, b]));
       for (const [id, qty] of wantedBundles) {
@@ -134,7 +140,7 @@ export async function createSiteSale(siteId: string, fd: FormData) {
           const it = (Array.isArray(c.items) ? c.items[0] : c.items) as { cost_price: number } | null;
           return n + Number(c.qty) * Number(it?.cost_price ?? 0);
         }, 0);
-        bundleLines.push({ bundle_id: id, name: `Paket: ${b.name}`, unit: "paket", qty, sell_price: Number(b.price), cost_price: Math.round(cost) });
+        bundleLines.push({ bundle_id: id, name: `Paket: ${b.name}`, unit: "paket", qty, sell_price: Number(b.price), cost_price: Math.round(cost + Number(b.extra_cost ?? 0)) });
       }
     }
 
@@ -175,13 +181,26 @@ export async function createSiteSale(siteId: string, fd: FormData) {
       }),
       ...bundleLines,
     ];
-    const total = Math.round(lines.reduce((n, l) => n + l.qty * l.sell_price, 0));
+    const gross = Math.round(lines.reduce((n, l) => n + l.qty * l.sell_price, 0));
+
+    // Voucher and manual discount (20261205090000). Net is what is billed.
+    const manual = readManualDiscount(fd);
+    if (manual && "error" in manual) return { error: manual.error };
+    const disc = await resolveDiscounts(admin, {
+      siteId, scope: "sales", base: gross,
+      voucherCode: txt(fd, "voucher_code"), manual,
+      canManual: hasSitePermission(access.perms, "site.billing"),
+    });
+    if ("error" in disc) return { error: disc.error };
+    const total = disc.net;
+    if (folio && total === 0) return { error: "Total setelah diskon Rp0 — tidak ada yang perlu ditagihkan ke folio." };
 
     const { data: sale, error } = await admin.from("site_sales").insert({
       site_id: siteId, sale_code: newSaleCode(), buyer_name: buyer, site_member_id: siteMemberId,
       total, notes: txt(fd, "notes"), created_by: access.actor.userId,
+      discount_amount: disc.discount, discount_note: disc.note, voucher_id: disc.voucherId,
     }).select("id, sale_code").single();
-    if (error || !sale) return { error: error?.message ?? "Penjualan gagal disimpan." };
+    if (error || !sale) return { error: (error && explainDiscountError(error.message)) ?? error?.message ?? "Penjualan gagal disimpan." };
 
     const { error: le } = await admin.from("site_sale_items").insert(lines.map((l) => ({ ...l, sale_id: sale.id })));
     if (le) {
@@ -205,7 +224,7 @@ export async function createSiteSale(siteId: string, fd: FormData) {
     }
 
     await refresh(siteId);
-    return { success: true as const, code: sale.sale_code as string, total, folio: !!folio };
+    return { success: true as const, code: sale.sale_code as string, total, discount: disc.discount, folio: !!folio };
   });
 }
 
@@ -219,7 +238,7 @@ export async function listSiteSales(
   const admin = createAdminClient();
   let q = admin
     .from("site_sales")
-    .select("id, sale_code, buyer_name, site_member_id, total, status, notes, created_at, paid_at, void_reason, site_sale_items(id, name, unit, qty, sell_price, cost_price, created_at)")
+    .select("id, sale_code, buyer_name, site_member_id, total, discount_amount, discount_note, payment_method, status, notes, created_at, paid_at, void_reason, site_sale_items(id, name, unit, qty, sell_price, cost_price, created_at)")
     .eq("site_id", siteId)
     .order("created_at", { ascending: false })
     .limit(opts.limit ?? 50);
@@ -228,6 +247,8 @@ export async function listSiteSales(
   return (data ?? []).map((s) => ({
     id: s.id, sale_code: s.sale_code, buyer: s.buyer_name ?? "Pembeli umum",
     site_member_id: s.site_member_id, total: Number(s.total),
+    discount_amount: Number(s.discount_amount ?? 0), discount_note: s.discount_note ?? null,
+    payment_method: s.payment_method ?? null,
     status: s.status as SaleRow["status"], notes: s.notes, created_at: s.created_at,
     paid_at: s.paid_at, void_reason: s.void_reason,
     lines: ((s.site_sale_items ?? []) as { id: string; name: string; unit: string; qty: number; sell_price: number; cost_price: number; created_at: string }[])
@@ -244,21 +265,22 @@ export async function listSiteSales(
  * A site run for a third party is refused until the revenue share is decided
  * (§20.7), as bookings are.
  */
-export async function settleSiteSale(saleId: string) {
+export async function settleSiteSale(saleId: string, method: string) {
   return siteGuard(async () => {
     const access = await requireRecordAccess("sale", saleId, "site.billing");
+    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
     const admin = createAdminClient();
     const { data: site } = await admin.from("sites").select("owner_id").eq("id", access.siteId).maybeSingle();
     if (site?.owner_id) {
       return { error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
     }
-    const { error } = await admin.rpc("settle_site_sale_payment", { p_sale_id: saleId, p_actor: access.actor.userId });
+    const { error } = await admin.rpc("settle_site_sale_payment_by", { p_method: method, p_sale_id: saleId, p_actor: access.actor.userId });
     if (error) {
       const m = error.message;
       if (/already_paid/.test(m)) return { error: "Penjualan ini sudah lunas." };
       if (/sale_void/.test(m)) return { error: "Penjualan ini sudah dibatalkan." };
       if (/nothing_to_pay/.test(m)) return { error: "Total penjualan ini Rp0, tidak ada yang perlu dibayar." };
-      return { error: m };
+      return { error: explainPaymentMethodError(m) ?? explainDiscountError(m) ?? m };
     }
     await refresh(access.siteId);
     return { success: true as const };

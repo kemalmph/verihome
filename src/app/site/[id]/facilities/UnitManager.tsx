@@ -16,8 +16,10 @@ const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 /** Types that are always for members (owner's rule, 1 Dec 2026); mirrors lettable_units.requires_membership. */
 const ALWAYS_MEMBERS = new Set(["private_room", "hot_desk"]);
 
-export function UnitManager({ siteId, units, canEdit = true, canMemberRules = false }: {
+export function UnitManager({ siteId, units, canEdit = true, canMemberRules = false, costs = {} }: {
   siteId: string; units: UnitRow[];
+  /** HPP per unit id (20261205090000), for those who keep units. */
+  costs?: Record<string, number>;
   /** site.units on this site. Without it the list is read-only (the actions refuse regardless). */
   canEdit?: boolean;
   /** site.member_rules — superstaff and above may tick a unit members-only. */
@@ -111,6 +113,7 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
                     <UnitForm
                       mode="edit"
                       unit={u}
+                      cost={costs[u.id] ?? 0}
                       onCancel={() => setEditingId(null)}
                       onSubmit={async (fd) => {
                         fd.set("id", u.id);
@@ -143,6 +146,9 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
                         {u.price === null
                           ? <span className="text-ink-3">belum ada harga</span>
                           : <>IDR {idr(Number(u.price))}<span className="text-ink-3">{pricePeriodLabel(u.letting_mode)}</span></>}
+                        {canEdit && (costs[u.id] ?? 0) > 0 && (
+                          <span className="block text-xs text-ink-3">HPP IDR {idr(costs[u.id])}{pricePeriodLabel(u.letting_mode)}</span>
+                        )}
                       </div>
 
                       <UnitStatusPill status={u.status} />
@@ -237,10 +243,11 @@ function UnitStatusPill({ status }: { status: string }) {
 }
 
 function UnitForm({
-  mode, unit, onSubmit, onCancel,
+  mode, unit, cost = 0, onSubmit, onCancel,
 }: {
   mode: "create" | "edit";
   unit?: UnitRow;
+  cost?: number;
   onSubmit: (fd: FormData) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -275,6 +282,9 @@ function UnitForm({
         </L>
         <L label="Harga (IDR)" hint="Kosongkan bila belum ditentukan">
           <input name="price" inputMode="numeric" defaultValue={unit?.price ?? ""} className={i} />
+        </L>
+        <L label="HPP (IDR)" hint="Biaya per jam/hari/bulan, per kursi — untuk margin">
+          <input name="cost_price" inputMode="numeric" defaultValue={cost || ""} className={i} />
         </L>
         <L label="Lantai">
           <input name="floor" defaultValue={unit?.floor ?? ""} className={i} />

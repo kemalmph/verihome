@@ -57,7 +57,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   const ana = await person("ana", site.id, null);
   const group = await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [site.id, `PT Ana ${RUN}`]);
   const sm = await one("insert into site_members(site_id, user_id, group_id) values ($1,$2,$3) returning id", [site.id, ana.id, group.id]);
-  const ms = await one(`insert into memberships(membership_code, site_id, site_member_id, member_name, starts_on, ends_on, price, period, status, payment_status)
+  await one(`insert into memberships(membership_code, site_id, site_member_id, member_name, starts_on, ends_on, price, period, status, payment_status)
     values ($1,$2,$3,$4, current_date - 1, current_date + 60, 500000, 'monthly', 'active', 'unpaid') returning id`, [`MB-F-${RUN}`, site.id, sm.id, `ana ${RUN}`]);
 
   const browser = await chromium.launch();
@@ -71,10 +71,16 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const r = await p.goto(`${BASE}${path}`);
     return { ctx, p, status: r.status() };
   };
+
+  // SearchSelect (PR #37): type into the combobox beside the hidden field, pick the option.
+  const pick = async (p, name, text) => {
+    await p.locator(`input[type="hidden"][name="${name}"] + input[role="combobox"]`).fill(text);
+    await p.getByRole("option", { name: new RegExp(text) }).first().click();
+  };
   const sellToFolio = async (p, qty, folio) => {
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     await p.getByRole("radio", { name: "Member" }).click();
-    await p.selectOption('select[name="site_member_id"]', sm.id);
+    await pick(p, "site_member_id", `ana ${RUN}`);
     await p.selectOption('select[name="folio"]', folio);
     const line = p.locator("[data-sale-line]").first();
     await line.getByLabel("Item").selectOption(kopi.id);
@@ -116,7 +122,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   {
     const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
     await p.getByRole("button", { name: "Booking baru" }).click();
-    await p.selectOption('select[name="membership_id"]', ms.id);
+    await pick(p, "membership_id", `ana ${RUN}`);
     await p.selectOption('select[name="folio"]', "member");
     // Inside the membership's period: tomorrow, Jakarta.
     const tomorrow = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(Date.now() + 86400000));

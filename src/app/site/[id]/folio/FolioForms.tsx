@@ -5,9 +5,14 @@ import { useRouter } from "next/navigation";
 import { recordFolioPayment, setCreditLimit, adjustFolioCharge } from "@/lib/actions/folio-actions";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
+import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
 
 /** Money received on a folio. The server allocates it to the oldest charges. */
-export function FolioPaymentForm({ siteId, kind, id, owed }: { siteId: string; kind: "member" | "group"; id: string; owed: number }) {
+export function FolioPaymentForm({ siteId, kind, id, owed, methods = [] }: {
+  siteId: string; kind: "member" | "group"; id: string; owed: number;
+  /** The site's payment methods. */
+  methods?: string[];
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +32,7 @@ export function FolioPaymentForm({ siteId, kind, id, owed }: { siteId: string; k
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+    <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
       <input type="hidden" name="holder_kind" value={kind} />
       <input type="hidden" name="holder_id" value={id} />
       <label className="block">
@@ -39,14 +44,18 @@ export function FolioPaymentForm({ siteId, kind, id, owed }: { siteId: string; k
         <input name="paid_on" type="date" className={flow.field} />
       </label>
       <label className="block">
+        <span className={flow.label}>Metode bayar</span>
+        <PaymentMethodSelect methods={methods} label={null} />
+      </label>
+      <label className="block">
         <span className={flow.label}>Catatan</span>
-        <input name="notes" className={flow.field} placeholder="Transfer BCA, dll." />
+        <input name="notes" className={flow.field} placeholder="Rekening BCA, dll." />
       </label>
       <button type="submit" disabled={busy || owed <= 0} className={`${pill.primarySm} h-12`}>
         {busy ? "Menyimpan…" : "Catat pembayaran"}
       </button>
-      {error && <p className="sm:col-span-4 text-sm text-red-700">{error}</p>}
-      {done && <p className="sm:col-span-4 text-sm text-success-ink">{done}</p>}
+      {error && <p className="sm:col-span-5 text-sm text-red-700">{error}</p>}
+      {done && <p className="sm:col-span-5 text-sm text-success-ink">{done}</p>}
     </form>
   );
 }

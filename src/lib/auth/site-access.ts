@@ -147,7 +147,7 @@ export async function requireSiteAccess(
 
 export type SiteRecordKind =
   | "unit" | "reservation" | "membership" | "event" | "document" | "reservation_item"
-  | "plan" | "item" | "sale" | "bundle";
+  | "plan" | "item" | "sale" | "bundle" | "voucher";
 
 function first<T>(v: unknown): T | null {
   if (v == null) return null;
@@ -195,6 +195,10 @@ export async function siteIdOf(kind: SiteRecordKind, id: string): Promise<string
     }
     case "bundle": {
       const { data } = await admin.from("site_bundles").select("site_id").eq("id", id).maybeSingle();
+      return (data?.site_id as string) ?? null;
+    }
+    case "voucher": {
+      const { data } = await admin.from("site_vouchers").select("site_id").eq("id", id).maybeSingle();
       return (data?.site_id as string) ?? null;
     }
     case "sale": {

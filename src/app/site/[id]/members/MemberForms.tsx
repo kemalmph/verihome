@@ -15,6 +15,8 @@ import {
 import { PAYMENT_STATUSES, MEMBERSHIP_STATUS_LABEL, membershipEndsSoon } from "@/lib/coworking/taxonomy";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
+import { DiscountFields } from "@/components/forms/DiscountFields";
+import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
 
 const inputCls = flow.field;
 const areaCls = flow.textarea;
@@ -401,8 +403,10 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
 
 // ─── Memberships ────────────────────────────────────────────────────────────
 
-export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership", groupName = null }: {
+export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership", groupName = null, canManualDiscount = false }: {
   siteId: string;
+  /** site.billing: may give a manual discount on the fee. */
+  canManualDiscount?: boolean;
   /** The member it is for (the member's page). */
   siteMemberId?: string;
   /** Or a choice of members (the front office, where it is sold at the desk). */
@@ -510,6 +514,8 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
         </Field>
       </div>
 
+      <DiscountFields canManual={canManualDiscount} labelClass="block text-sm font-medium text-ink mb-1" fieldClass={inputCls} className="mt-4" />
+
       <ErrorNote text={error} />
 
       <div className="flex gap-3 mt-6">
@@ -525,9 +531,11 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
 }
 
 export function MembershipControls({
-  siteId, membershipId, status, paymentStatus, canStatus = true, canPayment = true, onFolio = false,
+  siteId, membershipId, status, paymentStatus, canStatus = true, canPayment = true, onFolio = false, methods = [],
 }: {
   siteId: string; membershipId: string; status: string; paymentStatus: string;
+  /** The site's payment methods, asked for when it is marked paid. */
+  methods?: string[];
   /** On a member folio: paid through the folio, not here. */
   onFolio?: boolean;
   /** site.members — change the membership's status. */
@@ -537,6 +545,8 @@ export function MembershipControls({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [method, setMethod] = useState(methods[0] ?? "");
   const [, startTransition] = useTransition();
 
   const change = async (fn: () => Promise<{ error?: string }>) => {
@@ -563,6 +573,20 @@ export function MembershipControls({
         <span className="text-xs px-2 py-1 rounded-full bg-brand-soft text-brand-ink font-semibold">
           {paymentStatus === "paid" ? "Lunas · folio" : "Di folio"}
         </span>
+      ) : canPayment && paying ? (
+        // Marking it paid posts to the ledger: ask how the money came in.
+        <span className="inline-flex items-center gap-1.5" data-membership-pay>
+          <PaymentMethodSelect methods={methods} value={method} onChange={setMethod} label={null} className="w-36" />
+          <button type="button" disabled={busy} className="text-xs rounded-full bg-brand text-white px-3 py-1 font-semibold disabled:opacity-60"
+            onClick={() => change(async () => {
+              const res = await setMembershipPayment(siteId, membershipId, "paid", method);
+              if (!res?.error) setPaying(false);
+              return res;
+            })}>
+            Simpan lunas
+          </button>
+          <button type="button" className="text-xs text-ink-3 hover:underline" onClick={() => setPaying(false)}>Batal</button>
+        </span>
       ) : canPayment && (paymentStatus === "paid" ? (
         // Paid is final until refunds have a policy and a reversing journal;
         // setMembershipPayment refuses it on the server too.
@@ -572,7 +596,10 @@ export function MembershipControls({
           value={paymentStatus}
           aria-label="Status pembayaran"
           disabled={busy}
-          onChange={(e) => change(() => setMembershipPayment(siteId, membershipId, e.target.value))}
+          onChange={(e) => {
+            if (e.target.value === "paid") { setPaying(true); return; }
+            change(() => setMembershipPayment(siteId, membershipId, e.target.value));
+          }}
           className={sel}
         >
           {/* Memberships have no part payment: their CHECK has no 'partial'. */}
@@ -602,13 +629,16 @@ function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: b
       <Field label="Harga (Rp)">
         <input name="price" type="number" min="0" required defaultValue={plan?.price} className={inputCls} placeholder="1000000" />
       </Field>
-      <Field label="Day pass / bulan">
+      <Field label="HPP per periode (Rp)" hint="Biaya per bulan/tahun, untuk margin">
+        <input name="cost_price" type="number" min="0" defaultValue={plan?.cost_price ?? 0} className={inputCls} />
+      </Field>
+      <Field label="Day pass / bulan (Flex)" hint="Hari hot desk gratis per bulan">
         <input name="day_passes_per_month" type="number" min="0" defaultValue={plan?.day_passes_per_month ?? 0} className={inputCls} />
       </Field>
-      <Field label="Jam ruang rapat / bulan">
+      <Field label="Jam ruang rapat / bulan" hint="Jam gratis per bulan">
         <input name="meeting_room_hours_per_month" type="number" min="0" step="0.5" defaultValue={plan?.meeting_room_hours_per_month ?? 0} className={inputCls} />
       </Field>
-      <Field label="Diskon (%)" hint="Untuk event & ruang rapat">
+      <Field label="Diskon member (%)" hint="Otomatis pada booking member, setelah jatah habis">
         <input name="discount_pct" type="number" min="0" max="100" defaultValue={plan?.discount_pct ?? 0} className={inputCls} />
       </Field>
       <div className="sm:col-span-2 grid grid-cols-2 gap-2 pt-7">

@@ -4,7 +4,12 @@ import { requireSitePage } from "@/lib/auth/site-access";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSiteDashboard, type DashboardInstalment } from "@/lib/actions/coworking-dashboard";
 import { listMemberships } from "@/lib/actions/membership-actions";
-import { listUnpaidBookings } from "@/lib/actions/site-finance-actions";
+import {
+  getSitePaymentMethods, listUnpaidBookings, marginSummary, paymentsByMethod,
+  type MarginLine, type MethodTotal,
+} from "@/lib/actions/site-finance-actions";
+import { hasSitePermission } from "@/lib/auth/site-permissions";
+import { paymentMethodLabel } from "@/lib/coworking/payment-methods";
 import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
 import { SaleControls } from "../front-office/SaleForms";
@@ -38,6 +43,15 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
     getSiteDashboard(id), listMemberships(id), listUnpaidBookings(id), listSiteSales(id, { status: "unpaid", limit: 200 }),
   ]);
   const folios = await listFolios(id);
+  // This month so far (Jakarta): money in by method; margin for site.revenue.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const monthStart = `${today.slice(0, 8)}01`;
+  const seeMargin = hasSitePermission(access.perms, "site.revenue");
+  const [methods, byMethod, margin] = await Promise.all([
+    getSitePaymentMethods(id),
+    paymentsByMethod(id, monthStart, today),
+    seeMargin ? marginSummary(id, monthStart, today) : Promise.resolve(null as MarginLine[] | null),
+  ]);
   const folioOwed = folios.reduce((n, f) => n + f.owed, 0);
   const salesOwed = sales.reduce((n, x) => n + x.total, 0);
   if (!d) notFound();
@@ -218,10 +232,13 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
                     <div className="text-xs text-ink-3">
                       {x.lines.map((l) => `${l.qty.toLocaleString("id-ID")}× ${l.name}`).join(", ")}
                     </div>
+                    {x.discount_amount > 0 && (
+                      <div className="text-xs text-ink-3">Diskon {rupiah(x.discount_amount)}{x.discount_note ? ` — ${x.discount_note}` : ""}</div>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="tabular-nums font-semibold text-ink whitespace-nowrap">{rupiah(x.total)}</span>
-                    <SaleControls saleId={x.id} canSettle canVoid />
+                    <SaleControls saleId={x.id} canSettle canVoid methods={methods} />
                   </div>
                 </li>
               ))}
@@ -229,8 +246,81 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
           )}
           <Foot>Tandai lunas setelah uangnya diterima: kas dan pendapatan penjualan masuk buku besar sekaligus.</Foot>
         </Card>
+
+        {/* ── money in by method (20261205090000) ─────────────────────── */}
+        <MethodCard rows={byMethod} />
+
+        {/* ── margin: site.revenue only (§20.7) ───────────────────────── */}
+        {margin && <MarginCard rows={margin} />}
       </main>
     </div>
+  );
+}
+
+function MethodCard({ rows }: { rows: MethodTotal[] }) {
+  const total = rows.reduce((n, r) => n + r.amount, 0);
+  return (
+    <Card title="Uang masuk bulan ini per metode bayar" id="metode-bayar">
+      {rows.length === 0 ? (
+        <Empty>Belum ada uang masuk bulan ini.</Empty>
+      ) : (
+        <table className="w-full text-sm">
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.method} className="border-b border-line last:border-0" data-method={r.method}>
+                <td className="px-5 py-3 text-ink">{paymentMethodLabel(r.method)}</td>
+                <td className="px-5 py-3 text-ink-3 text-right">{r.payments} transaksi</td>
+                <td className="px-5 py-3 text-right tabular-nums font-semibold text-ink whitespace-nowrap">{rupiah(r.amount)}</td>
+              </tr>
+            ))}
+            <tr className="bg-cream-2">
+              <td className="px-5 py-3 font-semibold text-ink" colSpan={2}>Total</td>
+              <td className="px-5 py-3 text-right tabular-nums font-bold text-ink whitespace-nowrap">{rupiah(total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      )}
+      <Foot>Pembayaran booking, folio, penjualan lepas dan membership, menurut tanggal bayar. Semua metode tetap masuk akun kas di buku besar; pembagian ini untuk mencocokkan laci kasir, rekening, dan settlement QRIS/kartu.</Foot>
+    </Card>
+  );
+}
+
+const MARGIN_LABEL: Record<MarginLine["kind"], string> = {
+  bookings: "Booking", sales: "Penjualan lepas", memberships: "Membership (per bulan)",
+};
+
+function MarginCard({ rows }: { rows: MarginLine[] }) {
+  const sum = rows.reduce((a, r) => ({ revenue: a.revenue + r.revenue, discount: a.discount + r.discount, cost: a.cost + r.cost }),
+    { revenue: 0, discount: 0, cost: 0 });
+  const pct = (rev: number, cost: number) => (rev > 0 ? `${Math.round(((rev - cost) / rev) * 100)}%` : "—");
+  return (
+    <Card title="Margin kotor bulan ini" id="margin">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-max">
+          <thead className="text-left">
+            <tr className="border-b border-line">
+              {["", "Transaksi", "Diskon", "Pendapatan (neto)", "HPP", "Margin", "%"].map((h, k) => (
+                <th key={k} className={`px-5 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3 ${k > 0 ? "text-right" : ""}`}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[...rows.map((r) => ({ ...r, label: MARGIN_LABEL[r.kind] })), { label: "Total", count: rows.reduce((n, r) => n + r.count, 0), ...sum }].map((r) => (
+              <tr key={r.label} className={`border-b border-line last:border-0 ${r.label === "Total" ? "bg-cream-2 font-semibold" : ""}`} data-margin={r.label}>
+                <td className="px-5 py-3 text-ink">{r.label}</td>
+                <td className="px-5 py-3 text-right text-ink-3">{r.count}</td>
+                <td className="px-5 py-3 text-right tabular-nums text-ink-3 whitespace-nowrap">{rupiah(r.discount)}</td>
+                <td className="px-5 py-3 text-right tabular-nums text-ink whitespace-nowrap">{rupiah(r.revenue)}</td>
+                <td className="px-5 py-3 text-right tabular-nums text-ink-2 whitespace-nowrap">{rupiah(r.cost)}</td>
+                <td className={`px-5 py-3 text-right tabular-nums whitespace-nowrap ${r.revenue - r.cost < 0 ? "text-red-700" : "text-success-ink"}`}>{rupiah(r.revenue - r.cost)}</td>
+                <td className="px-5 py-3 text-right tabular-nums text-ink-2">{pct(r.revenue, r.cost)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Foot>Booking yang mulai bulan ini, penjualan lepas yang lunas/ditagihkan, dan bulan membership yang mulai bulan ini. HPP disalin saat transaksi terjadi dan tidak diposting ke buku besar.</Foot>
+    </Card>
   );
 }
 

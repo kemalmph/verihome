@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRecordAccess, siteGuard } from "@/lib/auth/site-access";
 import { explainFolioError } from "@/lib/actions/folio-actions";
+import { hasSitePermission } from "@/lib/auth/site-permissions";
+import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
+import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
 
 /**
  * Front-office booking: a meeting room, a studio or a day at a hot desk,
@@ -62,6 +65,17 @@ function explain(message: string, unitName: string): string {
   return message;
 }
 
+/**
+ * What a membership's monthly quota covers on this unit (Flex, 5 Dec 2026):
+ * day passes on a desk let by the day, meeting-room hours on a meeting room
+ * let by the hour. Anything else is charged.
+ */
+function passKind(unitType: string, lettingMode: string): "days" | "hours" | null {
+  if (lettingMode === "daily" && (unitType === "hot_desk" || unitType === "dedicated_desk")) return "days";
+  if (lettingMode === "hourly" && unitType === "meeting_room") return "hours";
+  return null;
+}
+
 /** "HH:MM" plus a number of hours, as "HH:MM"; null past midnight. */
 function addHours(hhmm: string, hours: number): string | null {
   const [h, m] = hhmm.split(":").map(Number);
@@ -76,19 +90,20 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     // the price; its items are added to the booking as included.
     const bundleId = txt(fd, "bundle_id");
     let bundle: {
-      id: string; name: string; price: number; unit_id: string; unit_qty: number;
+      id: string; name: string; price: number; unit_id: string; unit_qty: number; extra_cost: number;
       items: { item_id: string; name: string; qty: number; cost_price: number }[];
     } | null = null;
     if (bundleId) {
       const access0 = await requireRecordAccess("bundle", bundleId, "site.reservations", siteId);
       const { data: b } = await createAdminClient()
         .from("site_bundles")
-        .select("id, name, price, status, unit_id, unit_qty, site_bundle_items(qty, items(id, name, cost_price))")
+        .select("id, name, price, status, unit_id, unit_qty, extra_cost, site_bundle_items(qty, items(id, name, cost_price))")
         .eq("id", bundleId).eq("site_id", access0.siteId).maybeSingle();
       if (!b || b.status !== "active") return { error: "Paket ini sudah tidak dijual." };
       if (!b.unit_id) return { error: `${b.name} tidak berisi unit. Jual lewat penjualan barang & jasa.` };
       bundle = {
         id: b.id, name: b.name, price: Number(b.price), unit_id: b.unit_id, unit_qty: Number(b.unit_qty),
+        extra_cost: Number(b.extra_cost ?? 0),
         items: ((b.site_bundle_items ?? []) as { qty: number; items: unknown }[]).map((c) => {
           const it = (Array.isArray(c.items) ? c.items[0] : c.items) as { id: string; name: string; cost_price: number };
           return { item_id: it.id, name: it.name, qty: Number(c.qty), cost_price: Number(it.cost_price) };
@@ -105,7 +120,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
 
     const [{ data: unit }, { data: site }] = await Promise.all([
       admin.from("lettable_units")
-        .select("id, name, letting_mode, status, exclusive_use, capacity, price, requires_membership")
+        .select("id, name, unit_type, letting_mode, status, exclusive_use, capacity, price, requires_membership")
         .eq("id", unitId).maybeSingle(),
       admin.from("sites")
         .select("id, slug, opening_time, closing_time")
@@ -200,14 +215,64 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       return { error: `${unit.name} hanya punya ${unit.capacity} kursi.` };
     }
 
+    // ── Price (20261205090000) ──────────────────────────────────────────
+    // Gross as the database would compute it (rate × length × seats), or the
+    // bundle's price per seat. Then, for a member booking without a bundle:
+    // the part the month's quota covers is free (Flex: day passes on a daily
+    // desk, meeting-room hours on an hourly meeting room), the member
+    // discount comes off the rest; then a voucher, then a manual discount.
+    const lengthUnits = unit.letting_mode === "hourly"
+      ? (Date.parse(endsAt) - Date.parse(startsAt)) / 3_600_000
+      : Math.ceil((Date.parse(endsAt) - Date.parse(startsAt)) / 86_400_000);
+    const rate = Number(unit.price);
+    const gross = bundle ? bundle.price * seats : Math.round(rate * lengthUnits * seats);
+    let passUnits = 0;
+    let memberPct = 0;
+    if (membershipId && !bundle) {
+      const { data: ms } = await admin.from("memberships")
+        .select("site_id, discount_pct, day_passes_per_month, meeting_room_hours_per_month")
+        .eq("id", membershipId).maybeSingle();
+      if (ms && ms.site_id === access.siteId) {
+        memberPct = Number(ms.discount_pct ?? 0);
+        const quota = passKind(unit.unit_type as string, unit.letting_mode as string) === "days"
+          ? Number(ms.day_passes_per_month)
+          : passKind(unit.unit_type as string, unit.letting_mode as string) === "hours"
+            ? Number(ms.meeting_room_hours_per_month) : 0;
+        if (quota > 0) {
+          const { data: usage } = await admin.rpc("membership_usage", {
+            p_membership_id: membershipId, p_month: startsAt.slice(0, 10),
+          });
+          const u = (Array.isArray(usage) ? usage[0] : usage) as { meeting_room_hours: number; day_passes: number } | null;
+          const used = unit.letting_mode === "daily" ? Number(u?.day_passes ?? 0) : Number(u?.meeting_room_hours ?? 0);
+          passUnits = Math.max(0, Math.min(lengthUnits * seats, quota - used));
+          if (unit.letting_mode === "daily") passUnits = Math.floor(passUnits);
+        }
+      }
+    }
+    const chargeable = Math.max(0, gross - Math.round(rate * passUnits));
+    const manual = readManualDiscount(fd);
+    if (manual && "error" in manual) return { error: manual.error };
+    const disc = await resolveDiscounts(admin, {
+      siteId: access.siteId,
+      scope: "bookings",
+      base: chargeable,
+      memberPct,
+      voucherCode: txt(fd, "voucher_code"),
+      manual,
+      canManual: hasSitePermission(access.perms, "site.billing"),
+    });
+    if ("error" in disc) return { error: disc.error };
+    const priced = passUnits > 0 || disc.discount > 0 || !!bundle;
+
     const { data, error } = await admin.rpc("create_unit_reservation_if_available", {
       p_unit_id: unit.id,
       p_user_id: null,
       p_starts_at: startsAt,
       p_ends_at: endsAt,
       p_seats: seats,
-      // A bundle sells at its own price, per seat on a shared unit.
-      p_total_price: bundle ? bundle.price * seats : null,
+      // A bundle sells at its own price, per seat on a shared unit; any
+      // quota or discount is already off it.
+      p_total_price: priced ? disc.net : null,
       // Held until someone cancels it: nothing expires front-desk bookings,
       // and a timer the operator cannot see would free a room behind them.
       p_expires_hours: null,
@@ -218,7 +283,24 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     });
     if (error) return { error: explain(error.message, unit.name) };
 
-    const row = (Array.isArray(data) ? data[0] : data) as { id?: string; reservation_code: string } | null;
+    const row = (Array.isArray(data) ? data[0] : data) as { id?: string; reservation_code: string; cost_total?: number } | null;
+
+    // Record what the price was made of. The quota and the voucher are
+    // checked again by the database here, under locks (membership_pass_guard,
+    // voucher_use_guard); if either refuses, the booking goes back out.
+    if (row?.id && (passUnits > 0 || disc.discount > 0 || (bundle && bundle.extra_cost > 0))) {
+      const { error: pe } = await admin.from("unit_reservations").update({
+        pass_units: passUnits,
+        discount_amount: disc.discount,
+        discount_note: disc.note,
+        voucher_id: disc.voucherId,
+        cost_total: Number(row.cost_total ?? 0) + (bundle ? bundle.extra_cost * seats : 0),
+      }).eq("id", row.id);
+      if (pe) {
+        await admin.from("unit_reservations").delete().eq("id", row.id);
+        return { error: explainDiscountError(pe.message) ?? pe.message };
+      }
+    }
 
     if (bundle && row?.reservation_code) {
       // The booking exists and holds the unit; record which bundle it was and
@@ -234,7 +316,8 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
         if (ie) return { error: `Booking tersimpan (${row.reservation_code}), tapi isi paket gagal dicatat: ${ie.message}` };
       }
     }
-    if (folio && row?.reservation_code) {
+    // Nothing left to bill (all on the quota or discounted away): no folio line.
+    if (folio && row?.reservation_code && disc.net > 0) {
       const { data: res } = await admin.from("unit_reservations").select("id").eq("reservation_code", row.reservation_code).single();
       const { error: fe } = await admin.rpc("charge_reservation_to_folio", {
         p_reservation_id: res!.id,
@@ -251,7 +334,15 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
 
     revalidatePath(`/site/${site.slug}/calendar`);
     revalidatePath(`/site/${site.slug}/dashboard`);
-    return { success: true as const, code: row?.reservation_code ?? null };
+    const parts: string[] = [];
+    if (passUnits > 0) parts.push(`jatah membership dipakai ${passUnits.toLocaleString("id-ID")} ${unit.letting_mode === "daily" ? "hari" : "jam"}`);
+    if (disc.note) parts.push(disc.note);
+    return {
+      success: true as const,
+      code: row?.reservation_code ?? null,
+      total: disc.net,
+      pricing: parts.length ? parts.join(" · ") : null,
+    };
   });
 }
 
@@ -337,9 +428,10 @@ export async function cancelSiteReservation(reservationId: string) {
  */
 async function takePayment(
   reservationId: string,
-  opts: { amount: number | null; paidOn: string | null; instalmentId: string | null; notes: string | null },
+  opts: { amount: number | null; paidOn: string | null; instalmentId: string | null; notes: string | null; method: string | null },
 ) {
   const access = await requireRecordAccess("reservation", reservationId, "site.billing");
+  if (!isPaymentMethod(opts.method)) return { error: "Pilih metode bayar." };
   const admin = createAdminClient();
 
   const { data: r } = await admin
@@ -364,7 +456,8 @@ async function takePayment(
     };
   }
 
-  const { error } = await admin.rpc("record_reservation_payment", {
+  const { error } = await admin.rpc("record_reservation_payment_by", {
+    p_method: opts.method,
     p_reservation_id: reservationId,
     p_amount: opts.amount,
     p_paid_on: opts.paidOn,
@@ -385,6 +478,8 @@ async function takePayment(
     if (/instalment_not_due/.test(m)) return { error: "Cicilan ini sudah lunas atau dibatalkan." };
     if (/instalment_amount_mismatch/.test(m)) return { error: "Cicilan dibayar sebesar nilainya." };
     if (/instalment_not_found/.test(m)) return { error: "Not found." };
+    const pm = explainPaymentMethodError(m);
+    if (pm) return { error: pm };
     return { error: m };
   }
 
@@ -396,8 +491,8 @@ async function takePayment(
 }
 
 /** The whole remaining balance ("Tandai lunas"). */
-export async function markReservationPaid(reservationId: string) {
-  return siteGuard(() => takePayment(reservationId, { amount: null, paidOn: null, instalmentId: null, notes: null }));
+export async function markReservationPaid(reservationId: string, method: string) {
+  return siteGuard(() => takePayment(reservationId, { amount: null, paidOn: null, instalmentId: null, notes: null, method }));
 }
 
 /**
@@ -414,7 +509,7 @@ export async function recordReservationPayment(reservationId: string, fd: FormDa
     if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) return { error: "Jumlah harus lebih dari Rp0." };
     const paidOn = txt(fd, "paid_on");
     if (paidOn && !DATE.test(paidOn)) return { error: "Tanggal bayar tidak valid." };
-    return takePayment(reservationId, { amount, paidOn, instalmentId, notes: txt(fd, "notes") });
+    return takePayment(reservationId, { amount, paidOn, instalmentId, notes: txt(fd, "notes"), method: txt(fd, "payment_method") });
   });
 }
 

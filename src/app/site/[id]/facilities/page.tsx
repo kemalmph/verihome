@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { AppSidebar } from "@/components/layout/AppSidebar";
-import { getSite, listOwnerOptions } from "@/lib/actions/coworking-actions";
+import { getSite, getUnitCosts, listOwnerOptions } from "@/lib/actions/coworking-actions";
 import { SiteDetailForm } from "./SiteDetailForm";
 import { UnitManager } from "./UnitManager";
 import { AmenityManager } from "./AmenityManager";
@@ -65,6 +65,7 @@ export default async function FacilitiesPage({ params }: Props) {
         <UnitManager
           siteId={site.id} units={units}
           canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
+          costs={can("site.units") ? await getUnitCosts(site.id) : {}}
         />
 
         {(can("site.settings") || can("site.units")) && (
