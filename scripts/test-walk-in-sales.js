@@ -55,6 +55,12 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   const sm = await one("insert into site_members(site_id, user_id) values ($1,$2) returning id", [site.id, memberUser.id]);
 
   const browser = await chromium.launch();
+
+  // SearchSelect (PR #37): type into the combobox beside the hidden field, pick the option.
+  const pick = async (p, name, text) => {
+    await p.locator(`input[type="hidden"][name="${name}"] + input[role="combobox"]`).fill(text);
+    await p.getByRole("option", { name: new RegExp(text) }).first().click();
+  };
   const errors = [];
   const open = async (who, path) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -108,7 +114,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     await p.getByRole("radio", { name: "Member" }).click();
-    await p.selectOption('select[name="site_member_id"]', sm.id);
+    await pick(p, "site_member_id", `mbr ${RUN}`);
     await p.locator("[data-sale-line]").first().getByLabel("Item").selectOption(kopi.id);
     await p.getByRole("button", { name: "Simpan penjualan" }).click();
     await p.waitForTimeout(2000);

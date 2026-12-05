@@ -48,6 +48,12 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   await sb.auth.signInWithPassword({ email, password: pw });
 
   const browser = await chromium.launch();
+
+  // SearchSelect (PR #37): type into the combobox beside the hidden field, pick the option.
+  const pick = async (p, name, text) => {
+    await p.locator(`input[type="hidden"][name="${name}"] + input[role="combobox"]`).fill(text);
+    await p.getByRole("option", { name: new RegExp(text) }).first().click();
+  };
   for (const [label, ctxOpts] of [["desktop", { viewport: { width: 1280, height: 900 } }], ["phone", { ...devices["iPhone 13"] }]]) {
     const ctx = await browser.newContext(ctxOpts);
     await ctx.addCookies([...jar].map(([name, value]) => ({ name, value, url: BASE })));
@@ -112,7 +118,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       await p.getByRole("button", { name: "Booking baru" }).click();
       await p.selectOption('select[name="unit_id"]', await p.locator('select[name="unit_id"] option', { hasText: "Coworking Desk" }).getAttribute("value"));
     }
-    await p.selectOption('select[name="membership_id"]', await p.locator('select[name="membership_id"] option', { hasText: "Anggota Demo" }).getAttribute("value"));
+    await pick(p, "membership_id", "Anggota Demo");
     await p.locator('input[type="date"]').first().fill(day);
     await p.fill('input[name="end_date"]', label === "desktop" ? "2031-05-06" : "2031-05-07");
     await p.fill('input[name="seats"]', "2");

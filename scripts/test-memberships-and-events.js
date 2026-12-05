@@ -135,27 +135,32 @@ async function refused(db, sql, args = []) {
     "a membership with no bookings has used nothing",
   );
 
-  const bookHours = async (unitId, startIso, endIso, membershipId, eventId = null) =>
+  // Usage is what the membership covered (pass_units, 20261205090000), not
+  // every booking that names it.
+  const bookHours = async (unitId, startIso, endIso, membershipId, eventId = null, passUnits = 0) =>
     (await q(
       `insert into unit_reservations
          (reservation_code, unit_id, user_id, tenant_name, starts_at, ends_at, seats,
-          letting_mode, unit_price, total_price, exclusive_use, status, membership_id, event_id)
+          letting_mode, unit_price, total_price, exclusive_use, status, membership_id, event_id, pass_units)
        select 'CW-' || substr(md5(random()::text), 1, 10), u.id, null, 'Budi Santoso',
               $2::timestamptz, $3::timestamptz, 1, u.letting_mode, 0, 0, u.exclusive_use,
-              'confirmed', $4, $5
+              'confirmed', $4, $5, $6
          from lettable_units u where u.id = $1
        returning id`,
-      [unitId, startIso, endIso, membershipId, eventId],
+      [unitId, startIso, endIso, membershipId, eventId, passUnits],
     ))[0];
 
   // Two hours this month, in Jakarta time.
   const thisMonth = (await q(`select to_char((now() at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as m`))[0].m;
-  await bookHours(room.id, `${thisMonth}-05T09:00:00+07:00`, `${thisMonth}-05T11:00:00+07:00`, mb.id);
+  await bookHours(room.id, `${thisMonth}-04T09:00:00+07:00`, `${thisMonth}-04T10:00:00+07:00`, mb.id);
+  const paidFor = (await q(`select * from membership_usage($1, (now() at time zone 'Asia/Jakarta')::date)`, [mb.id]))[0];
+  check(Number(paidFor.meeting_room_hours) === 0, `a booking the member paid for in full uses no quota (got ${paidFor.meeting_room_hours})`);
+  await bookHours(room.id, `${thisMonth}-05T09:00:00+07:00`, `${thisMonth}-05T11:00:00+07:00`, mb.id, null, 2);
   const used2 = (await q(`select * from membership_usage($1, (now() at time zone 'Asia/Jakarta')::date)`, [mb.id]))[0];
   check(Number(used2.meeting_room_hours) === 2, `two hours booked reads as 2 (got ${used2.meeting_room_hours})`);
 
   // A day pass is counted by the booking, not by hours.
-  await bookHours(deskDay.id, `${thisMonth}-06T08:00:00+07:00`, `${thisMonth}-06T18:00:00+07:00`, mb.id);
+  await bookHours(deskDay.id, `${thisMonth}-06T08:00:00+07:00`, `${thisMonth}-06T18:00:00+07:00`, mb.id, null, 1);
   const withPass = (await q(`select * from membership_usage($1, (now() at time zone 'Asia/Jakarta')::date)`, [mb.id]))[0];
   check(
     Number(withPass.meeting_room_hours) === 2 && Number(withPass.day_passes) === 1,
@@ -170,7 +175,7 @@ async function refused(db, sql, args = []) {
      values ($1, $2, 'Sita', '2026-01-01', '2027-12-31', 0, 'monthly', 10, 'active', 'paid') returning id`,
     [`MB-${RUN}-2`, site.id],
   ))[0];
-  await bookHours(room.id, "2026-12-01T00:30:00+07:00", "2026-12-01T01:30:00+07:00", mb2.id);
+  await bookHours(room.id, "2026-12-01T00:30:00+07:00", "2026-12-01T01:30:00+07:00", mb2.id, null, 1);
 
   const dec = (await q(`select * from membership_usage($1, '2026-12-01'::date)`, [mb2.id]))[0];
   const nov = (await q(`select * from membership_usage($1, '2026-11-01'::date)`, [mb2.id]))[0];

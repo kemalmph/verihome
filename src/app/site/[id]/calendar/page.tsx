@@ -112,6 +112,7 @@ export default async function SiteCalendarPage({
                 openingTime={site.opening_time}
                 closingTime={site.closing_time}
                 bundles={bookingBundles}
+                canManualDiscount={hasSitePermission(access.perms, "site.billing")}
               />
             )}
             {canEvents && (

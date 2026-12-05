@@ -5,6 +5,9 @@ import { requireRecordAccess, requireSiteAccess } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { loadHolders, membershipRow, planSnapshot, validPeriod } from "@/lib/coworking/membership-rows";
+import { hasSitePermission } from "@/lib/auth/site-permissions";
+import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
+import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
 
 /**
  * Memberships and the plans they are sold from.
@@ -30,6 +33,8 @@ export interface PlanRow {
   mail_handling: boolean;
   address_use: boolean;
   notes: string | null;
+  /** HPP per period (20261205090000); 0 unless the viewer keeps the catalog. */
+  cost_price: number;
 }
 
 export interface MembershipRow {
@@ -74,7 +79,8 @@ const num = (fd: FormData, k: string, dflt = 0) => {
 const bool = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";
 
 export async function listPlans(siteId: string): Promise<PlanRow[]> {
-  await requireSiteAccess(siteId, ["site.members.view", "site.catalog"]);
+  const access = await requireSiteAccess(siteId, ["site.members.view", "site.catalog"]);
+  const seeCost = hasSitePermission(access.perms, ["site.catalog", "site.revenue"]);
   const admin = createAdminClient();
   // Plans for this site, plus the ones sold everywhere.
   const { data } = await admin
@@ -88,6 +94,7 @@ export async function listPlans(siteId: string): Promise<PlanRow[]> {
     discount_pct: Number(p.discount_pct),
     meeting_room_hours_per_month: Number(p.meeting_room_hours_per_month),
     day_passes_per_month: Number(p.day_passes_per_month),
+    cost_price: seeCost ? Number(p.cost_price ?? 0) : 0,
   })) as PlanRow[];
 }
 
@@ -192,6 +199,7 @@ export async function createPlan(siteId: string, fd: FormData) {
     discount_pct: discount,
     mail_handling: bool(fd, "mail_handling"),
     address_use: bool(fd, "address_use"),
+    cost_price: Math.max(0, Math.round(num(fd, "cost_price"))),
     notes: txt(fd, "notes"),
   });
   if (error) return { error: error.message };
@@ -201,7 +209,8 @@ export async function createPlan(siteId: string, fd: FormData) {
 }
 
 export async function createMembership(siteId: string, fd: FormData) {
-  try { await requireSiteAccess(siteId, "site.members"); } catch { return { error: "Not found." }; }
+  let access;
+  try { access = await requireSiteAccess(siteId, "site.members"); } catch { return { error: "Not found." }; }
   const admin = createAdminClient();
 
   // The holder is a site member — a Cosystem user assigned to this site
@@ -247,7 +256,18 @@ export async function createMembership(siteId: string, fd: FormData) {
     .lte("starts_on", ends_on!)
     .gte("ends_on", starts_on!);
 
-  const row = membershipRow(siteId, sm, snap.snapshot, {
+  // Voucher and manual discount on the fee (20261205090000): price is per
+  // period and net, discount_amount per period beside it.
+  const manual = readManualDiscount(fd);
+  if (manual && "error" in manual) return { error: manual.error };
+  const disc = await resolveDiscounts(admin, {
+    siteId, scope: "memberships", base: snap.snapshot.price,
+    voucherCode: txt(fd, "voucher_code"), manual,
+    canManual: hasSitePermission(access.perms, "site.billing"),
+  });
+  if ("error" in disc) return { error: disc.error };
+
+  const row = membershipRow(siteId, sm, { ...snap.snapshot, price: disc.net }, {
     starts_on: starts_on!,
     ends_on: ends_on!,
     status,
@@ -268,8 +288,10 @@ export async function createMembership(siteId: string, fd: FormData) {
     if (own?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
   }
 
-  const { data: created, error } = await admin.from("memberships").insert(row).select("id").single();
-  if (error) return { error: error.message };
+  const { data: created, error } = await admin.from("memberships").insert({
+    ...row, discount_amount: disc.discount, discount_note: disc.note, voucher_id: disc.voucherId,
+  }).select("id").single();
+  if (error) return { error: explainDiscountError(error.message) ?? error.message };
 
   if (folio) {
     const { error: fe } = await admin.rpc("charge_membership_to_folio", {
@@ -309,7 +331,7 @@ export async function setMembershipStatus(siteId: string, membershipId: string, 
   return { success: true };
 }
 
-export async function setMembershipPayment(siteId: string, membershipId: string, payment_status: string) {
+export async function setMembershipPayment(siteId: string, membershipId: string, payment_status: string, method?: string) {
   try { await requireRecordAccess("membership", membershipId, "site.billing", siteId); } catch { return { error: "Not found." }; }
   if (!["unpaid", "pending_verification", "paid", "refunded"].includes(payment_status)) {
     return { error: "Status pembayaran tidak dikenal." };
@@ -326,12 +348,14 @@ export async function setMembershipPayment(siteId: string, membershipId: string,
   // update to drift out of step with it. It is idempotent per period: a
   // second press settles nothing and posts nothing.
   if (payment_status === "paid") {
-    const { data, error } = await admin.rpc("settle_membership_payment", {
+    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
+    const { data, error } = await admin.rpc("settle_membership_payment_by", {
+      p_method: method,
       p_membership_id: membershipId,
     });
     if (error) {
       if (/on_folio/.test(error.message)) return { error: "Membership ini ditagihkan ke folio. Catat pembayarannya di folio." };
-      return { error: error.message };
+      return { error: explainPaymentMethodError(error.message) ?? error.message };
     }
     revalidatePath(`/site/${siteId}/members`);
     return {

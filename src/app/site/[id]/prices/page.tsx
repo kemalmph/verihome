@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission, type SitePermission } from "@/lib/auth/site-permissions";
 import { AppSidebar } from "@/components/layout/AppSidebar";
-import { getSite } from "@/lib/actions/coworking-actions";
+import { getSite, getUnitCosts } from "@/lib/actions/coworking-actions";
+import { listVouchers, type VoucherRow } from "@/lib/actions/voucher-actions";
+import { NewVoucherForm, VoucherStatusButton } from "./VoucherForms";
 import { listPlans, type PlanRow } from "@/lib/actions/membership-actions";
 import { listItems } from "@/lib/actions/reservation-detail-actions";
 import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
@@ -39,6 +41,8 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
     can("site.catalog") ? listItems(id) : Promise.resolve([]),
   ]);
   const bundles: BundleRow[] = can("site.catalog") ? await listBundles(id) : [];
+  const vouchers: VoucherRow[] = can("site.catalog") ? await listVouchers(id) : [];
+  const costs = await getUnitCosts(id);
   if (!result) notFound();
   const { site, units } = result;
   const priced = units.filter((u) => u.status !== "inactive");
@@ -74,6 +78,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
                 <thead className="text-left">
                   <tr className="border-b border-line">
                     <Th>Unit</Th><Th>Tipe</Th><Th className="text-right">Harga</Th>
+                    <Th className="text-right">HPP</Th><Th className="text-right">Margin</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -86,6 +91,12 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
                           ? <><span className="text-ink-2">{rupiah(Number(u.price))}</span><span className="text-ink-3 text-xs">{pricePeriodLabel(u.letting_mode)}</span></>
                           : <span className="text-red-700">belum ada harga</span>}
                       </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-ink-2 whitespace-nowrap">
+                        {costs[u.id] ? rupiah(costs[u.id]) : <span className="text-ink-3">—</span>}
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+                        <Margin price={u.price === null || u.price === undefined ? null : Number(u.price)} cost={costs[u.id] ?? 0} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -93,7 +104,8 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
             </div>
           )}
           <p className="px-5 py-3 text-xs text-ink-3 border-t border-line">
-            Harga unit diubah bersama data unitnya di{" "}
+            HPP per jam/hari/bulan per kursi, sama dengan dasar harganya; hanya untuk margin, tidak masuk buku besar.
+            Harga dan HPP unit diubah bersama data unitnya di{" "}
             <Link href={`/site/${site.slug}/facilities`} className="text-brand-ink hover:underline">Facilities</Link>.
           </p>
         </section>
@@ -157,9 +169,9 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
             <div className="mb-4">
               <NewBundleForm
                 siteId={site.id}
-                items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, sell_price: i.sell_price }))}
+                items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, sell_price: i.sell_price, cost_price: i.cost_price }))}
                 units={units.filter((u) => u.status === "available" && (u.letting_mode === "hourly" || u.letting_mode === "daily"))
-                  .map((u) => ({ id: u.id, name: u.name, letting_mode: u.letting_mode, price: u.price === null ? null : Number(u.price) }))}
+                  .map((u) => ({ id: u.id, name: u.name, letting_mode: u.letting_mode, price: u.price === null ? null : Number(u.price), cost_price: costs[u.id] ?? 0 }))}
               />
             </div>
             {bundles.length === 0 ? (
@@ -186,6 +198,9 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
                             <span className="ml-2 text-sm font-semibold text-ink-3 line-through">{rupiah(b.normal_price)}</span>
                           )}
                         </div>
+                        <div className="mt-0.5 text-xs text-ink-3" data-bundle-margin>
+                          HPP {rupiah(b.cost)}{b.extra_cost > 0 ? ` (termasuk tambahan ${rupiah(b.extra_cost)})` : ""} · margin <Margin price={b.price} cost={b.cost} />
+                        </div>
                         <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
                           {b.unit && (
                             <span className="rounded-full bg-brand-soft text-brand-ink px-2.5 py-1 font-semibold">
@@ -208,8 +223,81 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
             )}
           </section>
         )}
+
+        {/* ── vouchers (20261205090000) ───────────────────────────────── */}
+        {can("site.catalog") && (
+          <section id="voucher" className="mt-10">
+            <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Voucher ({vouchers.length})</h2>
+            <p className="text-sm text-ink-3 mb-4">
+              Kode potongan untuk booking, penjualan lepas, dan membership. Diskon member dari paket membership berlaku otomatis dan tidak perlu voucher.
+            </p>
+            <div className="mb-4"><NewVoucherForm siteId={site.id} /></div>
+            <VoucherList vouchers={vouchers} />
+          </section>
+        )}
       </main>
     </div>
+  );
+}
+
+/** Price less cost, and its share of the price. */
+function Margin({ price, cost }: { price: number | null; cost: number }) {
+  if (price === null) return <span className="text-ink-3">—</span>;
+  const m = price - cost;
+  return (
+    <span className={m < 0 ? "text-red-700" : "text-success-ink"}>
+      {rupiah(m)}{price > 0 && <span className="text-ink-3"> ({Math.round((m / price) * 100)}%)</span>}
+    </span>
+  );
+}
+
+const rupiahOrPct = (v: VoucherRow) => (v.kind === "percent" ? `${v.value.toLocaleString("id-ID")}%` : rupiah(v.value));
+
+function VoucherList({ vouchers }: { vouchers: VoucherRow[] }) {
+  if (vouchers.length === 0) {
+    return (
+      <div className="bg-white border border-line rounded-2xl shadow-card p-8 text-center text-sm text-ink-3">
+        Belum ada voucher. Contoh: HEMAT20 — 20% untuk booking, maksimal Rp100.000.
+      </div>
+    );
+  }
+  return (
+    <ul className="space-y-3">
+      {vouchers.map((v) => {
+        const scope = [v.applies_bookings && "booking", v.applies_sales && "penjualan lepas", v.applies_memberships && "membership"].filter(Boolean).join(", ");
+        const window = v.valid_from || v.valid_until
+          ? `${v.valid_from ?? "…"} s/d ${v.valid_until ?? "…"}` : "tanpa batas waktu";
+        return (
+          <li key={v.id} data-voucher={v.code}
+            className={`bg-white border border-line rounded-2xl shadow-card px-5 py-4 ${v.status === "retired" ? "opacity-70" : ""}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-[17px] font-bold tracking-[-0.02em] text-ink font-mono">{v.code}</h3>
+                  {v.status === "retired"
+                    ? <span className="text-xs rounded-full bg-canvas text-ink-3 px-2.5 py-0.5 font-semibold">Nonaktif</span>
+                    : <span className="text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-0.5 font-semibold">Aktif</span>}
+                  {v.name && <span className="text-sm text-ink-2">{v.name}</span>}
+                </div>
+                <div className="mt-1 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink">
+                  {rupiahOrPct(v)}
+                  {v.max_discount !== null && <span className="text-sm font-semibold text-ink-3"> maks. {rupiah(v.max_discount)}</span>}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                  {[scope, window, v.min_spend > 0 ? `min. ${rupiah(v.min_spend)}` : null,
+                    `dipakai ${v.uses}${v.max_uses !== null ? ` dari ${v.max_uses}` : "×"}`]
+                    .filter(Boolean).map((t) => (
+                      <span key={t as string} className="rounded-full bg-cream border border-line px-2.5 py-1 text-ink-2">{t}</span>
+                    ))}
+                </div>
+                {v.notes && <p className="mt-2 text-sm text-ink-3">{v.notes}</p>}
+              </div>
+              <VoucherStatusButton voucherId={v.id} status={v.status} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -258,6 +346,11 @@ function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
                       {rupiah(p.price)}
                       <span className="text-sm font-semibold text-ink-3"> / {p.period === "yearly" ? "tahun" : "bulan"}</span>
                     </div>
+                    {canEdit && (
+                      <div className="mt-0.5 text-xs text-ink-3" data-plan-margin>
+                        HPP {rupiah(p.cost_price)} · margin <Margin price={p.price} cost={p.cost_price} />
+                      </div>
+                    )}
                     <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
                       {[
                         p.day_passes_per_month ? `${p.day_passes_per_month} day pass/bln` : null,

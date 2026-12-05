@@ -12,6 +12,7 @@ import type { PlanRow } from "@/lib/actions/membership-actions";
 import { MEMBERSHIP_STATUS_LABEL, PAYMENT_STATUSES } from "@/lib/coworking/taxonomy";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
+import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
 
 const inputCls = flow.field;
 const areaCls = flow.textarea;
@@ -377,8 +378,10 @@ export interface GroupMembershipLine {
   payment_status: string;
 }
 
-export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBilling }: {
+export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBilling, methods = [] }: {
   siteId: string; groupId: string; rows: GroupMembershipLine[];
+  /** The site's payment methods, for marking them paid. */
+  methods?: string[];
   /** site.members */
   canStatus: boolean;
   /** site.billing */
@@ -388,6 +391,7 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
   const s = useSelection(rows.map((r) => r.id));
   const [msg, setMsg] = useState<{ kind: "error" | "ok" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState(methods[0] ?? "");
   const [, startTransition] = useTransition();
   const selected = rows.filter((r) => s.has(r.id));
   const selectedUnpaid = selected.filter((r) => r.payment_status !== "paid" && r.status !== "cancelled");
@@ -406,7 +410,7 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
   async function settle() {
     if (!confirm(`Tandai lunas ${selectedUnpaid.length} membership senilai ${rupiah(total)}? Iurannya diposting ke buku besar dan tidak bisa dibatalkan dari sini.`)) return;
     setMsg(null); setBusy(true);
-    const res = await settleGroupMemberships(siteId, groupId, selectedUnpaid.map((r) => r.id));
+    const res = await settleGroupMemberships(siteId, groupId, selectedUnpaid.map((r) => r.id), method);
     setBusy(false);
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
     const parts = [`${res.settled} membership dilunasi.`];
@@ -425,6 +429,9 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
             <span className="text-xs text-ink-3 self-center mr-1">{s.sel.length} dipilih</span>
             {canStatus && <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={() => status("active")}>Aktifkan</button>}
             {canStatus && <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={() => status("cancelled")}>Batalkan</button>}
+            {canBilling && (
+              <PaymentMethodSelect methods={methods} value={method} onChange={setMethod} label={null} className="w-36" />
+            )}
             {canBilling && (
               <button type="button" className={smallBtn} disabled={!selectedUnpaid.length || busy} onClick={settle}>
                 Tandai lunas{selectedUnpaid.length ? ` (${rupiah(total)})` : ""}

@@ -4,12 +4,55 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-03 · branch kerja
-`claude/eloquent-franklin-1ujdb5` (dashboard site, front office, member —
-lihat "Sesi 3 Des 2026" di bawah; migration `20261203090000` **sudah di
-produksi**; **PR #37**; System Reference versi 41).
+Terakhir diperbarui: 2026-12-05 · branch kerja
+`claude/keen-volta-b4pgsy` (harga: Flex, diskon/voucher, metode bayar, HPP —
+lihat "Sesi 5 Des 2026" di bawah; migration `20261205090000`).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 5 Des 2026 (permintaan owner) — harga, diskon, metode bayar, HPP
+
+Permintaan owner: paket Flex x hari/bulan, diskon & voucher, variasi sistem
+pembayaran, HPP di harga unit/paket supaya margin terlihat. Keputusan owner
+(via pertanyaan di session): Flex **gratis selama kuota, lalu bayar** (harga
+normal dikurangi diskon member, tidak pernah ditolak); diskon **pendapatan
+neto** (tanpa akun baru); pembayaran **hanya metode bayar** (semua tetap
+debit `cash`); HPP **hanya untuk margin** (tidak masuk buku besar).
+
+Migration `20261205090000_pricing_flex_vouchers_methods_cogs.sql`:
+
+- **Flex / kuota**: `unit_reservations.pass_units` (berapa hari/jam booking
+  yang ditanggung membership). Trigger `membership_pass_guard` (kunci baris
+  membership) menolak melebihi kuota bulan Jakarta: harian →
+  `day_passes_per_month`, per jam ruang rapat → `meeting_room_hours_per_month`.
+  **`membership_usage` kini menjumlah `pass_units`**, bukan semua booking yang
+  menyebut membership (tes `test-memberships-and-events` disesuaikan).
+  Aksi booking menghitung sisa kuota, bagian yang tertanggung gratis, sisanya
+  harga normal dikurangi diskon member.
+- **Diskon & voucher**: tabel `site_vouchers` (persen/nominal, potongan
+  maks, minimal belanja, cakupan booking/penjualan/membership, masa berlaku,
+  batas pemakaian; RLS on, service_role saja). Kolom `discount_amount`,
+  `discount_note`, `voucher_id` di `unit_reservations`, `site_sales`,
+  `memberships`. Trigger `voucher_use_guard` memeriksa site/status/cakupan/
+  tanggal/sisa pemakaian di bawah kunci. Urutan: diskon member → voucher →
+  diskon manual (hanya `site.billing`, alasan wajib). Total yang diposting
+  sudah neto. `settle_site_sale_payment` dan `charge_sale_to_folio` diganti:
+  total = baris − `discount_amount`; penjualan bernilai 0 lunas tanpa jurnal.
+  Voucher dikelola di `/site/[id]/prices` (`site.catalog`).
+- **Metode bayar**: `sites.payment_methods` (tunai, transfer, QRIS, kartu,
+  e-wallet; diatur di Fasilitas). Kolom `payment_method` di
+  `reservation_payments`, `folio_payments`, `site_sales`,
+  `membership_periods`. Pembungkus `*_by(p_method, …)` di atas fungsi uang
+  yang lama (fungsi aslinya tidak diubah — md5 produksi dicocokkan dulu).
+  Keuangan site: kartu "Uang masuk per metode".
+- **HPP**: `lettable_units.cost_price`, `site_bundles.extra_cost`,
+  `membership_plans.cost_price` → disalin ke `memberships.cost_price` dan
+  `unit_reservations.unit_cost`/`cost_total` saat transaksi dibuat. Halaman
+  Harga menampilkan kolom HPP/margin; Keuangan site punya kartu Margin
+  (hanya `site.revenue`, §20.7).
+- Tes baru `scripts/test-pricing.js` (46 lulus). Tes lama yang selectornya
+  basi sejak `SearchSelect` (walk-in-sales, folio, front-office-booking)
+  diperbarui.
 
 ### Sesi 3 Des 2026 (permintaan owner) — PR #37
 

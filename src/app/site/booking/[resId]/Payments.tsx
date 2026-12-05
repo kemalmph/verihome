@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { recordReservationPayment } from "@/lib/actions/site-booking-actions";
+import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
+import { paymentMethodLabel } from "@/lib/coworking/payment-methods";
 
 const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const digits = (s: string) => Number(s.replace(/[^\d]/g, "") || "0");
@@ -21,7 +23,9 @@ export interface PaymentsProps {
   total: number;
   paidTotal: number;
   outstanding: number;
-  payments: { id: string; amount: number; paid_on: string; notes: string | null; instalment_seq: number | null }[];
+  payments: { id: string; amount: number; paid_on: string; notes: string | null; instalment_seq: number | null; payment_method: string | null }[];
+  /** Methods the site accepts. */
+  methods: string[];
   instalments: { id: string; seq: number; due_date: string; amount: number; status: string; paid_at: string | null }[];
   months: { total: number; recognised: number; recognised_amount: number } | null;
   /** site.billing, an active reservation that is not an event hold. */
@@ -38,6 +42,7 @@ export function Payments(p: PaymentsProps) {
   const router = useRouter();
   const [amount, setAmount] = useState(Math.round(p.outstanding).toLocaleString("id-ID"));
   const [paidOn, setPaidOn] = useState(todayJakarta());
+  const [method, setMethod] = useState(p.methods[0] ?? "");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -62,7 +67,7 @@ export function Payments(p: PaymentsProps) {
     const rest = p.outstanding - n;
     await submit(
       new FormData(e.currentTarget), "record",
-      `Catat pembayaran ${rp(n)} tanggal ${tanggal(paidOn)}?` +
+      `Catat pembayaran ${rp(n)} (${paymentMethodLabel(method)}) tanggal ${tanggal(paidOn)}?` +
         (rest > 0 ? `\n\nSisa tagihan setelah ini: ${rp(rest)}.` : "\n\nIni melunasi booking.") +
         `\n\nDicatat di buku besar sebagai uang masuk.`,
     );
@@ -72,7 +77,8 @@ export function Payments(p: PaymentsProps) {
     const fd = new FormData();
     fd.set("instalment_id", i.id);
     fd.set("paid_on", todayJakarta());
-    await submit(fd, i.id, `Tandai termin ${i.seq} lunas sebesar ${rp(i.amount)}, dibayar hari ini?\n\nDicatat di buku besar sebagai uang masuk.`);
+    fd.set("payment_method", method);
+    await submit(fd, i.id, `Tandai termin ${i.seq} lunas sebesar ${rp(i.amount)} (${paymentMethodLabel(method)}), dibayar hari ini?\n\nDicatat di buku besar sebagai uang masuk.`);
   }
 
   return (
@@ -142,6 +148,7 @@ export function Payments(p: PaymentsProps) {
               <span className="text-ink-2">
                 {tanggal(x.paid_on)}
                 {x.instalment_seq !== null && <span className="text-ink-3"> · termin {x.instalment_seq}</span>}
+                <span className="text-ink-3"> · {paymentMethodLabel(x.payment_method)}</span>
                 {x.notes && <span className="text-ink-3"> · {x.notes}</span>}
               </span>
               <span className="tabular-nums font-medium text-ink whitespace-nowrap">{rp(x.amount)}</span>
@@ -159,7 +166,7 @@ export function Payments(p: PaymentsProps) {
             DP atau bayar sebagian: isi jumlahnya, sisanya tetap tercatat sebagai tagihan.
             {p.instalments.some((i) => i.status === "due") && " Untuk satu termin, pakai tombol di tabel termin."}
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <label className="block">
               <span className="block text-xs font-medium text-ink mb-1">Jumlah (IDR)</span>
               <input
@@ -176,10 +183,11 @@ export function Payments(p: PaymentsProps) {
                 className="w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
               />
             </label>
+            <PaymentMethodSelect methods={p.methods} value={method} onChange={setMethod} />
             <label className="block">
               <span className="block text-xs font-medium text-ink mb-1">Catatan</span>
               <input
-                name="notes" placeholder="mis. DP via transfer BCA"
+                name="notes" placeholder="mis. DP, rekening BCA"
                 className="w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
               />
             </label>

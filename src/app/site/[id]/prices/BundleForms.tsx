@@ -11,8 +11,8 @@ const smallBtn =
   "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 " +
   "text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50";
 
-export interface BundleItemOption { id: string; name: string; unit: string; sell_price: number }
-export interface BundleUnitOption { id: string; name: string; letting_mode: string; price: number | null }
+export interface BundleItemOption { id: string; name: string; unit: string; sell_price: number; cost_price?: number }
+export interface BundleUnitOption { id: string; name: string; letting_mode: string; price: number | null; cost_price?: number }
 
 interface Row { key: number; itemId: string; qty: string }
 
@@ -32,6 +32,7 @@ export function NewBundleForm({ siteId, items, units }: {
   const [unitId, setUnitId] = useState("");
   const [unitQty, setUnitQty] = useState("2");
   const [price, setPrice] = useState("");
+  const [extraCost, setExtraCost] = useState("");
   const [rows, setRows] = useState<Row[]>([{ key: 1, itemId: items[0]?.id ?? "", qty: "1" }]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const unit = units.find((u) => u.id === unitId) ?? null;
@@ -50,6 +51,22 @@ export function NewBundleForm({ siteId, items, units }: {
     }
     return n;
   }, [rows, byId, unit, unitQty]);
+
+  // HPP at today's costs: items, the unit for its length, and the extra.
+  const cost = useMemo(() => {
+    let n = Number(extraCost.replace(/[^\d]/g, "")) || 0;
+    for (const r of rows) {
+      const i = byId.get(r.itemId);
+      const q = Number(r.qty.replace(",", "."));
+      if (i && q > 0) n += (i.cost_price ?? 0) * q;
+    }
+    if (unit) {
+      const q = Number(unitQty.replace(",", "."));
+      if (q > 0) n += (unit.cost_price ?? 0) * q;
+    }
+    return n;
+  }, [rows, byId, unit, unitQty, extraCost]);
+  const priceN = Number(price.replace(/[^\d]/g, "")) || 0;
 
   const setRow = (key: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -132,10 +149,17 @@ export function NewBundleForm({ siteId, items, units }: {
         + Tambah baris
       </button>
 
-      <label className="block mt-5">
-        <span className={flow.label}>Catatan</span>
-        <input name="notes" className={flow.field} placeholder="Opsional" />
-      </label>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
+        <label className="block">
+          <span className={flow.label}>HPP tambahan per paket</span>
+          <input name="extra_cost" inputMode="numeric" value={extraCost} onChange={(e) => setExtraCost(e.target.value)}
+            className={flow.field} placeholder="mis. kebersihan, 0 bila tidak ada" />
+        </label>
+        <label className="block">
+          <span className={flow.label}>Catatan</span>
+          <input name="notes" className={flow.field} placeholder="Opsional" />
+        </label>
+      </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm text-ink-3">
         <span>
@@ -143,6 +167,14 @@ export function NewBundleForm({ siteId, items, units }: {
           {normal !== null && Number(price) > 0 && Number(price) < normal && (
             <span className="ml-2 text-success-ink">hemat {rupiah(normal - Number(price))}</span>
           )}
+          <span className="block mt-1">
+            HPP <span className="tabular-nums text-ink-2" data-bundle-cost>{rupiah(cost)}</span>
+            {priceN > 0 && (
+              <> · margin <span className={`tabular-nums ${priceN - cost < 0 ? "text-red-700" : "text-success-ink"}`}>
+                {rupiah(priceN - cost)} ({Math.round(((priceN - cost) / priceN) * 100)}%)
+              </span></>
+            )}
+          </span>
         </span>
         <div className="flex gap-3">
           <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>Batal</button>

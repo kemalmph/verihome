@@ -41,6 +41,10 @@ export interface BundleRow {
   components: BundleComponent[];
   /** What the parts cost bought one by one, at today's prices. Null when a part has no price. */
   normal_price: number | null;
+  /** Cost beyond items and unit (20261205090000). 0 unless the viewer may see cost. */
+  extra_cost: number;
+  /** HPP of one bundle at today's costs: items + unit for its length + extra. 0 unless the viewer may see cost. */
+  cost: number;
 }
 
 const txt = (fd: FormData, k: string) => {
@@ -59,7 +63,7 @@ export async function listBundles(siteId: string, opts: { activeOnly?: boolean }
   const admin = createAdminClient();
   let q = admin
     .from("site_bundles")
-    .select("id, name, price, status, notes, unit_qty, lettable_units(id, name, letting_mode, price, exclusive_use), site_bundle_items(qty, items(id, name, unit, sell_price, cost_price))")
+    .select("id, name, price, status, notes, unit_qty, extra_cost, lettable_units(id, name, letting_mode, price, exclusive_use, cost_price), site_bundle_items(qty, items(id, name, unit, sell_price, cost_price))")
     .eq("site_id", siteId)
     .order("status")
     .order("price");
@@ -68,7 +72,8 @@ export async function listBundles(siteId: string, opts: { activeOnly?: boolean }
   const one = <T,>(v: unknown) => (Array.isArray(v) ? (v[0] ?? null) : v) as T | null;
 
   return (data ?? []).map((b) => {
-    const u = one<{ id: string; name: string; letting_mode: string; price: number | null; exclusive_use: boolean }>(b.lettable_units);
+    const uc = one<{ id: string; name: string; letting_mode: string; price: number | null; exclusive_use: boolean; cost_price: number }>(b.lettable_units);
+    const u = uc ? { id: uc.id, name: uc.name, letting_mode: uc.letting_mode, price: uc.price, exclusive_use: uc.exclusive_use } : null;
     const components = ((b.site_bundle_items ?? []) as { qty: number; items: unknown }[]).map((c) => {
       const i = one<{ id: string; name: string; unit: string; sell_price: number; cost_price: number }>(c.items)!;
       return {
@@ -84,6 +89,11 @@ export async function listBundles(siteId: string, opts: { activeOnly?: boolean }
       unit: u ? { ...u, price: u.price === null ? null : Number(u.price) } : null,
       unit_qty: unitQty, components,
       normal_price: unitPart === null ? null : Math.round(unitPart + itemsPart),
+      extra_cost: seeCost ? Number(b.extra_cost ?? 0) : 0,
+      cost: seeCost
+        ? Math.round(components.reduce((n, c) => n + c.qty * c.cost_price, 0)
+            + Number(uc?.cost_price ?? 0) * (unitQty ?? 0) + Number(b.extra_cost ?? 0))
+        : 0,
     };
   });
 }
@@ -101,6 +111,7 @@ export async function createBundle(siteId: string, fd: FormData) {
     if (!name) return { error: "Nama paket harus diisi." };
     const price = rupiahInt(txt(fd, "price"));
     if (price === null || price < 0) return { error: "Harga paket harus rupiah bulat." };
+    const extraCost = rupiahInt(txt(fd, "extra_cost")) ?? 0;
 
     let raw: unknown;
     try { raw = JSON.parse(String(fd.get("components") ?? "[]")); } catch { return { error: "Isi paket tidak terbaca." }; }
@@ -145,7 +156,7 @@ export async function createBundle(siteId: string, fd: FormData) {
     }
 
     const { data: b, error } = await admin.from("site_bundles").insert({
-      site_id: siteId, name, price, unit_id: unitId, unit_qty: unitQty,
+      site_id: siteId, name, price, unit_id: unitId, unit_qty: unitQty, extra_cost: extraCost,
       notes: txt(fd, "notes"), created_by: access.actor.userId,
     }).select("id").single();
     if (error || !b) {

@@ -409,6 +409,7 @@ export async function updatePlan(siteId: string, planId: string, fd: FormData) {
       discount_pct: discount,
       mail_handling: bool(fd, "mail_handling"),
       address_use: bool(fd, "address_use"),
+      cost_price: Math.max(0, Math.round(num(fd, "cost_price"))),
       notes: txt(fd, "notes"),
     }).eq("id", plan.id);
     if (error) return { error: error.message };

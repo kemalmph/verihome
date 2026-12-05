@@ -190,7 +190,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
                   <Link href={`/site/${site.slug}/members?tambah=1`} className="text-brand-ink hover:underline">Tambah member</Link> dulu.
                 </p>
               ) : (
-                <NewMembershipForm siteId={site.id} members={activeMembers} plans={plans} label="Jual membership" />
+                <NewMembershipForm siteId={site.id} members={activeMembers} plans={plans} label="Jual membership" canManualDiscount={can("site.billing")} />
               )}
             </Counter>
           )}
@@ -206,6 +206,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
                 openingTime={site.opening_time}
                 closingTime={site.closing_time}
                 bundles={bookingBundles}
+                canManualDiscount={can("site.billing")}
               />
             </Counter>
           )}
@@ -220,6 +221,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
                   ...catalog.map((c) => ({ id: c.id, name: c.name, unit: c.unit, sell_price: c.sell_price, kind: c.kind })),
                 ]}
                 members={activeMembers}
+                canManualDiscount={can("site.billing")}
               />
 
               {todaysSales.length > 0 && (

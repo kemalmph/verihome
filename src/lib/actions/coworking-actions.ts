@@ -6,6 +6,7 @@ import {
   accessibleSiteIds, getSiteActor, requireRecordAccess, requireSiteAccess,
 } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isPaymentMethod } from "@/lib/coworking/payment-methods";
 import {
   isLettingMode, isSiteStatus, isSiteType, isUnitStatus, isUnitType,
 } from "@/lib/coworking/taxonomy";
@@ -136,7 +137,7 @@ export async function getSite(siteId: string) {
 
   const { data: site } = await admin
     .from("sites")
-    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes")
+    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes, payment_methods")
     .eq("id", siteId)
     .maybeSingle();
 
@@ -252,9 +253,18 @@ export async function updateSite(fd: FormData): Promise<{ error?: string }> {
     return { error: "Isi jam buka dan jam tutup bersama-sama, atau kosongkan keduanya." };
   }
 
+  // Payment methods (20261205090000), only when the form carries the
+  // checkboxes — another form posting here must not empty them.
+  let paymentMethods: string[] | undefined;
+  if (fd.has("payment_methods_present")) {
+    paymentMethods = [...new Set(fd.getAll("payment_methods").map(String))].filter(isPaymentMethod);
+    if (paymentMethods.length === 0) return { error: "Pilih minimal satu metode bayar." };
+  }
+
   const { error } = await admin
     .from("sites")
     .update({
+      ...(paymentMethods ? { payment_methods: paymentMethods } : {}),
       name,
       status,
       site_type: siteType,
@@ -296,6 +306,8 @@ export async function createUnit(fd: FormData): Promise<{ error?: string }> {
 
   const price = optionalNumber(fd, "price");
   if (price === "invalid") return { error: "Harga harus angka dan tidak negatif." };
+  const costPrice = optionalNumber(fd, "cost_price");
+  if (costPrice === "invalid") return { error: "HPP harus angka dan tidak negatif." };
   const sizeSqm = optionalNumber(fd, "size_sqm");
   if (sizeSqm === "invalid") return { error: "Luas harus angka dan tidak negatif." };
 
@@ -309,6 +321,7 @@ export async function createUnit(fd: FormData): Promise<{ error?: string }> {
     floor: optionalText(fd, "floor"),
     size_sqm: sizeSqm,
     price,
+    cost_price: Math.round(costPrice ?? 0),
     notes: optionalText(fd, "notes"),
   });
 
@@ -350,6 +363,8 @@ export async function updateUnit(fd: FormData): Promise<{ error?: string }> {
 
   const price = optionalNumber(fd, "price");
   if (price === "invalid") return { error: "Harga harus angka dan tidak negatif." };
+  const costPrice = optionalNumber(fd, "cost_price");
+  if (costPrice === "invalid") return { error: "HPP harus angka dan tidak negatif." };
   const sizeSqm = optionalNumber(fd, "size_sqm");
   if (sizeSqm === "invalid") return { error: "Luas harus angka dan tidak negatif." };
 
@@ -365,6 +380,8 @@ export async function updateUnit(fd: FormData): Promise<{ error?: string }> {
       floor: optionalText(fd, "floor"),
       size_sqm: sizeSqm,
       price,
+      // Only when the form carries it: a form without the field keeps the cost.
+      ...(fd.has("cost_price") ? { cost_price: Math.round(costPrice ?? 0) } : {}),
       notes: optionalText(fd, "notes"),
     })
     .eq("id", id)
@@ -416,4 +433,16 @@ export async function listSiteOptions() {
   const admin = createAdminClient();
   const { data } = await admin.from("sites").select("id, name, site_type").order("name");
   return (data ?? []) as { id: string; name: string; site_type: string }[];
+}
+
+/**
+ * Unit cost prices (HPP, 20261205090000), for whoever keeps units or the
+ * catalog. Kept out of getSite so they never ride along to pages and client
+ * components that only need the unit list.
+ */
+export async function getUnitCosts(siteId: string): Promise<Record<string, number>> {
+  try { await requireSiteAccess(siteId, ["site.units", "site.catalog"]); } catch { return {}; }
+  const { data } = await createAdminClient()
+    .from("lettable_units").select("id, cost_price").eq("site_id", siteId);
+  return Object.fromEntries((data ?? []).map((u) => [u.id as string, Number(u.cost_price ?? 0)]));
 }

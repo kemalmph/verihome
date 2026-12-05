@@ -5,6 +5,7 @@ import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFolio, type FolioHolder } from "@/lib/actions/folio-actions";
+import { getSitePaymentMethods } from "@/lib/actions/site-finance-actions";
 import { FolioPaymentForm, CreditLimitForm, AdjustChargeForm } from "../FolioForms";
 
 export const dynamic = "force-dynamic";
@@ -82,7 +83,8 @@ export default async function FolioPage({ params }: { params: Promise<{ id: stri
             <div>
               <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink mb-1">Terima pembayaran</h2>
               <p className="text-sm text-ink-3 mb-3">Dibagikan ke tagihan terutang yang paling lama lebih dulu. Bisa sebagian.</p>
-              <FolioPaymentForm siteId={access.siteId} kind={holder.kind} id={holder.id} owed={folio.owed} />
+              <FolioPaymentForm siteId={access.siteId} kind={holder.kind} id={holder.id} owed={folio.owed}
+                methods={await getSitePaymentMethods(access.siteId)} />
             </div>
             <div className="border-t border-line pt-4">
               <CreditLimitForm siteId={access.siteId} kind={holder.kind} id={holder.id} limit={folio.credit_limit} />

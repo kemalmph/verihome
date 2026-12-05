@@ -25,6 +25,8 @@ export interface PlanSnapshot {
   discount_pct: number;
   mail_handling: boolean;
   address_use: boolean;
+  /** HPP per period, copied for margin (20261205090000). */
+  cost_price: number;
 }
 
 export async function planSnapshot(
@@ -46,6 +48,7 @@ export async function planSnapshot(
         discount_pct: 0,
         mail_handling: false,
         address_use: false,
+        cost_price: 0,
       },
     };
   }
@@ -65,6 +68,7 @@ export async function planSnapshot(
       discount_pct: Number(plan.discount_pct),
       mail_handling: plan.mail_handling,
       address_use: plan.address_use,
+      cost_price: Number(plan.cost_price ?? 0),
     },
   };
 }

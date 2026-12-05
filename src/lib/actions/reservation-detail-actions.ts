@@ -65,7 +65,13 @@ export interface ReservationDetail {
   /** Money received so far (from the ledger), and what is still owed. */
   paid_total: number;
   outstanding: number;
-  payments: { id: string; amount: number; paid_on: string; notes: string | null; instalment_seq: number | null }[];
+  payments: { id: string; amount: number; paid_on: string; notes: string | null; instalment_seq: number | null; payment_method: string | null }[];
+  /** The site's accepted payment methods (20261205090000). */
+  payment_methods: string[];
+  /** Discounts taken off total_price, and what the membership quota covered. */
+  discount_amount: number;
+  discount_note: string | null;
+  pass_units: number;
   instalments: { id: string; seq: number; due_date: string; amount: number; status: string; paid_at: string | null }[];
   /** A contract's months: how many, how many recognised as revenue, and how much. Null for a short booking. */
   months: { total: number; recognised: number; recognised_amount: number } | null;
@@ -90,6 +96,8 @@ export interface ReservationDetail {
    * site waits on the revenue-share decision (§20.7).
    */
   cogs: number | null;
+  /** The unit's own cost for this booking (HPP, 20261205090000); part of cogs. */
+  unit_cost_total: number | null;
   item_sales: number | null;
   /** Room rate plus items sold, less what the items cost. */
   margin: number | null;
@@ -108,8 +116,8 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     .select(`
       id, reservation_code, unit_id, tenant_name, tenant_contact, notes, user_id, contract_ref,
       letting_mode, seats, starts_at, ends_at, status, payment_status, total_price, unit_price, utilities_included,
-      event_id, membership_id,
-      lettable_units!inner(name, unit_type, site_id, price, sites!inner(id, name, slug)),
+      event_id, membership_id, discount_amount, discount_note, pass_units, cost_total,
+      lettable_units!inner(name, unit_type, site_id, price, sites!inner(id, name, slug, payment_methods)),
       events(title),
       memberships(member_name)
     `)
@@ -119,9 +127,9 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
 
   const unit = first<{
     name: string; unit_type: string; site_id: string; price: number | null;
-    sites: { id: string; name: string; slug: string } | { id: string; name: string; slug: string }[];
+    sites: { id: string; name: string; slug: string; payment_methods: string[] } | { id: string; name: string; slug: string; payment_methods: string[] }[];
   }>(r.lettable_units)!;
-  const site = first<{ id: string; name: string; slug: string }>(unit.sites)!;
+  const site = first<{ id: string; name: string; slug: string; payment_methods: string[] }>(unit.sites)!;
 
   const { data: itemRows } = await admin
     .from("reservation_items")
@@ -166,7 +174,7 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     admin.from("ledger_entries").select("amount")
       .eq("reservation_id", reservationId).eq("event_type", "reservation_payment_received")
       .eq("account", "cash").eq("direction", "debit"),
-    admin.from("reservation_payments").select("id, amount, paid_on, notes, instalment_id")
+    admin.from("reservation_payments").select("id, amount, paid_on, notes, instalment_id, payment_method")
       .eq("reservation_id", reservationId).order("paid_on").order("created_at"),
     admin.from("reservation_instalments").select("id, seq, due_date, amount, status, paid_at")
       .eq("reservation_id", reservationId).order("seq"),
@@ -181,6 +189,7 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
   const payments = (payRows ?? []).map((x) => ({
     id: x.id as string, amount: Number(x.amount), paid_on: x.paid_on as string, notes: (x.notes as string | null) ?? null,
     instalment_seq: x.instalment_id ? seqOf.get(x.instalment_id as string) ?? null : null,
+    payment_method: (x.payment_method as string | null) ?? null,
   }));
   const months = (periodRows ?? []).length
     ? {
@@ -190,7 +199,8 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
       }
     : null;
 
-  const cogs = items.reduce((n, i) => n + i.qty * i.cost_price, 0);
+  const unitCost = Number(r.cost_total ?? 0);
+  const cogs = items.reduce((n, i) => n + i.qty * i.cost_price, 0) + unitCost;
   const item_sales = items.reduce((n, i) => n + i.qty * i.sell_price, 0);
   const total = Number(r.total_price);
 
@@ -235,6 +245,11 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     items: seeMoney ? items : items.map((i) => ({ ...i, cost_price: 0 })),
     documents: docs.map((d) => ({ ...d, size_bytes: Number(d.size_bytes) })),
     cogs: seeMoney ? cogs : null,
+    unit_cost_total: seeMoney ? unitCost : null,
+    payment_methods: (site.payment_methods ?? []) as string[],
+    discount_amount: Number(r.discount_amount ?? 0),
+    discount_note: (r.discount_note as string | null) ?? null,
+    pass_units: Number(r.pass_units ?? 0),
     item_sales: seeMoney ? item_sales : null,
     margin: seeMoney ? total + item_sales - cogs : null,
     perms: access.perms,

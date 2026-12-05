@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { createSiteSale, settleSiteSale, voidSiteSale } from "@/lib/actions/site-sale-actions";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
+import { DiscountFields } from "@/components/forms/DiscountFields";
+import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const smallBtn =
@@ -27,8 +29,10 @@ interface Line { key: number; itemId: string; qty: string }
  * the catalog, the total. Prices shown here are the catalog's; the server
  * reads them again from the database and stores its own.
  */
-export function NewSaleForm({ siteId, catalog, members }: {
+export function NewSaleForm({ siteId, catalog, members, canManualDiscount = false }: {
   siteId: string; catalog: CatalogOption[]; members: MemberOption[];
+  /** site.billing: may give a manual discount (vouchers are for everyone). */
+  canManualDiscount?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -67,7 +71,9 @@ export function NewSaleForm({ siteId, catalog, members }: {
     const res = await createSiteSale(siteId, fd);
     setBusy(false);
     if (!("success" in res)) { setError(res.error ?? "Penjualan gagal disimpan."); return; }
-    setDone(`${res.code} tersimpan · ${rupiah(res.total ?? 0)} · ${res.folio ? "ditagihkan ke folio" : "belum lunas"}`);
+    setDone(`${res.code} tersimpan · ${rupiah(res.total ?? 0)}` +
+      (res.discount ? ` (diskon ${rupiah(res.discount)})` : "") +
+      ` · ${res.folio ? "ditagihkan ke folio" : "belum lunas"}`);
     setFolio("");
     setOpen(false);
     setLines([{ key: Date.now(), itemId: catalog[0]?.id ?? "", qty: "1" }]);
@@ -170,9 +176,11 @@ export function NewSaleForm({ siteId, catalog, members }: {
         + Tambah baris
       </button>
 
+      <DiscountFields canManual={canManualDiscount} labelClass={flow.label} fieldClass={flow.field} className="mt-5" />
+
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <div className="text-sm text-ink-3">
-          Total <span className="ml-2 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink" data-sale-total>{rupiah(total)}</span>
+          Total sebelum diskon <span className="ml-2 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink" data-sale-total>{rupiah(total)}</span>
         </div>
         <div className="flex gap-3">
           <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>Batal</button>
@@ -187,8 +195,13 @@ export function NewSaleForm({ siteId, catalog, members }: {
 }
 
 /** Void (unpaid only) and, for finance, mark paid. */
-export function SaleControls({ saleId, canSettle, canVoid }: { saleId: string; canSettle: boolean; canVoid: boolean }) {
+export function SaleControls({ saleId, canSettle, canVoid, methods = [] }: {
+  saleId: string; canSettle: boolean; canVoid: boolean;
+  /** The site's payment methods, for marking it paid. */
+  methods?: string[];
+}) {
   const router = useRouter();
+  const [method, setMethod] = useState(methods[0] ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [, startTransition] = useTransition();
@@ -204,10 +217,13 @@ export function SaleControls({ saleId, canSettle, canVoid }: { saleId: string; c
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {canSettle && (
-        <button type="button" disabled={busy} className={pill.primarySm}
-          onClick={() => run(() => settleSiteSale(saleId))}>
-          Tandai lunas
-        </button>
+        <>
+          <PaymentMethodSelect methods={methods} value={method} onChange={setMethod} label={null} className="w-36" />
+          <button type="button" disabled={busy} className={pill.primarySm}
+            onClick={() => run(() => settleSiteSale(saleId, method))}>
+            Tandai lunas
+          </button>
+        </>
       )}
       {canVoid && (
         <button type="button" disabled={busy} className={smallBtn}
