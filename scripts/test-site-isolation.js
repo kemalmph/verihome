@@ -599,7 +599,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     check(fin.text.includes("777.000") === perms.includes("site.billing"), `finance instalment amount: ${who} ${perms.includes("site.billing") ? "sees" : "does not see"} it`);
     check(!fin.text.includes("Sewa terikat"), `finance page shows no committed rent to ${who}`);
     const bk = await page(`/site/booking/${A.code}`, who);
-    for (const label of ["HPP konsumsi", "Margin", "Barang terjual"]) {
+    for (const label of ["HPP", "Margin", "Barang terjual"]) {
       check(bk.text.includes(label) === perms.includes("site.revenue"), `booking "${label}": ${who} ${perms.includes("site.revenue") ? "sees" : "does not see"} it`);
     }
     check(bk.text.includes("Nilai kontrak"), `booking "Nilai kontrak": ${who} sees it`);
@@ -769,7 +769,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     check(/Refund membership belum/.test(refundedFromUnpaid.text)
       && (await one("select payment_status from memberships where id=$1", [mid])).payment_status === "unpaid",
       "'refunded' is refused even from unpaid (superadmin)");
-    const settle = await call("setMembershipPayment", [A.id, mid, "paid"], "finance");
+    const settle = await call("setMembershipPayment", [A.id, mid, "paid", "cash"], "finance");
     check(!refused(settle) && (await one("select payment_status from memberships where id=$1", [mid])).payment_status === "paid",
       "finance settles a membership to paid through settle_membership_payment");
     const ledger0 = JSON.stringify(await q("select id from ledger_entries order by id"));
@@ -782,7 +782,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     }
     const ledger1 = JSON.stringify(await q("select id from ledger_entries order by id"));
     check(ledger0 === ledger1, "the ledger is untouched by every refused transition");
-    const again = await call("setMembershipPayment", [A.id, mid, "paid"], "finance");
+    const again = await call("setMembershipPayment", [A.id, mid, "paid", "cash"], "finance");
     check(/Sudah lunas sebelumnya/.test(again.text) && JSON.stringify(await q("select id from ledger_entries order by id")) === ledger1,
       "paid → paid again posts nothing");
     const pg = await page(`/site/${A.slug}/members`, "finance");

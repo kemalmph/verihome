@@ -351,7 +351,6 @@ export async function setGroupMembershipsStatus(siteId: string, groupId: string,
 export async function settleGroupMemberships(siteId: string, groupId: string, membershipIds: string[], method: string) {
   return siteGuard(async () => {
     await requireSiteAccess(siteId, "site.billing");
-    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
     const g = await siteGroup(siteId, groupId);
     if (!g) return { error: "Not found." };
     const list = [...new Set((membershipIds ?? []).map(String).filter(looksLikeUuid))];
@@ -362,6 +361,7 @@ export async function settleGroupMemberships(siteId: string, groupId: string, me
       .from("memberships").select("id, membership_code, payment_status, status")
       .eq("site_id", siteId).eq("group_id", groupId).in("id", list);
     if ((ms?.length ?? 0) !== list.length) return { error: "Not found." };
+    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
 
     let settled = 0;
     const already: string[] = [];
