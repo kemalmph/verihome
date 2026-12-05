@@ -15,7 +15,7 @@ tangan di sini akan basi pada commit berikutnya.
 ### Sesi 5 Des 2026 (permintaan owner) — harga, diskon, metode bayar, HPP — PR #39
 
 System Reference diperbarui ke versi 43 atas permintaan owner (setelah merge
-PR #39): masthead, §2 (`site_vouchers`, kolom harga, baris RLS), §13
+PR #39; dicatat lewat PR #40): masthead, §2 (`site_vouchers`, kolom harga, baris RLS), §13
 (*Discounts are netted, methods are labels, cost is never posted*, total
 penjualan lepas neto), lede §20, §20.7 (HPP & margin), §21 (*Prices,
 discounts, payment methods and cost*, dua baris tabel front desk, catatan di
@@ -74,7 +74,7 @@ Migration `20261205090000_pricing_flex_vouchers_methods_cogs.sql`:
   unit-reservations, membership-ledger. Tes lama yang selectornya basi sejak
   `SearchSelect` (walk-in-sales, folio, front-office-booking) diperbarui;
   label "HPP konsumsi" di halaman booking kini "HPP" (termasuk HPP unit).
-- **Tiga tes lama diperbaiki** (permintaan owner, sesudah PR #39), semuanya
+- **Tiga tes lama diperbaiki** (permintaan owner, **PR #40**), semuanya
   lulus: `test-member-groups` 32/0 (profil dibuka dengan `?edit=1` — read-only
   sejak PR #37; plus cek baru: pelunasan grup mencatat metode bayar di
   `membership_periods`), `test-members-ui` 63/0 ("Edit info member" diklik
