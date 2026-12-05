@@ -6,8 +6,9 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-05 · branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
-massal, kirim tagihan email/WA — lihat "Sesi 5 Des 2026 (sore)" di bawah;
-migration `20261207090000` dan `20261207100000` **belum di produksi**).
+massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
+di bawah; migration `20261207090000` dan `20261207100000` di produksi sebagai
+versi `20261205222642` dan `20261205222720`; System Reference versi 44).
 Sebelumnya: paket bundling multi-komponen + rincian HPP — **PR #41**,
 migration `20261206090000` di produksi sebagai versi `20261205110056`;
 harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
@@ -15,7 +16,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 5 Des 2026 (sore, permintaan owner) — formulir member, folio grup massal, kirim tagihan
+### Sesi 5 Des 2026 (sore, permintaan owner) — formulir member, folio grup massal, kirim tagihan — PR #42
 
 Permintaan owner: (1) member mengisi datanya sendiri lewat formulir khusus dan
 langsung tercatat di database site itu; (2) membership grup ke folio
@@ -26,8 +27,11 @@ pertanyaan tambahan yang dibuat site**; isian **masuk antrean, staf
 menerima/menolak**; WA = **email otomatis + tombol WA** (pesan wa.me siap
 kirim, tanpa API/biaya baru); jadwal = **bulanan + tombol manual**.
 
-Migration (keduanya **belum diterapkan ke produksi**; tidak mengganti fungsi
-lama, jadi tidak perlu cek md5):
+Migration (keduanya diterapkan ke produksi lewat MCP `apply_migration`
+sebelum merge PR #42, tercatat sebagai versi `20261205222642` dan
+`20261205222720`; diverifikasi: RLS on, tanpa grant ke `anon`/`authenticated`,
+fungsi baru hanya `service_role`. Tidak mengganti fungsi lama, jadi tidak
+perlu cek md5):
 
 - `20261207090000_member_signup_forms.sql`: `site_member_forms` (judul,
   pengantar, `fields` jsonb, `public_token` acak, buka/tutup) dan
@@ -84,15 +88,17 @@ Kode:
   `test-members-ui` 63/0, `test-staff-permissions` 613/0,
   `test-member-forms-and-statements` 52/0. (`member-groups` dan `members-ui`
   butuh `scripts/seed-test-admin.js` lebih dulu di DB baru.)
-- **Belum**: PR, penerapan dua migration ke produksi (menunggu konfirmasi
-  owner — izin "migration tanpa bertanya" premisnya sudah berubah sejak live),
-  verifikasi domain pengirim di Resend.
-- System Reference **tidak** diubah (read-only kecuali owner minta). Bagian
-  yang terdampak: §2 (tiga tabel baru, `sites.folio_statement_auto`), §13
-  (fungsi folio grup massal), §17 (langkah cron baru), §21 (Site members:
-  formulir & antrean; Member folios: folio grup massal, kirim tagihan),
-  §20 (risiko: pengirim email belum terverifikasi; formulir publik bisa
-  di-spam — dibatasi honeypot + 60/jam).
+- PR #42; migration sudah di produksi (lihat di atas).
+- **Belum**: verifikasi domain `cosystem.co` di Resend dan set env
+  `BILLING_EMAIL_FROM` di Vercel — sampai itu, email tagihan ke selain pemilik
+  akun Resend tercatat *failed* (tombol WA tetap jalan).
+- **System Reference versi 44** (atas permintaan owner, sebelum merge PR #42):
+  §2 (tiga tabel baru + `sites.folio_statement_auto`, baris RLS), §17 (langkah
+  ke-7 `send-folio-statements`, kini sembilan langkah), §20.7 (folio grup
+  massal ditolak di site pihak ketiga), §21 (*Member folios*: folio grup
+  massal & kirim tagihan; bagian baru *Signup forms and the approval queue*),
+  masthead (32 migration), catatan kaki. §13 tidak diubah (fungsi massal hanya
+  membungkus `charge_membership_to_folio`, posting jurnal tidak berubah).
 
 ### Sesi 5 Des 2026 (lanjutan, permintaan owner) — paket bundling: banyak komponen, rincian HPP — PR #41
 
