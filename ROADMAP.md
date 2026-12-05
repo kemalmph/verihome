@@ -43,6 +43,14 @@ payment link"
 **Kenyataannya:** tidak ada integrasi pengiriman pesan sama sekali. Jatuh tempo
 hanya tampil di dashboard, dan hanya terlihat kalau ada yang membukanya.
 
+**Sebagian terpasang (5 Des 2026), untuk folio member site saja:** tagihan
+folio dikirim lewat email otomatis tiap awal bulan (cron, sekali per folio per
+bulan) dan bisa dikirim manual; WhatsApp berupa pesan siap kirim (wa.me) yang
+ditekan staf sendiri — belum lewat API. Keduanya menautkan halaman tagihan
+publik `/tagihan/<token>`. Belum ada payment link, dan pengingat booking
+marketplace masih belum dikirim. Klaim di halaman publik tetap jangan dibuat
+sampai pengirim email `cosystem.co` terverifikasi dan WA lewat API.
+
 Yang dibutuhkan:
 
 - Akun WhatsApp Business API (Meta) atau penyedia perantara, plus template pesan

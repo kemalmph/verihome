@@ -199,6 +199,11 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     await q("insert into unit_amenities(unit_id, amenity_id) values ($1,$2)", [S.unit, amen[1]]);
     S.invite = (await one("insert into site_staff_invites(site_id, role, email, token_hash, expires_at) values ($1,'finance',$2,$3, now() + interval '1 day') returning id",
       [S.id, `open-${tag.toLowerCase()}-${RUN}@test.invalid`, crypto.randomBytes(16).toString("hex")])).id;
+    // Signup form and a waiting application (20261207090000).
+    S.form = (await one("insert into site_member_forms(site_id, title, public_token) values ($1,$2,$3) returning id",
+      [S.id, `Form ${tag}`, crypto.randomBytes(18).toString("base64url")])).id;
+    S.app = (await one("insert into site_member_applications(site_id, form_id, name, email) values ($1,$2,'Calon',$3) returning id",
+      [S.id, S.form, `calon-${tag.toLowerCase()}-${RUN}@test.invalid`])).id;
     return S;
   }
   const A = await mkSite("A", ownerA);
@@ -295,6 +300,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select id, credit_limit from site_members where site_id=$1 order by id", [B.id]),
       q("select bi.* from site_bundle_items bi join site_bundles b on b.id=bi.bundle_id where b.site_id=$1 order by bi.id", [B.id]),
       q("select * from site_bundle_units where site_id=$1 order by id", [B.id]),
+      q("select * from site_member_forms where site_id=$1 order by id", [B.id]),
+      q("select * from site_member_applications where site_id=$1 order by id", [B.id]),
+      q("select * from folio_statement_sends where site_id=$1 order by id", [B.id]),
+      q("select folio_statement_auto from sites where id=$1", [B.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -404,6 +413,25 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createSiteSale(A, bundle B)", "createSiteSale", [A.id, F({ lines: JSON.stringify([{ bundle_id: B.goodsBundle, qty: 1 }]) })]],
     ["createSiteReservation(A, bundle B)", "createSiteReservation", [A.id, F({ bundle_id: B.bundle, tenant_name: "HACK", [`slot_date_${B.room}`]: "2031-02-02", [`slot_time_${B.room}`]: "10:00" })]],
     ["voidSiteSale(saleB)", "voidSiteSale", [B.sale, F({ reason: "HACK" })]],
+    // Signup forms, group folio in bulk, statements (owner, 5 Dec 2026).
+    ["listMemberForms(B)", "listMemberForms", [B.id]],
+    ["listApplications(B)", "listApplications", [B.id]],
+    ["memberApplications(B, smB)", "memberApplications", [B.id, B.sm]],
+    ["createMemberForm(B)", "createMemberForm", [B.id, F({ title: "HACK", fields: "[]" })]],
+    ["updateMemberForm(B, formB)", "updateMemberForm", [B.id, B.form, F({ title: "HACK", fields: "[]" })]],
+    ["updateMemberForm(A, formB)", "updateMemberForm", [A.id, B.form, F({ title: "HACK", fields: "[]" })]],
+    ["approveApplication(B, appB)", "approveApplication", [B.id, B.app]],
+    ["approveApplication(A, appB)", "approveApplication", [A.id, B.app]],
+    ["rejectApplication(A, appB)", "rejectApplication", [A.id, B.app, "HACK"]],
+    ["createGroupMemberships(A, gB, folio)", "createGroupMemberships", [A.id, B.group, F({ member_id: B.sm, folio: "group", starts_on: "2031-01-01", ends_on: "2031-02-01" })]],
+    ["chargeGroupMembershipsToFolio(B, gB)", "chargeGroupMembershipsToFolio", [B.id, B.group, [B.gmem]]],
+    ["chargeGroupMembershipsToFolio(A, gB)", "chargeGroupMembershipsToFolio", [A.id, B.group, [B.gmem]]],
+    ["chargeGroupMembershipsToFolio(A, gA, memB)", "chargeGroupMembershipsToFolio", [A.id, A.group, [B.gmem]]],
+    ["sendFolioStatementEmail(B, smB)", "sendFolioStatementEmail", [B.id, F({ holder_kind: "member", holder_id: B.sm })]],
+    ["sendFolioStatementEmail(A, smB)", "sendFolioStatementEmail", [A.id, F({ holder_kind: "member", holder_id: B.sm })]],
+    ["prepareFolioStatementWhatsapp(A, gB)", "prepareFolioStatementWhatsapp", [A.id, F({ holder_kind: "group", holder_id: B.group })]],
+    ["listStatementSends(B, smB)", "listStatementSends", [B.id, { kind: "member", id: B.sm }]],
+    ["setFolioStatementAuto(B)", "setFolioStatementAuto", [B.id, false]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
     ["revokeSiteStaffRoleForm(B)", "revokeSiteStaffRoleForm", [null, F({ site_id: B.id, user_id: users.staffB.id, role: "front_office" })]],
     ["revokeSiteStaffInviteForm(B)", "revokeSiteStaffInviteForm", [null, F({ invite_id: B.invite })]],
@@ -530,6 +558,18 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // No reason: refused after the guard (or the revenue-share sentence, site
     // A has an owner); nothing written.
     ["adjustFolioCharge", [A.id, F({ charge_id: A.charge, kind: "correction", amount: "1000", reason: "" })], ["site.billing"]],
+    // Signup forms: no title → validation after the guard; nothing written.
+    ["listMemberForms", [A.id], ["site.members.view"]],
+    ["listApplications", [A.id], ["site.members.view"]],
+    ["createMemberForm", [A.id, F({ title: "" })], ["site.members"]],
+    ["updateMemberForm", [A.id, A.form, F({ title: "" })], ["site.members"]],
+    // Already decided after the first allowed caller; each later one is told so.
+    ["rejectApplication", [A.id, A.app, null], ["site.members"]],
+    // Empty selection: validation after the guard.
+    ["chargeGroupMembershipsToFolio", [A.id, A.group, []], ["site.members"]],
+    // Site A has no email for its member: refused after the guard, nothing sent.
+    ["listStatementSends", [A.id, { kind: "member", id: A.sm }], ["site.billing", "site.members"]],
+    ["prepareFolioStatementWhatsapp", [A.id, F({ holder_kind: "member", holder_id: A.sm })], ["site.billing"]],
     ["createBundle", [A.id, F({ price: "1" })], ["site.catalog"]],
     ["setBundleStatus", [A.goodsBundle, "bogus"], ["site.catalog"]],
     ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],

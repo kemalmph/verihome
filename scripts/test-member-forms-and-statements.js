@@ -1,0 +1,371 @@
+#!/usr/bin/env node
+/**
+ * Owner, 5 Dec 2026 — three features, end to end:
+ *
+ *   A. Member signup forms (20261207090000): the desk builds a form with its
+ *      own questions, a stranger fills it in at /daftar/<token> without
+ *      logging in, it waits as an application, the desk accepts it (account
+ *      + site member) or rejects it; answers show on the profile.
+ *   B. Group memberships to the company folio in bulk
+ *      (charge_group_memberships_to_folio): at creation and afterwards, all
+ *      or nothing, credit limit counted across the batch.
+ *   C. Folio statements by email / WhatsApp (folio_statement_sends): sent
+ *      from the statement page, linked to /tagihan/<token>, sent monthly by
+ *      the cron once per folio, switchable per site.
+ *
+ * Needs the app started with EMAIL_DELIVERY=log and CRON_SECRET set, so no
+ * email leaves the machine. Env: SERVICE, ANON, CRON_SECRET.
+ */
+const { chromium } = require("playwright");
+const { Client } = require("pg");
+const { createClient } = require("@supabase/supabase-js");
+const { createServerClient } = require("@supabase/ssr");
+
+const SUPA = "http://127.0.0.1:54321", BASE = "http://127.0.0.1:3000";
+const RUN = Date.now().toString(36);
+const res = [];
+const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : "  FAIL", what); };
+
+(async () => {
+  const db = new Client({ host: "127.0.0.1", port: 54322, user: "postgres", password: "postgres", database: "postgres" });
+  await db.connect();
+  const one = async (sql, a = []) => (await db.query(sql, a)).rows[0];
+  const all = async (sql, a = []) => (await db.query(sql, a)).rows;
+  const svc = createClient(SUPA, process.env.SERVICE, { auth: { persistSession: false } });
+  const pw = "Forms!2468";
+
+  async function person(tag, siteId, role, extra = {}) {
+    const email = `${tag}-${RUN}@test.invalid`;
+    const { data: u } = await svc.auth.admin.createUser({ email, password: pw, email_confirm: true });
+    await svc.from("users").upsert({ id: u.user.id, name: `${tag} ${RUN}`, email, ...extra }, { onConflict: "id" });
+    if (role) await db.query("insert into site_staff(site_id, user_id, role) values ($1,$2,$3)", [siteId, u.user.id, role]);
+    const jar = new Map();
+    const sb = createServerClient(SUPA, process.env.ANON, { cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: (c) => c.forEach(({ name, value }) => jar.set(name, value)) } });
+    await sb.auth.signInWithPassword({ email, password: pw });
+    return { id: u.user.id, email, cookies: [...jar].map(([name, value]) => ({ name, value, url: BASE })), sb };
+  }
+
+  const slug = `forms-${RUN}`;
+  const site = await one("insert into sites(name, slug, status, opening_time, closing_time) values ($1,$2,'active','07:00','22:00') returning id", [`Forms ${RUN}`, slug]);
+  const other = await one("insert into sites(name, slug, status) values ($1,$2,'active') returning id", [`Other ${RUN}`, `other-${RUN}`]);
+  const fo = await person("fo", site.id, "front_office");
+  const fin = await person("fin", site.id, "finance");
+  const outsider = await person("out", other.id, "superstaff");
+
+  const browser = await chromium.launch();
+  const errors = [];
+  const open = async (who, path) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+    if (who) await ctx.addCookies(who.cookies);
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => d.type() === "prompt" ? d.accept("Data tidak lengkap") : d.accept());
+    p.on("response", (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
+    const r = await p.goto(`${BASE}${path}`);
+    return { ctx, p, status: r.status() };
+  };
+
+  // ── A. signup forms ──────────────────────────────────────────────────────
+  let form;
+  {
+    const { ctx, p } = await open(fo, `/site/${slug}/members?tab=formulir`);
+    check(await p.getByRole("tab", { name: /Formulir/ }).getAttribute("aria-selected") === "true", "members page has a Formulir tab");
+    await p.getByRole("button", { name: "Buat formulir" }).click();
+    await p.locator('input[name="title"]').fill(`Daftar ${RUN}`);
+    await p.getByRole("button", { name: "+ Tambah pertanyaan" }).click();
+    await p.getByLabel("Pertanyaan 1", { exact: true }).fill("Nomor KTP");
+    await p.locator("[data-builder-field='0']").getByLabel("Wajib diisi").check();
+    await p.getByRole("button", { name: "+ Tambah pertanyaan" }).click();
+    await p.getByLabel("Pertanyaan 2", { exact: true }).fill("Paket diminati");
+    await p.getByLabel("Jenis pertanyaan 2").selectOption("select");
+    await p.getByLabel("Pilihan pertanyaan 2").fill("Hot desk\nDedicated desk");
+    await p.getByRole("button", { name: "Simpan formulir" }).click();
+    await p.waitForTimeout(1500);
+    form = await one("select * from site_member_forms where site_id=$1", [site.id]);
+    check(!!form && form.title === `Daftar ${RUN}` && form.fields.length === 2 && form.fields[0].required === true
+      && form.fields[1].type === "select" && form.fields[1].options.length === 2,
+      `form saved with two questions (required text, select) — ${JSON.stringify(form?.fields?.map((f) => f.type))}`);
+    check(form && form.public_token.length >= 20 && !form.public_token.includes(form.id), "public token is random, not the id");
+    check(await p.locator("[data-form-link]").inputValue().then((v) => v.endsWith(`/daftar/${form.public_token}`)), "the link is shown to copy");
+    await ctx.close();
+  }
+
+  const fill = async (p, { name, email, ktp, paket, phone }) => {
+    await p.locator('input[name="name"]').fill(name);
+    await p.locator('input[name="email"]').fill(email);
+    if (phone) await p.locator('input[name="phone"]').fill(phone);
+    await p.locator('input[name="company_name"]').fill(`PT Baru ${RUN}`);
+    await p.locator('select[name="gender"]').selectOption("female");
+    if (ktp !== undefined) await p.getByLabel(/Nomor KTP/).fill(ktp);
+    if (paket) await p.getByLabel(/Paket diminati/).selectOption(paket);
+  };
+
+  const newEmail = `baru-${RUN}@test.invalid`;
+  {
+    const { ctx, p, status } = await open(null, `/daftar/${form.public_token}`);
+    check(status === 200 && /Daftar/.test(await p.textContent("h1")), "the form opens without logging in");
+    check(/noindex/.test(await p.locator('meta[name="robots"]').getAttribute("content") ?? ""), "not indexed");
+    await fill(p, { name: `Sari ${RUN}`, email: newEmail, ktp: "3171234567890001", paket: "Dedicated desk", phone: "0812 3456 7890" });
+    await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
+    const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
+    check(!!app && app.status === "pending" && app.gender === "female" && app.company_name === `PT Baru ${RUN}`
+      && app.answers.length === 2 && app.answers[0].label === "Nomor KTP" && app.answers[1].value === "Dedicated desk",
+      "submitted: a pending application with standard data and labelled answers");
+    check(!(await one("select 1 x from site_members sm join users u on u.id=sm.user_id where u.email=$1", [newEmail])),
+      "…and no member yet: staff accept first");
+    await ctx.close();
+
+    // The same email again while it waits: refused, still one.
+    const again = await open(null, `/daftar/${form.public_token}`);
+    await fill(again.p, { name: `Sari ${RUN}`, email: newEmail.toUpperCase(), ktp: "1" });
+    await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await again.p.waitForTimeout(1500);
+    check(/sudah kami terima/.test(await again.p.textContent("main")), "a second submission with the same email is refused");
+    // Required question missing: the server refuses even past the browser.
+    await again.p.evaluate(() => document.querySelectorAll("[required]").forEach((e) => e.removeAttribute("required")));
+    await fill(again.p, { name: `Tanpa KTP ${RUN}`, email: `noktp-${RUN}@test.invalid`, ktp: "" });
+    await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await again.p.waitForTimeout(1500);
+    check(/"Nomor KTP" wajib diisi/.test(await again.p.textContent("main")), "a required question left empty is refused by the server");
+    // Honeypot filled: answered as done, nothing stored.
+    await again.p.evaluate(() => { document.querySelector('input[name="website"]').value = "http://spam"; });
+    await fill(again.p, { name: `Bot ${RUN}`, email: `bot-${RUN}@test.invalid`, ktp: "9" });
+    await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await again.p.waitForTimeout(1500);
+    check(!(await one("select 1 x from site_member_applications where email=$1", [`bot-${RUN}@test.invalid`])), "honeypot: nothing stored");
+    await again.ctx.close();
+  }
+
+  // An existing member applies too, and a stranger who will be rejected.
+  const existing = await person("ada", site.id, null);
+  const existingSm = await one("insert into site_members(site_id, user_id) values ($1,$2) returning id", [site.id, existing.id]);
+  for (const [n, e] of [[`Ada ${RUN}`, existing.email], [`Tolak ${RUN}`, `tolak-${RUN}@test.invalid`]]) {
+    const { ctx, p } = await open(null, `/daftar/${form.public_token}`);
+    await fill(p, { name: n, email: e, ktp: "123" });
+    await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
+    await ctx.close();
+  }
+
+  {
+    const { ctx, p } = await open(fo, `/site/${slug}/members?tab=formulir`);
+    check(/Formulir \(3 baru\)/.test(await p.getByRole("tab", { name: /Formulir/ }).textContent()), "the tab counts 3 waiting");
+    check(/Dedicated desk/.test(await p.locator(`[data-application="${newEmail}"]`).textContent()), "the queue shows the answers");
+    await p.locator(`[data-application="${newEmail}"]`).getByRole("button", { name: "Terima" }).click();
+    await p.waitForTimeout(2500);
+    const sm = await one("select sm.*, u.name, u.phone_whatsapp from site_members sm join users u on u.id=sm.user_id where sm.site_id=$1 and lower(u.email)=$2", [site.id, newEmail]);
+    const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
+    check(!!sm && sm.name === `Sari ${RUN}` && sm.gender === "female" && sm.company_name === `PT Baru ${RUN}` && sm.phone_whatsapp === "0812 3456 7890",
+      "accepted: a new account and site member with the data they typed");
+    check(app.status === "approved" && app.site_member_id === sm?.id && !!app.reviewed_at, "application approved and linked to the member");
+
+    await p.locator(`[data-application="${existing.email}"]`).getByRole("button", { name: "Terima" }).click();
+    await p.waitForTimeout(2500);
+    const n = await one("select count(*)::int n from site_members where site_id=$1 and user_id=$2", [site.id, existing.id]);
+    const ea = await one("select site_member_id, status from site_member_applications where email=$1", [existing.email]);
+    check(n.n === 1 && ea.site_member_id === existingSm.id && ea.status === "approved", "an existing member is linked, not added twice");
+
+    await p.locator(`[data-application="tolak-${RUN}@test.invalid"]`).getByRole("button", { name: "Tolak" }).click();
+    await p.waitForTimeout(2000);
+    const ra = await one("select status, review_note from site_member_applications where email=$1", [`tolak-${RUN}@test.invalid`]);
+    check(ra.status === "rejected" && ra.review_note === "Data tidak lengkap", "rejected with the reason kept");
+    check(!(await one("select 1 x from users where email=$1", [`tolak-${RUN}@test.invalid`])), "…and no account made for them");
+    await ctx.close();
+
+    const prof = await open(fo, `/site/${slug}/members/${sm.id}`);
+    const ans = await prof.p.locator("[data-form-answers]").textContent().catch(() => "");
+    check(/Nomor KTP/.test(ans) && /3171234567890001/.test(ans), "the profile shows the form answers");
+    await prof.ctx.close();
+  }
+
+  {
+    // Another site's staff: the forms tab of this site is not theirs.
+    const { ctx, status } = await open(outsider, `/site/${slug}/members?tab=formulir`);
+    check(status === 404 || status === 403 || status === 307, `another site's staff cannot open this site's forms (${status})`);
+    await ctx.close();
+    // Closed form: shown closed, refused.
+    await db.query("update site_member_forms set status='closed' where id=$1", [form.id]);
+    const c = await open(null, `/daftar/${form.public_token}`);
+    check(await c.p.locator("[data-form-closed]").count() === 1 && await c.p.locator("[data-signup-form]").count() === 0, "a closed form says so and has no fields");
+    await c.ctx.close();
+    const bad = await open(null, `/daftar/${"x".repeat(24)}`);
+    check(bad.status === 404, "an unknown token is a 404");
+    await bad.ctx.close();
+  }
+
+  // ── B. group memberships → company folio, in bulk ────────────────────────
+  const group = await one("insert into site_member_groups(site_id, name, contact_name, contact_email, contact_phone) values ($1,$2,'Budi',$3,'081234567890') returning id",
+    [site.id, `PT Grup ${RUN}`, `pic-${RUN}@test.invalid`]);
+  const gm = [];
+  for (const t of ["g1", "g2", "g3"]) {
+    const u = await person(t, site.id, null);
+    gm.push(await one("insert into site_members(site_id, user_id, group_id) values ($1,$2,$3) returning id", [site.id, u.id, group.id]));
+  }
+  const groupPage = `/site/${slug}/members/grup/${group.id}`;
+  {
+    const { ctx, p } = await open(fo, groupPage);
+    await p.getByRole("checkbox", { name: "Pilih semua anggota" }).check();
+    await p.getByRole("button", { name: "Buat membership" }).click();
+    await p.locator('select[name="plan_id"]').selectOption("");
+    await p.locator('input[name="starts_on"]').fill(new Date(Date.now() - 70 * 86400000).toISOString().slice(0, 10));
+    await p.locator('input[name="ends_on"]').fill(new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10));
+    await p.locator('input[name="price"]').fill("400000");
+    await p.locator('select[name="folio"]').selectOption("group");
+    await p.getByRole("button", { name: /Buat 3 membership/ }).click();
+    await p.waitForTimeout(2500);
+    const ms = await all("select id, status from memberships where group_id=$1", [group.id]);
+    const ch = await all("select status, membership_period_id from folio_charges where group_id=$1", [group.id]);
+    check(ms.length === 3 && ms.every((m) => m.status === "active"), `3 memberships created on the group folio, active (${ms.map((m) => m.status)})`);
+    check(ch.length >= 9 && ch.every((c) => c.status === "pending" && c.membership_period_id), `one pending group-folio charge per month each (${ch.length})`);
+    check(!(await one("select 1 x from folio_charges where site_member_id = any($1)", [gm.map((g) => g.id)])), "nothing on the members' own folios");
+    await ctx.close();
+  }
+  {
+    // Credit limit across the batch: room for one more membership, not two → none.
+    const used = Number((await one("select folio_balance(null, $1) b", [group.id])).b);
+    await db.query("update site_member_groups set credit_limit=$2 where id=$1", [group.id, used + 400000 * 4]);
+    const before = Number((await one("select count(*) n from memberships where group_id=$1", [group.id])).n);
+    const { ctx, p } = await open(fo, groupPage);
+    await p.getByRole("checkbox", { name: "Pilih semua anggota" }).check();
+    await p.getByRole("button", { name: "Buat membership" }).click();
+    await p.locator('select[name="plan_id"]').selectOption("");
+    await p.locator('input[name="starts_on"]').fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    await p.locator('input[name="ends_on"]').fill(new Date(Date.now() + 120 * 86400000).toISOString().slice(0, 10));
+    await p.locator('input[name="price"]').fill("400000");
+    await p.locator('select[name="folio"]').selectOption("group");
+    await p.getByRole("button", { name: /Buat 3 membership/ }).click();
+    await p.waitForTimeout(2500);
+    const after = Number((await one("select count(*) n from memberships where group_id=$1", [group.id])).n);
+    check(/batas kredit/i.test(await p.textContent("main")) && after === before, "over the group's credit limit across the batch: refused, none kept");
+    await db.query("update site_member_groups set credit_limit=null where id=$1", [group.id]);
+    await ctx.close();
+  }
+  {
+    // Existing unpaid group memberships (sold without folio) → folio in one go.
+    const ids = [];
+    for (const [i, g] of gm.entries()) {
+      ids.push((await one(`insert into memberships(membership_code, site_id, site_member_id, group_id, member_name, starts_on, ends_on, price, period, status, payment_status)
+        values ($1,$2,$3,$4,$5, current_date + 100, current_date + 160, 250000, 'monthly', 'pending', 'unpaid') returning id`,
+        [`MB-B${i}-${RUN}`, site.id, g.id, group.id, `g${i} ${RUN}`])).id);
+    }
+    const paid = await one(`insert into memberships(membership_code, site_id, site_member_id, group_id, member_name, starts_on, ends_on, price, period, status, payment_status)
+      values ($1,$2,$3,$4,'x', current_date + 200, current_date + 230, 250000, 'monthly', 'active', 'paid') returning id`, [`MB-BP-${RUN}`, site.id, gm[0].id, group.id]);
+    const { ctx, p } = await open(fo, groupPage);
+    for (const i of [0, 1, 2]) await p.getByRole("checkbox", { name: `Pilih MB-B${i}-${RUN}` }).check();
+    await p.getByRole("checkbox", { name: `Pilih MB-BP-${RUN}` }).check();
+    const btn = p.getByRole("button", { name: /Tagihkan ke folio grup/ });
+    check(/Rp750\.000/.test(await btn.textContent()), "the button totals only the chargeable ones (paid one left out)");
+    await btn.click();
+    await p.waitForTimeout(2500);
+    const n = await one("select count(*)::int n from folio_charges fc join membership_periods mp on mp.id=fc.membership_period_id where mp.membership_id = any($1) and fc.group_id=$2", [ids, group.id]);
+    const st = await all("select status from memberships where id = any($1)", [ids]);
+    check(n.n >= 3 && st.every((s) => s.status === "active"), `3 existing memberships charged to the group folio at once (${n.n} months), active`);
+    check(!(await one("select 1 x from folio_charges fc join membership_periods mp on mp.id=fc.membership_period_id where mp.membership_id=$1", [paid.id])), "the paid one was not charged");
+    check(await p.locator(`[data-group-membership="MB-B0-${RUN}"] [data-on-folio]`).count() === 1, "marked “Di folio” in the list");
+    await ctx.close();
+  }
+  {
+    // All or nothing in the database too: one not chargeable stops the batch.
+    const a = await one(`insert into memberships(membership_code, site_id, site_member_id, group_id, member_name, starts_on, ends_on, price, period, status, payment_status)
+      values ($1,$2,$3,$4,'a', current_date + 300, current_date + 330, 100000, 'monthly', 'pending', 'unpaid') returning id`, [`MB-AN-${RUN}`, site.id, gm[1].id, group.id]);
+    const c = await one(`insert into memberships(membership_code, site_id, site_member_id, group_id, member_name, starts_on, ends_on, price, period, status, payment_status)
+      values ($1,$2,$3,$4,'c', current_date + 300, current_date + 330, 100000, 'monthly', 'cancelled', 'unpaid') returning id`, [`MB-CN-${RUN}`, site.id, gm[2].id, group.id]);
+    let msg = "";
+    try { await db.query("select charge_group_memberships_to_folio($1, $2)", [group.id, [a.id, c.id]]); } catch (e) { msg = `${e.message} ${e.detail}`; }
+    const ok = !(await one("select 1 x from folio_charges fc join membership_periods mp on mp.id=fc.membership_period_id where mp.membership_id=$1", [a.id]));
+    check(/not_chargeable/.test(msg) && msg.includes(`MB-CN-${RUN}`) && ok, "a cancelled one in the batch: refused, named, nothing charged");
+    let foreign = "";
+    const og = await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [other.id, `Lain ${RUN}`]);
+    try { await db.query("select charge_group_memberships_to_folio($1, $2)", [og.id, [a.id]]); } catch (e) { foreign = e.message; }
+    check(/membership_not_found/.test(foreign), "another site's group cannot take this site's memberships");
+  }
+
+  // ── C. statements by email / WhatsApp ────────────────────────────────────
+  await db.query("select post_due_folio_membership_periods(null)");
+  const owed = Number((await one("select coalesce(sum(amount-paid_amount-adjusted_amount),0) s from folio_charges where group_id=$1 and status='open'", [group.id])).s);
+  check(owed > 0, `served months posted: the group folio owes Rp${owed.toLocaleString("id-ID")}`);
+  const statementPath = `/site/${slug}/folio/g-${group.id}/tagihan`;
+  {
+    const { ctx, p } = await open(fin, statementPath);
+    check(await p.locator("[data-panel='send-statement']").count() === 1, "finance sees “Kirim tagihan ini”");
+    await p.getByRole("button", { name: "Email" }).click();
+    await p.waitForTimeout(2500);
+    const s = await one("select * from folio_statement_sends where group_id=$1 and channel='email' order by created_at desc limit 1", [group.id]);
+    check(!!s && s.status === "sent" && s.recipient === `pic-${RUN}@test.invalid` && s.trigger === "manual" && Number(s.amount) === owed,
+      `email to the group's PIC recorded as sent with the amount owed (${s?.status}, ${s?.error ?? ""})`);
+    check(/Tagihan terkirim/.test(await p.textContent("main")), "the page says it was sent");
+
+    // wa.me is outside this machine: answer it locally and read the URL asked for.
+    await ctx.route(/wa\.me/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>wa</p>" }));
+    const [popup] = await Promise.all([ctx.waitForEvent("page"), p.getByRole("button", { name: "WhatsApp" }).click()]);
+    await popup.waitForURL(/wa\.me/, { timeout: 10000 }).catch(() => {});
+    const waUrl = popup.url();
+    const w = await one("select * from folio_statement_sends where group_id=$1 and channel='whatsapp'", [group.id]);
+    check(/wa\.me\/6281234567890|phone=6281234567890/.test(decodeURIComponent(waUrl)) && w?.status === "prepared",
+      `WhatsApp opens with the PIC's number, recorded as prepared (${waUrl.slice(0, 60)})`);
+    check(/tagihan%2F|tagihan\//.test(waUrl), "the WhatsApp message carries the statement link");
+    await ctx.close();
+
+    // The link: no login, the amount, unknown and expired tokens are 404.
+    const pub = await open(null, `/tagihan/${s.token}`);
+    const closing = await pub.p.locator("[data-statement-closing]").textContent();
+    check(pub.status === 200 && closing.replace(/\D/g, "") === String(owed), `the public statement shows Rp${owed.toLocaleString("id-ID")} owed`);
+    await pub.ctx.close();
+    const nf = await open(null, `/tagihan/${"A".repeat(43)}`);
+    check(nf.status === 404, "an unknown statement token is a 404");
+    await nf.ctx.close();
+    await db.query("update folio_statement_sends set expires_at = now() - interval '1 day' where id=$1", [w.id]);
+    const ex = await open(null, `/tagihan/${w.token}`);
+    check(ex.status === 404, "an expired statement link is a 404");
+    await ex.ctx.close();
+
+    const desk = await open(fo, statementPath);
+    check(desk.status === 200 && await desk.p.locator("[data-panel='send-statement']").count() === 0, "the front desk can print but not send");
+    await desk.ctx.close();
+  }
+  {
+    // Monthly cron: once per folio per month.
+    const day = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", day: "2-digit" }).format(new Date()));
+    const cron = async () => (await (await fetch(`${BASE}/api/cron/daily`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } })).json())
+      .steps.find((s) => s.step === "send-folio-statements");
+    const r1 = await cron();
+    const auto1 = await all("select * from folio_statement_sends where group_id=$1 and trigger='auto'", [group.id]);
+    if (day <= 7) {
+      check(auto1.length === 1 && auto1[0].status === "sent" && auto1[0].period_month.toISOString !== undefined, `cron emailed the group folio once (${r1?.succeeded} sent overall)`);
+      const r2 = await cron();
+      const auto2 = await all("select * from folio_statement_sends where group_id=$1 and trigger='auto'", [group.id]);
+      check(auto2.length === 1, `a second cron run the same month sends nothing more (${JSON.stringify(r2?.notes ?? {})})`);
+      const fromPrev = await one("select period_from from folio_statement_sends where id=$1", [auto1[0].id]);
+      check(new Date(fromPrev.period_from).getUTCDate() === 1, "the monthly statement starts on the first of last month");
+    } else {
+      check(r1 && /only on days/.test(JSON.stringify(r1.notes)), "outside days 1–7 the cron step does nothing and says so");
+    }
+    // Per-site switch off: finance unticks it; the site is left out.
+    const { ctx, p } = await open(fin, `/site/${slug}/folio`);
+    await p.locator('input[name="folio_statement_auto"]').uncheck();
+    await p.waitForTimeout(1500);
+    check((await one("select folio_statement_auto a from sites where id=$1", [site.id])).a === false, "finance can switch the monthly email off");
+    await ctx.close();
+  }
+
+  // ── Locked down ──────────────────────────────────────────────────────────
+  {
+    const anon = createClient(SUPA, process.env.ANON, { auth: { persistSession: false } });
+    for (const t of ["site_member_forms", "site_member_applications", "folio_statement_sends"]) {
+      const a = await anon.from(t).select("*").limit(1);
+      const u = await fo.sb.from(t).select("*").limit(1);
+      check(!!a.error && !!u.error, `${t}: anon and signed-in users cannot read it`);
+    }
+    const rls = await all("select relname from pg_class where relname in ('site_member_forms','site_member_applications','folio_statement_sends') and relrowsecurity");
+    check(rls.length === 3, "RLS on for all three tables");
+    const g = await one("select has_function_privilege('authenticated', 'charge_group_memberships_to_folio(uuid, uuid[], uuid)', 'execute') a, has_function_privilege('anon', 'charge_group_memberships_to_folio(uuid, uuid[], uuid)', 'execute') b");
+    check(!g.a && !g.b, "charge_group_memberships_to_folio: service_role only");
+  }
+
+  check(errors.length === 0, `no 5xx (${errors.join(", ")})`);
+  await browser.close();
+  await db.end();
+  const failed = res.filter(([ok]) => !ok).length;
+  console.log(`\n${res.length - failed}/${res.length} passed`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

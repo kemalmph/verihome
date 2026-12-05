@@ -69,6 +69,9 @@ export default async function MemberGroupPage({ params }: {
     starts_on: m.starts_on, ends_on: m.ends_on, price: m.price, status: m.status,
     // Payment state is billing information (site.billing).
     payment_status: can("site.billing") ? m.payment_status : "",
+    on_folio: m.on_folio,
+    folio_chargeable: m.payment_status === "unpaid" && (m.status === "pending" || m.status === "active")
+      && !m.on_folio && m.price > 0,
   }));
   const archived = group.status !== "active";
 

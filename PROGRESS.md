@@ -5,14 +5,100 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-05 · branch kerja
-`claude/keen-volta-b4pgsy` (paket bundling multi-komponen + rincian HPP —
-lihat "Sesi 5 Des 2026 (lanjutan)" di bawah; migration `20261206090000`
-**sudah di produksi**, tercatat sebagai versi `20261205110056`; **PR #41**.
-Sebelumnya: harga, Flex, diskon/voucher,
-metode bayar, HPP — **PR #39**, migration `20261205090000` di produksi
-sebagai versi `20261205084300`; System Reference versi 43).
+`claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
+massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
+di bawah; migration `20261207090000` dan `20261207100000` di produksi sebagai
+versi `20261205222642` dan `20261205222720`; System Reference versi 44).
+Sebelumnya: paket bundling multi-komponen + rincian HPP — **PR #41**,
+migration `20261206090000` di produksi sebagai versi `20261205110056`;
+harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
+Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 5 Des 2026 (sore, permintaan owner) — formulir member, folio grup massal, kirim tagihan — PR #42
+
+Permintaan owner: (1) member mengisi datanya sendiri lewat formulir khusus dan
+langsung tercatat di database site itu; (2) membership grup ke folio
+perusahaan secara massal (sebelumnya satu per satu dari profil member);
+(3) tagihan dikirim otomatis lewat email atau WA (sebelumnya hanya cetak/PDF).
+Keputusan owner (lewat pertanyaan di session): formulir = **data standar +
+pertanyaan tambahan yang dibuat site**; isian **masuk antrean, staf
+menerima/menolak**; WA = **email otomatis + tombol WA** (pesan wa.me siap
+kirim, tanpa API/biaya baru); jadwal = **bulanan + tombol manual**.
+
+Migration (keduanya diterapkan ke produksi lewat MCP `apply_migration`
+sebelum merge PR #42, tercatat sebagai versi `20261205222642` dan
+`20261205222720`; diverifikasi: RLS on, tanpa grant ke `anon`/`authenticated`,
+fungsi baru hanya `service_role`. Tidak mengganti fungsi lama, jadi tidak
+perlu cek md5):
+
+- `20261207090000_member_signup_forms.sql`: `site_member_forms` (judul,
+  pengantar, `fields` jsonb, `public_token` acak, buka/tutup) dan
+  `site_member_applications` (data standar sebagai kolom, jawaban sebagai
+  snapshot berlabel, status pending/approved/rejected, `site_member_id`
+  setelah diterima; satu pending per formulir+email). FK komposit ke site yang
+  sama; RLS on, service_role saja.
+- `20261207100000_group_folio_bulk_and_statement_sends.sql`:
+  fungsi `charge_group_memberships_to_folio(group, ids[], actor)` — memanggil
+  `charge_membership_to_folio` per membership dalam satu transaksi (semua atau
+  tidak sama sekali; batas kredit grup dihitung kumulatif; membership yang
+  gagal disebut di DETAIL); tabel `folio_statement_sends` (kanal email/whatsapp,
+  auto/manual, periode, penerima, jumlah, token tautan publik 32 byte, berlaku
+  90 hari, status sending/sent/failed/prepared; indeks unik "sekali per folio
+  per bulan" untuk kiriman otomatis yang diklaim sebelum email dikirim);
+  kolom `sites.folio_statement_auto` (default **true**).
+
+Kode:
+
+- **Formulir**: `member-form-actions.ts` (kelola formulir, antrean, terima/
+  tolak; `submitMemberApplication` publik dengan honeypot, batas 60/jam per
+  formulir), `lib/coworking/member-forms.ts` (definisi & validasi pertanyaan),
+  `lib/coworking/member-user.ts` (cari/buat akun per email — dipakai juga oleh
+  `addSiteMember`). Halaman publik `/daftar/[token]` (tanpa login, noindex).
+  Tab baru **Member › Formulir** (pembuat formulir, tautan untuk disalin,
+  antrean "Menunggu ditinjau" dengan jawaban, riwayat). Menerima = akun
+  dicari/dibuat per email lalu jadi member (yang sudah member hanya ditautkan,
+  hanya kolom kosong yang diisi). Profil member menampilkan "Data formulir".
+- **Folio grup massal**: form "Buat membership" di halaman grup punya pilihan
+  "Tagihkan ke folio grup"; tabel membership grup punya tombol "Tagihkan ke
+  folio grup" untuk yang belum lunas (chip "Di folio"). Aksi
+  `chargeGroupMembershipsToFolio` (`site.members`, sama dengan satu per satu).
+- **Kirim tagihan**: `lib/coworking/folio-read.ts` (baca folio tanpa cek
+  akses — dipindah dari `folio-actions.ts`), `lib/coworking/folio-statements.ts`
+  (email Resend, teks WA, token), `statement-actions.ts`. Halaman tagihan
+  staf: panel "Kirim tagihan ini" (Email / WhatsApp, riwayat; hanya
+  `site.billing`). Halaman publik `/tagihan/[token]` (angka dibaca ulang
+  sampai hari ini). Halaman Folio: sakelar "Kirim tagihan otomatis".
+  Cron harian langkah baru `send-folio-statements` (setelah
+  `post-folio-membership-months`): tanggal 1–7 tiap bulan (WIB), folio yang
+  terutang dikirimi tagihan bulan lalu s/d hari ini ke email member / PIC grup.
+  Lembar tagihan dipindah ke `components/folio/StatementSheet.tsx`.
+- ⚠ **Pengirim email**: env baru `BILLING_EMAIL_FROM` (opsional). Default-nya
+  `Cosystem <onboarding@resend.dev>` seperti kode lain — alamat itu **hanya
+  mengirim ke pemilik akun Resend**. Supaya tagihan sampai ke member, domain
+  `cosystem.co` harus diverifikasi di Resend (SPF/DKIM lewat DNS Cloudflare)
+  dan `BILLING_EMAIL_FROM` diset, mis. `Cosystem <tagihan@cosystem.co>`. Sampai
+  itu, kiriman tercatat **gagal** dengan alasannya — tidak pernah "terkirim"
+  palsu. `EMAIL_DELIVERY=log` hanya untuk tes lokal.
+- Tes: `test-member-forms-and-statements` baru (52/0). `test-site-isolation`
+  +18 baris lintas site, +8 baris matriks, snapshot B memuat tabel baru.
+  Hasil (DB lokal baru, build produksi, `EMAIL_DELIVERY=log`):
+  `test-site-isolation` 2048/0, `test-folio` 42/0, `test-member-groups` 32/0,
+  `test-members-ui` 63/0, `test-staff-permissions` 613/0,
+  `test-member-forms-and-statements` 52/0. (`member-groups` dan `members-ui`
+  butuh `scripts/seed-test-admin.js` lebih dulu di DB baru.)
+- PR #42; migration sudah di produksi (lihat di atas).
+- **Belum**: verifikasi domain `cosystem.co` di Resend dan set env
+  `BILLING_EMAIL_FROM` di Vercel — sampai itu, email tagihan ke selain pemilik
+  akun Resend tercatat *failed* (tombol WA tetap jalan).
+- **System Reference versi 44** (atas permintaan owner, sebelum merge PR #42):
+  §2 (tiga tabel baru + `sites.folio_statement_auto`, baris RLS), §17 (langkah
+  ke-7 `send-folio-statements`, kini sembilan langkah), §20.7 (folio grup
+  massal ditolak di site pihak ketiga), §21 (*Member folios*: folio grup
+  massal & kirim tagihan; bagian baru *Signup forms and the approval queue*),
+  masthead (32 migration), catatan kaki. §13 tidak diubah (fungsi massal hanya
+  membungkus `charge_membership_to_folio`, posting jurnal tidak berubah).
 
 ### Sesi 5 Des 2026 (lanjutan, permintaan owner) — paket bundling: banyak komponen, rincian HPP — PR #41
 
@@ -304,8 +390,9 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
     `test-membership-ledger` 38, `test-unit-reservations` 120,
     `test-memberships-and-events` 46, `test-staff-permissions` 612 — 0
     gagal. Cron diuji lewat fungsinya (endpoint butuh `CRON_SECRET`).
-  - **Belum**: membership grup massal ke folio perusahaan (bisa satu per
-    satu), kirim tagihan lewat email/WA otomatis (sekarang cetak/PDF).
+  - ~~**Belum**: membership grup massal ke folio perusahaan, kirim tagihan
+    lewat email/WA otomatis~~ — keduanya terpasang 5 Des 2026 (lihat "Sesi 5
+    Des 2026 (sore)").
   - **System Reference versi 40** (atas permintaan owner, untuk seluruh
     PR #36 — bundling, daftar harga, folio): §2 (tabel bundling & folio,
     status `charged`, baris RLS), §13 (subbagian baru *Member folios:
@@ -1641,6 +1728,7 @@ Dua hal yang sempat menjebak:
 | `PAYMENT_PROVIDER` | `manual` di produksi |
 | `XENDIT_SECRET_KEY`, `XENDIT_WEBHOOK_TOKEN` | belum aktif |
 | `RESEND_API_KEY` | email |
+| `BILLING_EMAIL_FROM` | pengirim email tagihan folio (opsional; perlu domain terverifikasi di Resend) |
 | `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_HOLDER` | instruksi transfer |
 | `VIEWING_DEPOSIT_AMOUNT` | deposit kunjungan |
 | `TALLY_SIGNING_SECRET` | webhook formulir |
