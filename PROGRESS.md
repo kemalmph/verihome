@@ -7,13 +7,14 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-05 · branch kerja
 `claude/keen-volta-b4pgsy` (paket bundling multi-komponen + rincian HPP —
 lihat "Sesi 5 Des 2026 (lanjutan)" di bawah; migration `20261206090000`
-**belum di produksi**, belum ada PR. Sebelumnya: harga, Flex, diskon/voucher,
+**sudah di produksi**, tercatat sebagai versi `20261205110056`; **PR #41**.
+Sebelumnya: harga, Flex, diskon/voucher,
 metode bayar, HPP — **PR #39**, migration `20261205090000` di produksi
 sebagai versi `20261205084300`; System Reference versi 43).
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 5 Des 2026 (lanjutan, permintaan owner) — paket bundling: banyak komponen, rincian HPP
+### Sesi 5 Des 2026 (lanjutan, permintaan owner) — paket bundling: banyak komponen, rincian HPP — PR #41
 
 Permintaan owner: saat membuat paket, (1) tampilkan rincian perhitungan HPP;
 (2) unit, fasilitas, barang dan jasa bisa lebih dari satu; (3) HPP tambahan
@@ -23,8 +24,9 @@ Keputusan owner (via pertanyaan di session): paket multi-unit dijual dengan
 normal tiap unit, satu unit penuh → seluruh paket ditolak); fasilitas =
 **amenity site** (termasuk dalam paket, tidak dibooking, boleh ber-HPP).
 
-Migration `20261206090000_bundle_components.sql` (**belum diterapkan ke
-produksi** — terapkan lewat MCP `apply_migration` saat PR-nya di-merge; tidak
+Migration `20261206090000_bundle_components.sql` (**diterapkan ke produksi**
+lewat MCP `apply_migration` sebelum merge PR #41, tercatat sebagai versi
+`20261205110056`; backfill memindahkan 2 paket berunit, 0 baris biaya; tidak
 mengganti fungsi lama, jadi tidak perlu cek md5):
 
 - Tabel baru (RLS on, service_role saja): `site_bundle_units` (unit + lama
