@@ -79,7 +79,14 @@ Kode:
   palsu. `EMAIL_DELIVERY=log` hanya untuk tes lokal.
 - Tes: `test-member-forms-and-statements` baru (52/0). `test-site-isolation`
   +18 baris lintas site, +8 baris matriks, snapshot B memuat tabel baru.
-  Hasil suite: lihat di bawah.
+  Hasil (DB lokal baru, build produksi, `EMAIL_DELIVERY=log`):
+  `test-site-isolation` 2048/0, `test-folio` 42/0, `test-member-groups` 32/0,
+  `test-members-ui` 63/0, `test-staff-permissions` 613/0,
+  `test-member-forms-and-statements` 52/0. (`member-groups` dan `members-ui`
+  butuh `scripts/seed-test-admin.js` lebih dulu di DB baru.)
+- **Belum**: PR, penerapan dua migration ke produksi (menunggu konfirmasi
+  owner — izin "migration tanpa bertanya" premisnya sudah berubah sejak live),
+  verifikasi domain pengirim di Resend.
 - System Reference **tidak** diubah (read-only kecuali owner minta). Bagian
   yang terdampak: §2 (tiga tabel baru, `sites.folio_statement_auto`), §13
   (fungsi folio grup massal), §17 (langkah cron baru), §21 (Site members:
