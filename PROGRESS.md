@@ -74,15 +74,23 @@ Migration `20261205090000_pricing_flex_vouchers_methods_cogs.sql`:
   unit-reservations, membership-ledger. Tes lama yang selectornya basi sejak
   `SearchSelect` (walk-in-sales, folio, front-office-booking) diperbarui;
   label "HPP konsumsi" di halaman booking kini "HPP" (termasuk HPP unit).
-- **Masih rusak, bukan dari perubahan ini** (selector/fixture basi):
-  `test-member-groups` (`select[name=group_id]` nonaktif sampai "Edit info
-  member", PR #37), `test-members-ui` (form paket pindah ke Harga),
-  `test-coworking-admin` (fixture tak idempoten, lihat Berikutnya #5).
-  Pelunasan grup dengan metode bayar belum teruji lewat UI — hanya lewat
-  RPC yang sama dengan pelunasan membership tunggal.
-- Lokal: sesudah `supabase db reset`, jalankan `scripts/seed-test-admin.js`;
-  kalau `admin@verihome.id` sudah dibuat tes lain, passwordnya tidak ikut
-  di-set, dan suite UI gagal login ("Invalid login credentials").
+- **Tiga tes lama diperbaiki** (permintaan owner, sesudah PR #39), semuanya
+  lulus: `test-member-groups` 32/0 (profil dibuka dengan `?edit=1` — read-only
+  sejak PR #37; plus cek baru: pelunasan grup mencatat metode bayar di
+  `membership_periods`), `test-members-ui` 63/0 ("Edit info member" diklik
+  sebelum mengubah profil; kuota diuji dengan `pass_units` — melebihi kuota
+  kini ditolak trigger, jadi cek "lebih dari kuota tampil 9/5" diganti
+  "ditolak, lalu penuh 5/5"), `test-coworking-admin` 43/0 (dashboard tak lagi
+  punya tabel per unit sejak PR #37; keterisian dicek lewat angka *Terisi*
+  yang naik satu sementara `status` unit tetap `available`). Diagnosis awal
+  "form paket pindah ke Harga" untuk members-ui keliru — tesnya sudah ke
+  halaman Harga; ia gagal karena login.
+- `test-coworking-admin` tetap butuh DB bersih (`supabase db reset`): ia
+  mengecek "belum ada site" dan menghitung unit. Lihat Berikutnya #5.
+- Lokal: sesudah `supabase db reset`, jalankan `scripts/seed-test-admin.js`.
+  Script itu kini juga mengatur password bila `admin@verihome.id` sudah dibuat
+  tes lain (sebelumnya tidak, dan suite UI gagal login dengan "Invalid login
+  credentials").
 
 ### Sesi 3 Des 2026 (permintaan owner) — PR #37
 

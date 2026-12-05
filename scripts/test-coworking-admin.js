@@ -252,18 +252,20 @@ const RUN_ID = Date.now().toString(36);
   ))[0];
   check(!!deskUnit, "a lettable unit exists to test occupancy with");
 
+  // Since 3 Dec 2026 (PR #37) the dashboard has no per-unit table: it shows
+  // an "Terisi" count and this week's bookings. The invariant is the same —
+  // occupancy comes from reservations, not lettable_units.status — so the
+  // count must move when a unit is let while its status column does not.
+  const occupiedCount = async () => {
+    const text = await page.locator("main").innerText();
+    const m = text.match(/Terisi\s*\n\s*(\d+) unit/i); // the label is CSS-uppercased
+    return m ? Number(m[1]) : null;
+  };
   await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
   check(await page.getByRole("heading", { name: "Cosystem Kemang" }).isVisible(), "dashboard renders");
-  const beforeLet = await page.locator("tbody tr").allInnerTexts();
-  check(
-    beforeLet.some((r) => r.includes(deskUnit.name) && /Kosong/.test(r)),
-    `an unlet unit reads Kosong (${deskUnit.name})`,
-  );
+  const beforeLet = await occupiedCount();
+  check(beforeLet !== null, `the dashboard shows how many units are let (${beforeLet})`);
 
-  // Let it, right now, to a tenant with no account — the paper-contract path
-  // the importer uses. create_unit_reservation_if_available is not the route
-  // here: it takes a user id, and this tenant has none, which is the whole
-  // reason user_id became nullable.
   await q(
     `insert into unit_reservations
        (reservation_code, unit_id, user_id, tenant_name, contract_ref, starts_at, ends_at,
@@ -276,13 +278,14 @@ const RUN_ID = Date.now().toString(36);
   );
 
   await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
-  const afterLet = await page.locator("tbody tr").allInnerTexts();
+  const afterLet = await occupiedCount();
+  const status = (await q("select status from lettable_units where id = $1", [deskUnit.id]))[0].status;
   check(
-    afterLet.some((r) => r.includes(deskUnit.name) && /Terisi/.test(r)),
-    `a let unit reads Terisi, not Kosong — occupancy comes from the reservation, not the status column (${deskUnit.name})`,
+    afterLet === beforeLet + 1 && status === "available",
+    `letting ${deskUnit.name} raises Terisi by one while its status column stays 'available' — occupancy comes from the reservation (${beforeLet} → ${afterLet})`,
   );
   check(
-    afterLet.some((r) => r.includes("PT Uji Coba")),
+    (await page.locator("main").innerText()).includes("PT Uji Coba"),
     "a tenant with no user account is shown by name",
   );
 
