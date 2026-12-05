@@ -163,9 +163,16 @@ const RUN = Date.now().toString(36);
   await page.goto(gpage, { waitUntil: "domcontentloaded" });
   for (const code of firstTerm) await bp.getByLabel(`Pilih ${code}`).check();
   check(await bp.getByRole("button", { name: /Tandai lunas \(Rp1\.600\.000\)/ }).isVisible(), "settle button shows the total of the selection");
+  // One payment method for the batch (20261205090000), written on every period it settles.
+  await bp.getByLabel("Metode bayar").selectOption("transfer");
   await bp.getByRole("button", { name: /Tandai lunas/ }).click();
   await page.waitForTimeout(2500);
   const paid = await q(`select payment_status from memberships where membership_code = any($1)`, [firstTerm]);
+  const methods = await q(
+    `select distinct p.payment_method from membership_periods p join memberships m on m.id = p.membership_id
+      where m.membership_code = any($1) and p.paid_at is not null`, [firstTerm]);
+  check(methods.length === 1 && methods[0].payment_method === "transfer",
+    `bulk settle records the chosen method on the settled periods (${methods.map((m) => m.payment_method).join(", ")})`);
   const n1 = (await one(`select count(*)::int n from ledger_entries`)).n;
   check(paid.every((m) => m.payment_status === "paid"), "bulk settle: both paid");
   const perOne = (await one(`select count(*)::int n from ledger_entries where membership_id = $1`, [made[0].id])).n;
@@ -189,7 +196,8 @@ const RUN = Date.now().toString(36);
   check(single?.group_id === group.id && single?.company_name === "PT Kopi Uji Sejahtera", "a single membership for a grouped member is billed to the group");
 
   // ── leaving the group keeps what was billed ─────────────────────────────
-  await page.goto(`${base}/${budi}`, { waitUntil: "domcontentloaded" });
+  // The profile is read-only until "Edit info member" (PR #37); ?edit=1 opens it editable.
+  await page.goto(`${base}/${budi}?edit=1`, { waitUntil: "domcontentloaded" });
   await page.locator('select[name="group_id"]').selectOption("");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await page.waitForTimeout(1500);

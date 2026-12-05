@@ -154,6 +154,8 @@ const RUN = Date.now().toString(36);
   const adminRow = (await q(`select name from users where id = $1`, [existing.id]))[0];
   check(adminRow?.name !== "Nama Tempelan", `an existing account keeps its own name (${adminRow?.name})`);
   // …and, being staff, its profile cannot be edited from the member page.
+  // The profile is read-only until "Edit info member" (PR #37).
+  await page.getByRole("button", { name: "Edit info member" }).click();
   await page.locator('input[name="name"]').fill("Diganti Front Desk");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await page.waitForTimeout(1500);
@@ -163,7 +165,7 @@ const RUN = Date.now().toString(36);
 
   // ── edit a member ─────────────────────────────────────────────────────────
   const detail = `${members}/${sm.id}`;
-  await page.goto(detail, { waitUntil: "domcontentloaded" });
+  await page.goto(`${detail}?edit=1`, { waitUntil: "domcontentloaded" }); // editable profile (PR #37)
   await page.locator('input[name="phone"]').fill("0813-2222-3333");
   await page.locator('textarea[name="notes"]').fill("Suka ruang rapat pagi.");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
@@ -207,28 +209,30 @@ const RUN = Date.now().toString(36);
   check(noPlan.length === 1 && !noPlan[0].includes("Budi"), "filter: members without an active membership");
 
   // Deactivated: no new membership can be made.
-  await page.goto(detail, { waitUntil: "domcontentloaded" });
+  await page.goto(`${detail}?edit=1`, { waitUntil: "domcontentloaded" }); // editable profile (PR #37)
   await page.locator('select[name="status"]').first().selectOption("inactive");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await page.waitForTimeout(1500);
   await page.goto(detail, { waitUntil: "domcontentloaded" });
   check(await page.getByRole("button", { name: "Buat membership" }).count() === 0, "an inactive member offers no new membership");
+  await page.getByRole("button", { name: "Edit info member" }).click();
   await page.locator('select[name="status"]').first().selectOption("active");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await page.waitForTimeout(1500);
 
   // ── the number that matters ───────────────────────────────────────────────
   //
-  // Two hours of the meeting room, booked against this membership. The page
-  // must show 2/5 because the database says so, not because the page counted.
+  // Two hours of the meeting room, booked against this membership and covered
+  // by its quota (pass_units, 20261205090000). The page must show 2/5 because
+  // the database says so, not because the page counted.
   await q(
     `insert into unit_reservations
        (reservation_code, unit_id, user_id, tenant_name, starts_at, ends_at, seats,
-        letting_mode, unit_price, total_price, exclusive_use, status, membership_id)
+        letting_mode, unit_price, total_price, exclusive_use, status, membership_id, pass_units)
      select $3, u.id, null, 'Budi Santoso',
             (date_trunc('month', (now() at time zone 'Asia/Jakarta')) at time zone 'Asia/Jakarta') + interval '5 days 9 hours',
             (date_trunc('month', (now() at time zone 'Asia/Jakarta')) at time zone 'Asia/Jakarta') + interval '5 days 11 hours',
-            1, 'hourly', 150000, 0, u.exclusive_use, 'confirmed', $2
+            1, 'hourly', 150000, 0, u.exclusive_use, 'confirmed', $2, 2
        from lettable_units u where u.id = $1`,
     [room.id, mb.id, `CW-UI-${RUN}`],
   );
@@ -243,21 +247,26 @@ const RUN = Date.now().toString(36);
     `the page shows the database's 2 / 5 (row: ${rowText.replace(/\s+/g, " ").slice(0, 120)})`,
   );
 
-  // Over-quota must be visible, not silently clamped.
-  await q(
+  // The quota cannot be overspent (membership_pass_guard): a 7-hour booking
+  // asking the membership to cover 4 more hours is refused, and one that
+  // covers the 3 left — the other 4 charged — fills it to exactly 5/5.
+  const longBooking = (code, pass) => q(
     `insert into unit_reservations
        (reservation_code, unit_id, user_id, tenant_name, starts_at, ends_at, seats,
-        letting_mode, unit_price, total_price, exclusive_use, status, membership_id)
+        letting_mode, unit_price, total_price, exclusive_use, status, membership_id, pass_units)
      select $3, u.id, null, 'Budi Santoso',
             (date_trunc('month', (now() at time zone 'Asia/Jakarta')) at time zone 'Asia/Jakarta') + interval '6 days 9 hours',
             (date_trunc('month', (now() at time zone 'Asia/Jakarta')) at time zone 'Asia/Jakarta') + interval '6 days 16 hours',
-            1, 'hourly', 150000, 0, u.exclusive_use, 'confirmed', $2
+            1, 'hourly', 150000, 600000, u.exclusive_use, 'confirmed', $2, $4
        from lettable_units u where u.id = $1`,
-    [room.id, mb.id, `CW-UI2-${RUN}`],
+    [room.id, mb.id, code, pass],
   );
+  const overspend = await longBooking(`CW-UI2X-${RUN}`, 4).then(() => "inserted", (e) => e.message);
+  check(/pass_quota_exceeded/.test(overspend), `covering more than the quota left is refused (${overspend.slice(0, 60)})`);
+  await longBooking(`CW-UI2-${RUN}`, 3);
   await page.goto(detail, { waitUntil: "domcontentloaded" });
-  const overText = (await page.locator("tbody tr").first().innerText()).replace(/\s+/g, " ");
-  check(/9\s*\/\s*5/.test(overText), `going over quota is shown, not clamped (${overText.slice(0, 90)})`);
+  const fullText = (await page.locator("tbody tr").first().innerText()).replace(/\s+/g, " ");
+  check(/5\s*\/\s*5/.test(fullText), `a quota used up reads 5 / 5 (${fullText.slice(0, 90)})`);
 
   // ── the calendar ──────────────────────────────────────────────────────────
   const calendar = `${BASE}/site/${site.id}/calendar`;

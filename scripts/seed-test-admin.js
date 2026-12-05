@@ -26,6 +26,12 @@ if (!SERVICE) { console.error("Set SUPABASE_SERVICE_ROLE_KEY (`npx supabase stat
     if (error) throw new Error(error.message);
     id = data.user.id;
     await db.query("insert into users(id, email, name) values ($1,$2,'Admin') on conflict (id) do nothing", [id, EMAIL]);
+  } else {
+    // The account may have been made by another suite (e.g. as a member of a
+    // test site) with no password or a different one; the UI suites sign in
+    // with PASSWORD, so set it. Local only — guarded above.
+    const { error } = await svc.auth.admin.updateUserById(id, { password: PASSWORD, email_confirm: true });
+    if (error) throw new Error(error.message);
   }
   await db.query("insert into staff_roles(user_id, role) values ($1,'superadmin') on conflict do nothing", [id]);
   console.log(`superadmin ready: ${EMAIL}`);
