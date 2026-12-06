@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (Telegram untuk undangan/tagihan/pengingat,
+Terakhir diperbarui: 2026-12-06 (menu Back office "Foto & Denah", foto unit &
+fasilitas di dalam form-nya, layout dashboard site baru — branch
+`claude/sharp-knuth-xhw8z1`, **belum ada PR**, lihat "Sesi 6 Des 2026
+(lanjutan 8)") · sebelumnya (Telegram untuk undangan/tagihan/pengingat,
 login username, username+password di formulir, "team", foto site/unit/
 fasilitas/denah/hero — **PR #45**, lihat "Sesi 6 Des 2026 (lanjutan 7)";
 migration `20261209090000` di produksi sebagai versi `20261206052200`;
@@ -23,6 +26,60 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 8, permintaan owner) — "Foto & Denah" di Back office, foto di form unit/fasilitas, dashboard baru — belum ada PR
+
+Branch `claude/sharp-knuth-xhw8z1`. Permintaan owner (2 butir): (1) form
+Foto & Denah jadi submenu sendiri di Back office; khusus foto unit dan
+fasilitas, unggahnya di dalam form buat/ubah unit dan fasilitas; (2) layout
+dashboard baru yang menampilkan foto header, logo, dan foto utama (hero).
+**Tanpa migration** — skema `site_photos`/`sites.*_key` dari PR #45 cukup.
+
+- **Menu baru `/site/[id]/photos` "Foto & Denah"** (Back office, di bawah
+  Prices; `SITE_PAGES` di `src/lib/nav/menu.ts`, ikon `photo_library`).
+  Halaman dan menu mensyaratkan **`site.settings`** (owner, superstaff,
+  back_office, superadmin, `sites.operate_all`; bukan front office/finance).
+  Isinya logo, foto header, foto utama, denah — `SitePhotosManager` dipindah
+  dari `facilities/` ke `photos/` dan dipangkas ke empat itu.
+- **Facilities** tidak lagi punya bagian "Foto & denah"; tinggal tautan ke
+  halaman baru (untuk yang punya `site.settings`).
+  - **Form unit** (buat & ubah, `UnitManager`): blok "Foto unit · n/12".
+    Ubah → foto langsung terunggah. Buat → foto ditahan di browser
+    (pratinjau bergaris putus-putus) dan dikirim setelah unit tercipta;
+    untuk itu **`createUnit` kini mengembalikan `{ id }`**. Baris unit
+    menampilkan foto pertama + jumlahnya (terlihat juga oleh front office).
+  - **Form fasilitas gedung** ("Seluruh gedung" → Ubah, `AmenityManager`):
+    "Foto fasilitas" untuk tiap fasilitas yang dicentang. Yang sudah
+    tersimpan → langsung terunggah; yang baru dicentang → ditahan, dikirim
+    setelah "Simpan fasilitas" (FK `site_amenities` mensyaratkan fasilitasnya
+    tersimpan dulu). Mencentang-lepas fasilitas berfoto memunculkan
+    peringatan bahwa fotonya ikut terhapus. Di luar mode ubah, galeri foto
+    per fasilitas tampil di bawah chip.
+  - Komponen bersama: `src/components/site-photos/PhotoParts.tsx` (`Pick`
+    kini bisa banyak file sekaligus, `Thumbs`, `PhotoField`, `flushQueue`).
+  - Aksi server tidak berubah (`site-photo-actions.ts`): izin per jenis tetap
+    (unit `site.units`, fasilitas & denah `site.settings`).
+- **Dashboard site** (`/site/[id]`): sampul — foto header sebagai banner
+  `rounded-3xl`, logo `rounded-3xl` menumpang di tepi bawah banner di samping
+  nama + alamat; di bawahnya foto utama (kiri, 5/11) berdampingan dengan
+  kartu angka (kanan). Tanpa header: gradien `brand-soft → cream-2`; tanpa
+  logo: inisial nama site di kotak `brand`; tanpa hero: kartu angka selebar
+  penuh seperti dulu. Bagi pemegang `site.settings`, chip "Tambah …" di
+  banner menunjuk ke Foto & Denah selama ada yang belum diisi.
+- Tes (DB lokal baru, `supabase db reset`): `test-member-forms-and-statements`
+  145/0 (bagian D ditulis ulang: halaman Foto & Denah, unggah di form unit
+  lama & baru, fasilitas lama & baru dicentang, front office 404 di
+  `/photos`, sampul dashboard), `test-site-isolation` 2239/0 (+`/photos` di
+  matriks halaman, sidebar, dan lintas site), `test-coworking-admin` lulus,
+  `test-members-ui` lulus, `test-coworking-extras-ui` lulus,
+  `test-front-office-booking` 81/0, `test-pricing` 46/0. `test-admin-nav`
+  686/2: dua cek "listing data on /admin" (dashboard marketplace, tidak
+  disentuh perubahan ini) gagal — belum dicek apakah juga gagal di `main`.
+- **System Reference tidak diubah** (AGENTS.md). Yang kini tidak akurat:
+  §21 *Usernames, Telegram and site images* — menyebut foto diatur di bagian
+  "Foto & denah" Facilities; sekarang logo/header/hero/denah di Back office →
+  Foto & Denah (`site.settings`), foto unit/fasilitas di form-nya, dan
+  dashboard memakai layout sampul. Owner yang memutuskan.
 
 ### Sesi 6 Des 2026 (lanjutan 7, permintaan owner) — Telegram untuk undangan/tagihan/pengingat, login username, foto site — **PR #45**
 

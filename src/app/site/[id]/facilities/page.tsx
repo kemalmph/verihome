@@ -9,12 +9,14 @@ import { UnitManager } from "./UnitManager";
 import { AmenityManager } from "./AmenityManager";
 import { getAmenityAssignments } from "@/lib/actions/amenity-actions";
 import { listSitePhotos } from "@/lib/actions/site-photo-actions";
-import { SitePhotosManager } from "./SitePhotosManager";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Facilities: the building (site details), its units and its amenities.
+ * Unit photos live in the unit form, facility photos in the building's
+ * facility form; logo, header, hero and floor plans have their own
+ * back-office page, /site/[id]/photos (owner, 7 Dec 2026).
  * Was the site's own page until the sidebar was reordered (1 Dec 2026); the
  * site's address now opens the dashboard. Reading needs site.view; each
  * editor below checks its own permission, and so does every action.
@@ -80,20 +82,24 @@ export default async function FacilitiesPage({ params }: Props) {
 
         <UnitManager
           siteId={site.id} units={units}
+          photos={photos.photos.filter((p) => p.kind === "unit")}
           canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
           costs={can("site.units") ? await getUnitCosts(site.id) : {}}
         />
 
-        <SitePhotosManager
-          siteId={site.id} photos={photos}
-          units={units.map((u) => ({ id: u.id, name: u.name }))}
-          amenities={amenities.all.filter((a) => amenities.site.includes(a.id)).map((a) => ({ id: a.id, label: a.label, icon: a.icon ?? null }))}
-          canSettings={can("site.settings")} canUnits={can("site.units")}
-        />
+        {/* Logo, header, hero and floor plans: Back office → Foto & Denah. Unit and
+            facility photos: inside their own forms below (owner, 7 Dec 2026). */}
+        {can("site.settings") && (
+          <p className="mt-6 text-sm text-ink-3">
+            Logo, foto header, foto utama, dan denah diatur di{" "}
+            <Link href={`/site/${site.slug}/photos`} className="text-brand-ink hover:underline">Foto & Denah</Link>.
+          </p>
+        )}
 
         {(can("site.settings") || can("site.units")) && (
           <AmenityManager
             siteId={site.id} units={units} assignments={amenities}
+            photos={photos.photos.filter((p) => p.kind === "amenity")}
             canEditSite={can("site.settings")} canEditUnits={can("site.units")}
             canMemberRules={can("site.member_rules")}
           />

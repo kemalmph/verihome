@@ -6,6 +6,8 @@ import {
   createUnit, updateUnit, retireUnit, type UnitRow,
 } from "@/lib/actions/coworking-actions";
 import { setUnitMembersOnly } from "@/lib/actions/member-rules-actions";
+import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
+import { PhotoField, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import {
   UNIT_TYPES, LETTING_MODES, UNIT_STATUSES,
   lettingModeLabel, unitStatusLabel, pricePeriodLabel,
@@ -16,8 +18,10 @@ const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 /** Types that are always for members (owner's rule, 1 Dec 2026); mirrors lettable_units.requires_membership. */
 const ALWAYS_MEMBERS = new Set(["private_room", "hot_desk"]);
 
-export function UnitManager({ siteId, units, canEdit = true, canMemberRules = false, costs = {} }: {
+export function UnitManager({ siteId, units, canEdit = true, canMemberRules = false, costs = {}, photos = [] }: {
   siteId: string; units: UnitRow[];
+  /** This site's unit photos (site_photos kind 'unit'); uploaded inside the unit form (owner, 7 Dec 2026). */
+  photos?: SitePhotoRow[];
   /** HPP per unit id (20261205090000), for those who keep units. */
   costs?: Record<string, number>;
   /** site.units on this site. Without it the list is read-only (the actions refuse regardless). */
@@ -33,14 +37,20 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
 
   const refresh = () => startTransition(() => router.refresh());
 
-  async function submit(fd: FormData, fn: (f: FormData) => Promise<{ error?: string }>) {
+  async function submit(fd: FormData, fn: (f: FormData) => Promise<{ error?: string; id?: string }>, queue: QueuedPhoto[] = []) {
     setError("");
     fd.set("site_id", siteId);
     const res = await fn(fd);
     if (res?.error) { setError(res.error); return false; }
+    // Photos picked while creating: the unit exists now, send them.
+    if (res?.id && queue.length) {
+      const err = await flushQueue(siteId, "unit", { unit_id: res.id }, queue);
+      if (err) setError(`Unit tersimpan, tapi sebagian foto gagal diunggah: ${err}`);
+    }
     refresh();
     return true;
   }
+  const photosOf = (unitId: string) => photos.filter((p) => p.unit_id === unitId);
 
   async function onRetire(unit: UnitRow) {
     if (!confirm(
@@ -86,8 +96,9 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
         <div className="mx-6 mb-6">
           <UnitForm
             mode="create"
+            siteId={siteId}
             onCancel={() => setAdding(false)}
-            onSubmit={async (fd) => { if (await submit(fd, createUnit)) setAdding(false); }}
+            onSubmit={async (fd, queue) => { if (await submit(fd, createUnit, queue)) setAdding(false); }}
           />
         </div>
       )}
@@ -112,7 +123,10 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
                   <div key={u.id} className="px-6 py-4 bg-[#faf9f8]">
                     <UnitForm
                       mode="edit"
+                      siteId={siteId}
                       unit={u}
+                      photos={photosOf(u.id)}
+                      onPhotosChanged={refresh}
                       cost={costs[u.id] ?? 0}
                       onCancel={() => setEditingId(null)}
                       onSubmit={async (fd) => {
@@ -128,8 +142,10 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
                   // overlapped) and the actions ran off the card.
                   <div
                     key={u.id}
+                    data-unit-row={u.name}
                     className="px-6 py-3 border-t border-[#e8e3e0] flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 hover:bg-[#faf9f8]"
                   >
+                    <UnitThumb siteId={siteId} list={photosOf(u.id)} name={u.name} />
                     <div className="sm:flex-1 min-w-0">
                       <div className="font-medium text-ink">
                         {u.name}
@@ -189,6 +205,25 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
   );
 }
 
+/** The unit's first photo in its row, with how many there are; opens the photo. */
+function UnitThumb({ siteId, list, name }: { siteId: string; list: SitePhotoRow[]; name: string }) {
+  if (!list.length) return null;
+  const first = list[0];
+  return (
+    <a href={photoSrc(siteId, `photo=${first.id}`)} target="_blank" rel="noreferrer"
+      className="relative shrink-0 w-14 h-14 self-start sm:self-center" data-unit-thumb={name} title={`${list.length} foto`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route */}
+      <img src={photoSrc(siteId, `photo=${first.id}`)} alt={first.caption ?? `Foto ${name}`} loading="lazy"
+        className="w-14 h-14 rounded-xl object-cover border border-line bg-canvas" />
+      {list.length > 1 && (
+        <span className="absolute -bottom-1 -right-1 text-[10px] font-semibold rounded-full bg-white border border-line px-1.5 shadow-sm text-ink-2">
+          {list.length}
+        </span>
+      )}
+    </a>
+  );
+}
+
 /**
  * The members-only checkbox. A type that is always for members shows it
  * ticked and locked: the rule is the database's (a generated column), not a
@@ -243,25 +278,32 @@ function UnitStatusPill({ status }: { status: string }) {
 }
 
 function UnitForm({
-  mode, unit, cost = 0, onSubmit, onCancel,
+  mode, siteId, unit, cost = 0, photos = [], onPhotosChanged, onSubmit, onCancel,
 }: {
   mode: "create" | "edit";
+  siteId: string;
   unit?: UnitRow;
   cost?: number;
-  onSubmit: (fd: FormData) => Promise<void>;
+  /** Edit: the unit's saved photos (sent at once when picked). */
+  photos?: SitePhotoRow[];
+  onPhotosChanged?: () => void;
+  /** Create: the photos picked come along, to be sent once the unit exists. */
+  onSubmit: (fd: FormData, queue: QueuedPhoto[]) => Promise<void>;
   onCancel: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [queue, setQueue] = useState<QueuedPhoto[]>([]);
 
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        await onSubmit(new FormData(e.currentTarget));
+        await onSubmit(new FormData(e.currentTarget), queue);
         setBusy(false);
       }}
       className="border border-line rounded-2xl p-4 bg-white shadow-card"
+      data-unit-form={mode}
     >
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <L label="Nama" className="col-span-2">
@@ -302,6 +344,12 @@ function UnitForm({
         <L label="Catatan" className="col-span-2 md:col-span-4">
           <input name="notes" defaultValue={unit?.notes ?? ""} className={i} />
         </L>
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-line" data-unit-photos={unit?.name ?? "baru"}>
+        {mode === "edit" && unit
+          ? <PhotoField siteId={siteId} kind="unit" target={{ unit_id: unit.id }} photos={photos} onChanged={onPhotosChanged} label="Foto unit" />
+          : <PhotoField siteId={siteId} kind="unit" photos={[]} queue={queue} onQueue={setQueue} label="Foto unit" />}
       </div>
 
       <div className="flex gap-3 mt-4">

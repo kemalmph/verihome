@@ -70,6 +70,14 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
   // units are let by the square metre.
   const occPct = totals.sqm_total > 0 ? Math.round((totals.sqm_occupied / totals.sqm_total) * 100) : 0;
 
+  // Images still to add, offered only to who can add them (site.settings).
+  const canPhotos = hasSitePermission(access.perms, "site.settings");
+  const missing = [
+    !photos.header && "foto header",
+    !photos.logo && "logo",
+    !photos.hero && "foto utama",
+  ].filter(Boolean) as string[];
+
   return (
     <div className="flex min-h-screen bg-canvas">
       <AppSidebar activeHref={`/site/${site.slug}`} />
@@ -80,59 +88,98 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
           <span className="text-ink-2">{site.name}</span>
         </nav>
 
-        {/* The site's own header photo, logo and hero (20261209090000), set in Facilities. */}
-        {photos.header && (
-          // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-          <img src={`/api/site/${id}/photo?brand=header&v=${photos.header}`} alt={`Foto ${site.name}`}
-            className="w-full h-40 md:h-56 object-cover rounded-2xl border border-line mb-6" data-site-header />
-        )}
-        <header className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="flex items-center gap-4">
-            {photos.logo && (
+        {/*
+          Cover (owner, 7 Dec 2026): the site's header photo as a banner, its
+          logo over the banner's edge beside the name, and the hero picture
+          (e.g. the exterior) next to the numbers. All three are set in Back
+          office → Foto & Denah; each has a quiet stand-in when it is missing.
+        */}
+        <section className="mb-8" data-site-cover>
+          <div className="relative h-40 sm:h-52 md:h-64 rounded-3xl overflow-hidden border border-line bg-gradient-to-br from-brand-soft via-cream to-cream-2">
+            {photos.header ? (
               // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-              <img src={`/api/site/${id}/photo?brand=logo&v=${photos.logo}`} alt={`Logo ${site.name}`}
-                className="h-14 w-14 rounded-2xl object-contain bg-white border border-line shrink-0" data-site-logo />
+              <img src={`/api/site/${id}/photo?brand=header&v=${photos.header}`} alt={`Foto ${site.name}`}
+                className="absolute inset-0 w-full h-full object-cover" data-site-header />
+            ) : (
+              <span aria-hidden className="material-symbols-outlined absolute right-6 bottom-2 text-[140px] leading-none text-brand-light/60 select-none">
+                apartment
+              </span>
             )}
-            <div>
-              <h1 className="text-3xl font-bold text-ink">{site.name}</h1>
-              {site.address && <p className="text-ink-2 mt-1">{site.address}</p>}
+            {photos.header && <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent" />}
+            {canPhotos && missing.length > 0 && (
+              <Link href={`/site/${site.slug}/photos`}
+                className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/95 shadow-sm px-3 py-1.5 text-xs font-semibold text-ink-2 hover:text-ink">
+                <span aria-hidden className="material-symbols-outlined text-sm text-brand">add_photo_alternate</span>
+                Tambah {missing.join(", ")}
+              </Link>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-5 px-4 sm:px-6 -mt-10 sm:-mt-12 relative">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white border-4 border-white shadow-lift overflow-hidden shrink-0 flex items-center justify-center">
+              {photos.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+                <img src={`/api/site/${id}/photo?brand=logo&v=${photos.logo}`} alt={`Logo ${site.name}`}
+                  className="w-full h-full object-contain" data-site-logo />
+              ) : (
+                <span aria-hidden className="w-full h-full rounded-[20px] bg-brand text-white text-3xl font-extrabold tracking-[-0.04em] flex items-center justify-center">
+                  {initials(site.name)}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 pb-1">
+              <h1 className="text-[28px] md:text-[36px] leading-[1.05] font-extrabold tracking-[-0.04em] text-ink break-words">{site.name}</h1>
+              {site.address && (
+                <p className="text-sm text-ink-2 mt-1 flex items-start gap-1">
+                  <span aria-hidden className="material-symbols-outlined text-base text-brand">location_on</span>
+                  <span className="min-w-0">{site.address}</span>
+                </p>
+              )}
             </div>
           </div>
-          {photos.hero && (
-            // The site's hero picture (e.g. the exterior), set in Facilities.
-            // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-            <img src={`/api/site/${id}/photo?brand=hero&v=${photos.hero}`} alt={`Foto utama ${site.name}`}
-              className="w-full md:w-80 lg:w-96 aspect-[16/9] object-cover rounded-2xl border border-line shadow-card shrink-0" data-site-hero />
-          )}
-        </header>
+        </section>
 
-        {/* ── the numbers ─────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
-          <Stat
-            label="Keterisian"
-            value={`${occPct}%`}
-            hint={`${totals.sqm_occupied.toFixed(1)} dari ${totals.sqm_total.toFixed(1)} m²`}
-          />
-          <Stat label="Terisi" value={`${totals.occupied} unit`} hint={`${totals.vacant} kosong`} />
-          <Stat label="Member aktif" value={`${members.active}`} hint={`${members.inactive} nonaktif`} />
-          {totals.committed_monthly !== null && (
+        {/* ── hero + the numbers ──────────────────────────────────────── */}
+        <div className={`mb-8 grid gap-6 ${photos.hero ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-stretch" : ""}`}>
+          {photos.hero && (
+            <figure className="relative min-w-0 rounded-3xl overflow-hidden border border-line shadow-card bg-canvas aspect-[16/10] lg:aspect-auto lg:min-h-[320px]">
+              {/* The site's hero picture (e.g. the exterior). */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route */}
+              <img src={`/api/site/${id}/photo?brand=hero&v=${photos.hero}`} alt={`Foto utama ${site.name}`}
+                className="absolute inset-0 w-full h-full object-cover" data-site-hero />
+              <figcaption className="absolute left-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-white/95 shadow-sm px-3 py-1.5 text-xs font-semibold text-ink-2">
+                <span aria-hidden className="material-symbols-outlined text-sm text-brand">photo_camera</span>
+                Foto utama
+              </figcaption>
+            </figure>
+          )}
+          <div className={`grid gap-4 content-start ${photos.hero ? "grid-cols-2 xl:grid-cols-3" : "grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"}`}>
             <Stat
-              label="Sewa terikat"
-              value={`${rupiah(totals.committed_monthly)}/bln`}
-              hint="Dari kontrak yang berjalan, bukan price list"
+              label="Keterisian"
+              value={`${occPct}%`}
+              hint={`${totals.sqm_occupied.toFixed(1)} dari ${totals.sqm_total.toFixed(1)} m²`}
             />
-          )}
-          {instalments && (
-            <>
+            <Stat label="Terisi" value={`${totals.occupied} unit`} hint={`${totals.vacant} kosong`} />
+            <Stat label="Member aktif" value={`${members.active}`} hint={`${members.inactive} nonaktif`} />
+            {totals.committed_monthly !== null && (
               <Stat
-                label="Tagihan belum dibayar"
-                value={rupiah(instalments.outstanding_total)}
-                hint={instalments.overdue.length > 0 ? `${instalments.overdue.length} lewat jatuh tempo` : "Tidak ada yang lewat tempo"}
-                tone={instalments.overdue.length > 0 ? "alert" : undefined}
+                label="Sewa terikat"
+                value={`${rupiah(totals.committed_monthly)}/bln`}
+                hint="Dari kontrak yang berjalan, bukan price list"
               />
-              <Stat label="Sudah diterima" value={rupiah(instalments.paid_total)} hint="Total termin lunas" />
-            </>
-          )}
+            )}
+            {instalments && (
+              <>
+                <Stat
+                  label="Tagihan belum dibayar"
+                  value={rupiah(instalments.outstanding_total)}
+                  hint={instalments.overdue.length > 0 ? `${instalments.overdue.length} lewat jatuh tempo` : "Tidak ada yang lewat tempo"}
+                  tone={instalments.overdue.length > 0 ? "alert" : undefined}
+                />
+                <Stat label="Sudah diterima" value={rupiah(instalments.paid_total)} hint="Total termin lunas" />
+              </>
+            )}
+          </div>
         </div>
 
         {/* ── shortcuts ───────────────────────────────────────────────── */}
@@ -241,6 +288,12 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
       </main>
     </div>
   );
+}
+
+/** Two letters for a site without a logo: "Co&co Bandung" → "CB". */
+function initials(name: string) {
+  const words = name.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : words[0]?.[1] ?? "")).toUpperCase() || "·";
 }
 
 function Th({ children, className = "" }: { children: React.ReactNode; className?: string }) {
