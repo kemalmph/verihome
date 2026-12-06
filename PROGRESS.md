@@ -4,7 +4,8 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (kode QR formulir pendaftaran — **PR #43**,
+Terakhir diperbarui: 2026-12-06 (pratinjau formulir sebelum disimpan — belum
+di-PR, lihat "Sesi 6 Des 2026 (lanjutan)"; sebelumnya kode QR formulir — **PR #43**,
 lihat "Sesi 6 Des 2026"; System Reference versi 45) · sebelumnya 2026-12-05, branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
 massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
@@ -16,6 +17,28 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan, permintaan owner) — pratinjau formulir sebelum disimpan
+
+Permintaan owner: saat membuat formulir, draft-nya bisa dilihat sebelum
+disimpan.
+
+- Pembuat formulir (tab Formulir, buat/ubah) kini punya panel **Pratinjau**
+  "Belum disimpan" di sebelahnya (layar lebar, ≥ xl) atau di bawahnya
+  (layar sempit), yang ikut berubah saat mengetik: judul, pengantar,
+  status (dibuka/ditutup), pertanyaan tambahan dan pilihannya.
+- Pratinjau memakai komponen yang sama dengan halaman publik `/daftar/[token]`
+  (`SignupCard`/`SignupForm`, dipindah ke
+  `src/components/member-forms/SignupForm.tsx`), jadi tampilannya tidak bisa
+  menyimpang. Dalam mode `preview` tombol Kirim hanya menjalankan pemeriksaan
+  isian browser dan menulis "tidak dikirim"; tanpa honeypot; tidak memanggil
+  server. Panel berada di luar `<form>` pembuat (form tidak boleh bersarang).
+- Tanpa migration, tanpa action baru.
+- Tes: `test-member-forms-and-statements` 61/0 (+5: judul, pertanyaan dan
+  pilihan draft tampil, tanpa honeypot, coba kirim → "tidak dikirim", tidak
+  ada formulir tersimpan), `test-site-isolation` 2058/0.
+- System Reference **tidak** diubah; bagian terdampak bila owner mau: §21
+  *Signup forms and the approval queue* (butir "The form").
 
 ### Sesi 6 Des 2026 (permintaan owner) — kode QR formulir pendaftaran untuk resepsionis — PR #43
 

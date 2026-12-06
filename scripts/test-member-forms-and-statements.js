@@ -78,6 +78,19 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.getByLabel("Pertanyaan 2", { exact: true }).fill("Paket diminati");
     await p.getByLabel("Jenis pertanyaan 2").selectOption("select");
     await p.getByLabel("Pilihan pertanyaan 2").fill("Hot desk\nDedicated desk");
+    // The live preview: the unsaved draft as a visitor sees it, sending nothing.
+    const pv = p.locator("[data-form-preview]");
+    check(await pv.getByRole("heading", { name: `Daftar ${RUN}` }).count() === 1, "preview shows the unsaved title");
+    check(await pv.getByLabel(/Nomor KTP/).count() === 1 && await pv.getByLabel(/Paket diminati/).locator("option").count() === 3,
+      "preview shows the draft questions and the choice's options");
+    check(await pv.locator('input[name="website"]').count() === 0, "preview has no honeypot");
+    await pv.locator('input[name="name"]').fill("Coba Pratinjau");
+    await pv.locator('input[name="email"]').fill(`pv-${RUN}@test.invalid`);
+    await pv.getByLabel(/Nomor KTP/).fill("123");
+    await pv.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await pv.locator("[data-preview-sent]").waitFor({ timeout: 5000 }).catch(() => {});
+    check(await pv.locator("[data-preview-sent]").count() === 1, "trying the preview says nothing was sent");
+    check(Number((await one("select count(*) from site_member_forms where site_id=$1", [site.id])).count) === 0, "the preview saved no form");
     await p.getByRole("button", { name: "Simpan formulir" }).click();
     await p.waitForTimeout(1500);
     form = await one("select * from site_member_forms where site_id=$1", [site.id]);

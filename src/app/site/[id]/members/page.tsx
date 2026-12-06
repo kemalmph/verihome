@@ -140,7 +140,7 @@ export default async function MembersPage({ params, searchParams }: {
           <GroupsTab siteId={site.id} base={base} groups={groups} canEdit={can("site.members")} />
         ) : (
           <>
-            <FormsPanel siteId={site.id} forms={forms} canEdit={can("site.members")} />
+            <FormsPanel siteId={site.id} siteName={site.name} forms={forms} canEdit={can("site.members")} />
             <ApplicationsPanel siteId={site.id} siteSlug={site.slug} rows={applications} canEdit={can("site.members")} />
           </>
         )}
