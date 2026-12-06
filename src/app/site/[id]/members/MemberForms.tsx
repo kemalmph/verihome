@@ -129,18 +129,28 @@ export function MemberTable({ siteSlug, members, canEdit = false }: { siteSlug: 
           <table className="w-full min-w-max text-sm">
             <thead className="text-left">
               <tr className="border-b border-line">
-                <Th>Member</Th><Th>Grup / perusahaan</Th><Th>Bergabung</Th><Th>Unit disewa</Th><Th>Membership</Th><Th>Berlaku sampai</Th><Th>Status</Th><Th><span className="sr-only">Aksi</span></Th>
+                <Th>Member</Th><Th>Team / perusahaan</Th><Th>Bergabung</Th><Th>Unit disewa</Th><Th>Membership</Th><Th>Berlaku sampai</Th><Th>Status</Th><Th><span className="sr-only">Aksi</span></Th>
               </tr>
             </thead>
             <tbody>
               {shown.map((m) => (
                 <tr key={m.id} className="border-b border-line last:border-0 hover:bg-cream-2" data-member-row={m.email ?? ""}>
                   <td className="px-4 py-3">
-                    <Link href={`/site/${siteSlug}/members/${m.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
-                      {m.name ?? m.email ?? "—"}
-                    </Link>
-                    <div className="text-xs text-ink-3">
-                      {[m.email, m.phone].filter(Boolean).join(" · ")}
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 shrink-0 rounded-full bg-canvas border border-line overflow-hidden flex items-center justify-center" data-member-avatar>
+                        {m.has_photo
+                          // eslint-disable-next-line @next/next/no-img-element -- private, access-checked photo
+                          ? <img src={`/api/site/${siteSlug}/member-photo?member=${m.id}`} alt="" loading="lazy" className="w-full h-full object-cover" />
+                          : <span aria-hidden className="material-symbols-outlined text-xl text-ink-3">person</span>}
+                      </div>
+                      <div>
+                        <Link href={`/site/${siteSlug}/members/${m.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
+                          {m.name ?? m.email ?? "—"}
+                        </Link>
+                        <div className="text-xs text-ink-3">
+                          {[m.username ? `@${m.username}` : null, m.email, m.phone].filter(Boolean).join(" · ")}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-ink-2">
@@ -225,13 +235,28 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
   const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+
+  async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file) return;
+    try {
+      const blob = await compressPhoto(file);
+      if (photo) URL.revokeObjectURL(photo.url);
+      setPhoto({ blob, url: URL.createObjectURL(blob) });
+    } catch (err) { setError(err instanceof Error ? err.message : "Foto tidak bisa diproses."); }
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(""); setBusy(true);
-    const res = await addSiteMember(siteId, new FormData(e.currentTarget));
+    const fd = new FormData(e.currentTarget);
+    if (photo) fd.set("photo", photo.blob, "foto.jpg");
+    const res = await addSiteMember(siteId, fd);
     setBusy(false);
     if ("error" in res) { setError(res.error ?? "Gagal menyimpan."); return; }
+    if (res.note) alert(res.note);
     router.push(`/site/${siteSlug}/members/${res.id}${res.created ? "?baru=akun" : "?baru=1"}`);
   }
 
@@ -248,19 +273,39 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
       <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Member baru</h2>
       <p className="text-sm text-ink-3 mb-5 max-w-2xl">
         Setiap member adalah akun Cosystem. Kalau email ini sudah punya akun, akun itu
-        yang dijadikan member; kalau belum, akun baru dibuat tanpa kata sandi dan tanpa
-        email terkirim — orangnya bisa masuk nanti lewat &ldquo;lupa kata sandi&rdquo; di alamat itu.
+        yang dijadikan member (password-nya tidak diubah); kalau belum, akun baru dibuat —
+        dengan username dan password di bawah bila diisi, sehingga member bisa langsung masuk.
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="sm:col-span-2 flex items-center gap-4" data-new-member-photo>
+          <div className="w-16 h-16 shrink-0 rounded-full bg-canvas border border-line overflow-hidden flex items-center justify-center">
+            {photo
+              // eslint-disable-next-line @next/next/no-img-element -- a local blob preview
+              ? <img src={photo.url} alt="Pratinjau foto member" className="w-full h-full object-cover" />
+              : <span aria-hidden className="material-symbols-outlined text-3xl text-ink-3">person</span>}
+          </div>
+          <label className={`${smallBtn} cursor-pointer`}>
+            {photo ? "Ganti foto" : "Foto profil"}
+            <input type="file" accept="image/*" onChange={pickPhoto} className="sr-only" aria-label="Foto profil member" />
+          </label>
+          {photo && <button type="button" className={smallBtn} onClick={() => { URL.revokeObjectURL(photo.url); setPhoto(null); }}>Hapus</button>}
+        </div>
         <Field label="Nama lengkap">
           <input name="name" required autoFocus className={inputCls} placeholder="Budi Santoso" />
         </Field>
         <Field label="Email" hint="Dipakai untuk masuk ke Cosystem">
           <input name="email" type="email" required className={inputCls} placeholder="budi@contoh.id" />
         </Field>
-        <Field label="Telepon / WhatsApp">
+        <Field label="Telepon">
           <input name="phone" className={inputCls} placeholder="0812-…" />
+        </Field>
+        <Field label="Username" hint="Opsional — untuk masuk selain email. Huruf kecil, angka, titik, garis bawah.">
+          <input name="username" className={inputCls} placeholder="budi.santoso" autoCapitalize="none" spellCheck={false}
+            pattern="@?[A-Za-z][A-Za-z0-9_.]{2,29}" maxLength={31} autoComplete="off" />
+        </Field>
+        <Field label="Password" hint="Opsional, minimal 8 karakter — hanya untuk akun baru">
+          <input name="password" type="password" minLength={8} maxLength={72} className={inputCls} autoComplete="new-password" />
         </Field>
         <Field label="Perusahaan yang ditagih" hint="Opsional — kalau iuran dibayar perusahaan">
           <input name="company_name" className={inputCls} placeholder="PT Contoh Nusantara" />
@@ -382,7 +427,12 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
       <Field label="Email" hint="Alamat masuk akun — tidak diubah dari sini">
         <input value={member.email ?? ""} disabled readOnly className={`${inputCls} bg-canvas text-ink-3`} />
       </Field>
-      <Field label="Telepon / WhatsApp">
+      <Field label="Username" hint="Untuk masuk selain email. Huruf kecil, angka, titik, garis bawah.">
+        <input name="username" defaultValue={member.username ? member.username : ""} maxLength={31}
+          pattern="@?[A-Za-z][A-Za-z0-9_.]{2,29}" autoCapitalize="none" spellCheck={false}
+          disabled={ro} className={inputCls} data-member-username />
+      </Field>
+      <Field label="Telepon">
         <input name="phone" defaultValue={member.phone ?? ""} disabled={ro} className={inputCls} />
       </Field>
       <Field label="Perusahaan yang ditagih">
@@ -425,9 +475,9 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
           )}
         </div>
       </Field>
-      <Field label="Grup / perusahaan" hint="Membership grup dikelola dari halaman grup">
+      <Field label="Team / perusahaan" hint="Membership team dikelola dari halaman team">
         <select name="group_id" defaultValue={member.group?.id ?? ""} disabled={ro} className={inputCls}>
-          <option value="">— tidak dalam grup —</option>
+          <option value="">— tidak dalam team —</option>
           {member.group && !groups.some((g) => g.id === member.group!.id) && (
             <option value={member.group.id}>{member.group.name} (diarsipkan)</option>
           )}

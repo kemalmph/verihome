@@ -23,10 +23,11 @@ export function AutoStatementToggle({ siteId, initial }: { siteId: string; initi
         <input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)}
           className="accent-brand mt-1" name="folio_statement_auto" />
         <span>
-          <span className="block text-sm font-semibold text-ink">Kirim tagihan otomatis lewat email tiap bulan</span>
+          <span className="block text-sm font-semibold text-ink">Kirim tagihan dan pengingat otomatis (email & Telegram)</span>
           <span className="block text-xs text-ink-3">
-            Tiap awal bulan, setiap folio yang masih terutang dikirimi tagihannya (bulan lalu sampai hari ini) ke email
-            member, atau email PIC untuk grup. Sekali per folio per bulan. Kirim manual dan WhatsApp ada di halaman
+            Tiap awal bulan (tgl 1–7), setiap folio yang masih terutang dikirimi tagihannya (bulan lalu sampai hari ini) ke email
+            member, atau email PIC untuk team; tgl 15–21 yang masih terutang dikirimi pengingat. Member yang menghubungkan
+            Telegram juga menerimanya dari bot. Sekali per folio per bulan per kanal. Kirim manual ada di halaman
             tagihan tiap folio.
           </span>
         </span>

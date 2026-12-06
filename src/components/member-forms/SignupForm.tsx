@@ -88,6 +88,7 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
     if (preview) { setTried(true); return; }
     setError(""); setBusy(true);
     const fd = new FormData(e.currentTarget);
+    if (fd.get("password") !== fd.get("password_confirm")) { setBusy(false); setError("Konfirmasi password tidak sama."); return; }
     if (photo) fd.set("photo", photo.blob, "foto.jpg");
     const res = await submitMemberApplication(token, fd);
     setBusy(false);
@@ -111,7 +112,28 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
         <Field label="Nama panggilan" required><input name="nickname" required maxLength={100} autoComplete="nickname" className={flow.field} /></Field>
       </div>
       <Field label="Email" required><input name="email" type="email" required maxLength={320} autoComplete="email" className={flow.field} /></Field>
-      <Field label="Nomor WhatsApp"><input name="phone" type="tel" maxLength={40} autoComplete="tel" placeholder="0812…" className={flow.field} /></Field>
+      <Field label="Nomor telepon"><input name="phone" type="tel" maxLength={40} autoComplete="tel" placeholder="0812…" className={flow.field} /></Field>
+      {/* Sign-in (owner, 6 Dec 2026): a username and a password for the
+          account made when the site accepts this application. */}
+      <fieldset className="rounded-2xl border border-line bg-canvas/50 p-4 space-y-4" data-account-fields>
+        <legend className="px-1 text-xs font-bold uppercase tracking-[0.08em] text-ink-2">Akun untuk masuk</legend>
+        <Field label="Username" required hint="3–30 huruf kecil, angka, titik atau garis bawah; diawali huruf. Bisa dipakai masuk selain email.">
+          <input name="username" required minLength={3} maxLength={30} pattern="@?[A-Za-z][A-Za-z0-9_.]{2,29}"
+            autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            placeholder="mis. budi.santoso" className={flow.field} />
+        </Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Password" required hint="Minimal 8 karakter.">
+            <input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className={flow.field} />
+          </Field>
+          <Field label="Ulangi password" required>
+            <input name="password_confirm" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className={flow.field} />
+          </Field>
+        </div>
+        <p className="text-xs text-ink-3">
+          Akun aktif setelah pendaftaran diterima {siteName}. Kalau email Anda sudah terdaftar di Cosystem, password lama tetap berlaku.
+        </p>
+      </fieldset>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="Tahun lahir" required>
           <input name="birth_year" type="number" inputMode="numeric" required min={1900} max={thisYear} step={1}
@@ -130,7 +152,7 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
         <Field label="Profesi"><input name="profession" maxLength={200} className={flow.field} /></Field>
       </div>
       {groups.length > 0 && (
-        <Field label="Grup" hint={`Grup atau perusahaan yang sudah terdaftar di ${siteName}.`}>
+        <Field label="Team" hint={`Team atau perusahaan yang sudah terdaftar di ${siteName}.`}>
           <select name="group_id" defaultValue="" className={flow.field}>
             <option value="">— tidak ada / belum terdaftar —</option>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -205,12 +227,23 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
 }
 
 /** The white card of the public page: site, title, intro, then the form. */
-export function SignupCard({ token, siteName, title, intro, fields, groups, telegramBot, open, preview = false }: {
+export function SignupCard({ token, siteName, title, intro, fields, groups, telegramBot, open, preview = false, logoUrl = null, headerUrl = null }: {
   token: string; siteName: string; title: string; intro: string | null; fields: FormField[];
   groups?: SignupGroup[]; telegramBot?: string | null; open: boolean; preview?: boolean;
+  /** The site's own logo and header photo (20261209090000), when it has them. */
+  logoUrl?: string | null; headerUrl?: string | null;
 }) {
   return (
-    <section className="bg-white rounded-3xl border border-line shadow-card p-6 md:p-8">
+    <section className="bg-white rounded-3xl border border-line shadow-card overflow-hidden">
+      {headerUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+        <img src={headerUrl} alt={`Foto ${siteName}`} className="w-full h-40 md:h-52 object-cover" data-site-header />
+      )}
+      <div className="p-6 md:p-8">
+      {logoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+        <img src={logoUrl} alt={`Logo ${siteName}`} className={`h-14 w-14 rounded-2xl object-contain bg-white border border-line mb-3 ${headerUrl ? "-mt-14 relative shadow-card" : ""}`} data-site-logo />
+      )}
       <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-brand-ink">{siteName}</p>
       <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-ink mt-1">{title}</h1>
       {intro && <p className="text-sm text-ink-2 mt-2 whitespace-pre-line">{intro}</p>}
@@ -221,6 +254,7 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
           Formulir ini sudah ditutup. Hubungi {siteName} untuk mendaftar.
         </p>
       )}
+      </div>
     </section>
   );
 }

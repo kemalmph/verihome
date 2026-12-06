@@ -9,6 +9,7 @@ import {
 } from "@/lib/actions/member-form-actions";
 import { FIELD_TYPES, FIELD_TYPE_LABEL, MAX_FIELDS, type FieldType, type FormField } from "@/lib/coworking/member-forms";
 import { flow } from "@/components/checkout/styles";
+import { telegramShareUrl } from "@/lib/telegram/share";
 import { pill } from "@/components/brand/styles";
 import { SignupCard } from "@/components/member-forms/SignupForm";
 
@@ -110,7 +111,7 @@ function FormBuilder({ siteId, siteName, groups, telegramBot, form, onDone }: {
       <div className="mt-6">
         <p className="text-sm font-semibold text-ink">Data standar</p>
         <p className="text-xs text-ink-3">
-          Selalu ada di formulir: nama lengkap, nama panggilan, email dan tahun lahir (wajib), WhatsApp, jenis kelamin, perusahaan, profesi, grup (pilihan dari grup aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, akun Telegram, foto profil. Masuk ke data member saat diterima.
+          Selalu ada di formulir: nama lengkap, nama panggilan, email, tahun lahir, username dan password untuk masuk (wajib), telepon, jenis kelamin, perusahaan, profesi, team (pilihan dari team aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, akun Telegram, foto profil. Masuk ke data member saat diterima.
         </p>
       </div>
 
@@ -201,7 +202,7 @@ export function FormsPanel({ siteId, siteName, groups, telegramBot = null, forms
       {msg && <div className="px-5"><Note kind="ok" text={msg} /></div>}
       {forms.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-ink-3 max-w-lg mx-auto">
-          Belum ada formulir. Buat satu, lalu bagikan tautannya (WhatsApp, Instagram, atau QR di meja depan):
+          Belum ada formulir. Buat satu, lalu bagikan tautannya (Telegram, Instagram, atau QR di meja depan):
           calon member mengisi datanya sendiri, dan pendaftarannya masuk ke antrean di bawah untuk diterima.
         </p>
       ) : (
@@ -225,6 +226,10 @@ export function FormsPanel({ siteId, siteName, groups, telegramBot = null, forms
                 <button type="button" className={smallBtn} onClick={() => copy(f)}>{copied === f.id ? "Tersalin" : "Salin tautan"}</button>
                 <a href={`/daftar/${f.public_token}`} target="_blank" rel="noreferrer" className={smallBtn}>Buka</a>
                 <a href={`/site/${siteId}/members/formulir/${f.id}/qr`} className={smallBtn} data-form-qr>Kode QR</a>
+                {/* Invite through Telegram: Telegram opens with the link and a
+                    message; the staff pick the chat or group to send it to. */}
+                <a href={telegramShareUrl(origin ? link(f) : `/daftar/${f.public_token}`, `Daftar jadi member ${siteName}: isi formulir "${f.title}" di tautan ini.`)}
+                  target="_blank" rel="noreferrer" className={smallBtn} data-form-telegram>Bagikan ke Telegram</a>
               </div>
             </li>
           ))}
@@ -251,9 +256,10 @@ export function ApplicationsPanel({ siteId, siteSlug, rows, canEdit }: {
     const res = await approveApplication(siteId, r.id);
     setBusy("");
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
-    setMsg({ kind: "ok", text: res.already
+    setMsg({ kind: "ok", text: (res.already
       ? `${r.name} sudah menjadi member; pendaftarannya dikaitkan ke profilnya.`
-      : `${r.name} diterima sebagai member${res.created_account ? " (akun Cosystem baru dibuat)" : ""}.` });
+      : `${r.name} diterima sebagai member${res.created_account ? " (akun Cosystem baru dibuat)" : ""}.`)
+      + (res.note ? ` ${res.note}` : "") });
     startTransition(() => router.refresh());
   }
   async function reject(r: ApplicationRow) {
@@ -289,7 +295,8 @@ export function ApplicationsPanel({ siteId, siteSlug, rows, canEdit }: {
                   <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
                     {([
                       ["Tahun lahir", r.birth_year ? String(r.birth_year) : null],
-                      ["Grup", r.group_name],
+                      ["Username", r.username ? `@${r.username}` : null],
+                      ["Team", r.group_name],
                       ["Perusahaan", r.company_name], ["Profesi", r.profession],
                       ["Jenis kelamin", r.gender ? GENDER[r.gender] : null],
                       ["Media sosial", r.social_media],

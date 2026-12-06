@@ -54,7 +54,16 @@ export async function readPhoto(v: FormDataEntryValue | null):
 }
 
 export async function storePhoto(siteId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
-  const key = `member-photos/${siteId}/${randomUUID()}.${photo.ext}`;
+  return storeImage("member-photos", siteId, photo);
+}
+
+/**
+ * Any site image in the private bucket under `<prefix>/<site>/` — member
+ * photos, and (20261209090000) site logos, headers, unit and facility
+ * photos and floor plans under "site-photos".
+ */
+export async function storeImage(prefix: "member-photos" | "site-photos", siteId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
+  const key = `${prefix}/${siteId}/${randomUUID()}.${photo.ext}`;
   if (local()) {
     const p = localPath(key);
     await mkdir(path.dirname(p), { recursive: true });

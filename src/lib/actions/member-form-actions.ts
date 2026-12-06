@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
-import { findOrCreateMemberUser } from "@/lib/coworking/member-user";
+import { claimUsername, findOrCreateMemberUser } from "@/lib/coworking/member-user";
+import { parseUsername } from "@/lib/auth/username";
+import bcrypt from "bcryptjs";
 import { parseBirthYear, parseFields, parseTelegram, readAnswers, type Answer, type FormField } from "@/lib/coworking/member-forms";
 import { discardPhoto, readPhoto, storePhoto } from "@/lib/coworking/member-photos";
 import { verifyTelegramLogin } from "@/lib/telegram/login";
@@ -62,6 +64,8 @@ export interface ApplicationRow {
   group_name: string | null;
   social_media: string | null;
   telegram: string | null;
+  /** The sign-in username they chose (the password is never shown, only its hash is kept). */
+  username: string | null;
   /** Connected through the Telegram button: the id was checked with the bot token. */
   telegram_verified: boolean;
   /** A photo was sent; it is read through the member-photo route. */
@@ -90,7 +94,7 @@ export async function listMemberForms(siteId: string): Promise<MemberFormRow[]> 
   }));
 }
 
-const APP_COLS = "id, form_id, name, email, phone, company_name, gender, profession, nickname, birth_year, group_id, social_media, telegram, telegram_id, photo_key, answers, status, site_member_id, review_note, reviewed_at, created_at, site_member_forms(title), site_member_groups(name)";
+const APP_COLS = "id, form_id, name, email, phone, company_name, gender, profession, nickname, birth_year, group_id, social_media, telegram, telegram_id, photo_key, username, answers, status, site_member_id, review_note, reviewed_at, created_at, site_member_forms(title), site_member_groups(name)";
 function appRow(a: Record<string, unknown>): ApplicationRow {
   const one = <T,>(v: unknown) => (Array.isArray(v) ? v[0] : v) as T | null;
   const f = one<{ title: string }>(a.site_member_forms);
@@ -182,8 +186,18 @@ export async function approveApplication(siteId: string, applicationId: string) 
     if (!app) return { error: "Not found." };
     if (app.status !== "pending") return { error: "Pendaftaran ini sudah diproses." };
 
-    const who = await findOrCreateMemberUser(admin, { name: app.name, email: app.email, phone: app.phone });
+    const who = await findOrCreateMemberUser(admin, {
+      name: app.name, email: app.email, phone: app.phone, passwordHash: app.password_hash,
+    });
     if ("error" in who) return { error: who.error };
+    // The username they chose, if their account has none and it is still free.
+    let usernameNote: string | null = null;
+    if (app.username) {
+      const u = await claimUsername(admin, who.userId, app.username as string);
+      if (!u.ok) usernameNote = `Username tidak dipasang: ${u.error}`;
+    }
+    const passwordNote = app.password_hash && !who.created
+      ? "Email ini sudah punya akun Cosystem: password lamanya tetap berlaku." : null;
 
     const { data: existing } = await admin.from("site_members")
       .select("id, company_name, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, group_id")
@@ -232,13 +246,16 @@ export async function approveApplication(siteId: string, applicationId: string) 
     }
 
     const { data: done, error: ue } = await admin.from("site_member_applications").update({
-      status: "approved", site_member_id: memberId,
+      status: "approved", site_member_id: memberId, password_hash: null,
       reviewed_by: access.actor.userId, reviewed_at: new Date().toISOString(),
     }).eq("id", applicationId).eq("status", "pending").select("id");
     if (ue) return { error: ue.message };
     if (!done?.length) return { error: "Pendaftaran ini sudah diproses." };
     revalidatePath(`/site/${siteId}/members`);
-    return { success: true as const, member_id: memberId, already, created_account: who.created };
+    return {
+      success: true as const, member_id: memberId, already, created_account: who.created,
+      note: [usernameNote, passwordNote].filter(Boolean).join(" ") || null,
+    };
   });
 }
 
@@ -252,7 +269,7 @@ export async function rejectApplication(siteId: string, applicationId: string, n
     if (!app) return { error: "Not found." };
     if (app.status !== "pending") return { error: "Pendaftaran ini sudah diproses." };
     const { error } = await admin.from("site_member_applications").update({
-      status: "rejected", review_note: (note ?? "").trim().slice(0, 500) || null,
+      status: "rejected", password_hash: null, review_note: (note ?? "").trim().slice(0, 500) || null,
       reviewed_by: access.actor.userId, reviewed_at: new Date().toISOString(),
     }).eq("id", applicationId).eq("status", "pending");
     if (error) return { error: error.message };
@@ -268,16 +285,17 @@ export async function publicMemberForm(token: string) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const admin = createAdminClient();
   const { data: f } = await admin.from("site_member_forms")
-    .select("id, site_id, title, intro, status, fields, sites(name, address, status)")
+    .select("id, site_id, title, intro, status, fields, sites(name, address, status, logo_key, header_key, hero_key)")
     .eq("public_token", token).maybeSingle();
   if (!f) return null;
-  const site = (Array.isArray(f.sites) ? f.sites[0] : f.sites) as { name: string; address: string | null; status: string } | null;
+  const site = (Array.isArray(f.sites) ? f.sites[0] : f.sites) as
+    { name: string; address: string | null; status: string; logo_key: string | null; header_key: string | null; hero_key: string | null } | null;
   if (!site) return null;
   return {
     title: f.title as string, intro: f.intro as string | null,
     open: f.status === "open" && site.status !== "closed",
     fields: (f.fields ?? []) as FormField[],
-    site: { name: site.name, address: site.address },
+    site: { name: site.name, address: site.address, hasLogo: !!site.logo_key, hasHeader: !!site.header_key, hasHero: !!site.hero_key },
     groups: await signupGroups(f.site_id as string),
   };
 }
@@ -328,7 +346,7 @@ export async function submitMemberApplication(token: string, fd: FormData) {
   const groupId = txt(fd, "group_id", 40);
   if (groupId) {
     const groups = await signupGroups(form.site_id as string);
-    if (!groups.some((x) => x.id === groupId)) return { error: "Grup tidak dikenal. Pilih dari daftar." };
+    if (!groups.some((x) => x.id === groupId)) return { error: "Team tidak dikenal. Pilih dari daftar." };
   }
   // Telegram: a connection from the button (checked here with the bot
   // token) wins over a typed username.
@@ -343,6 +361,24 @@ export async function submitMemberApplication(token: string, fd: FormData) {
     const typed = parseTelegram(txt(fd, "telegram", 100));
     if (typed && typeof typed === "object") return { error: typed.error };
     telegram = typed;
+  }
+  // Username and password for signing in (owner, 6 Dec 2026). The password
+  // is hashed here and only the hash is kept, until approval hands it to
+  // the auth service.
+  const username = parseUsername(txt(fd, "username", 40));
+  if (!username) return { error: "Username harus diisi." };
+  if (typeof username === "object") return { error: username.error };
+  const password = String(fd.get("password") ?? "");
+  if (password.length < 8) return { error: "Password minimal 8 karakter." };
+  if (password.length > 72) return { error: "Password maksimal 72 karakter." };
+  if (fd.has("password_confirm") && String(fd.get("password_confirm")) !== password) {
+    return { error: "Konfirmasi password tidak sama." };
+  }
+  {
+    const { data: owner } = await admin.from("users").select("email").eq("username", username).maybeSingle();
+    if (owner && String(owner.email ?? "").toLowerCase() !== email) {
+      return { error: `Username @${username} sudah dipakai. Pilih yang lain.` };
+    }
   }
   const photo = await readPhoto(fd.get("photo"));
   if (photo && "error" in photo) return { error: photo.error };
@@ -366,6 +402,7 @@ export async function submitMemberApplication(token: string, fd: FormData) {
     name, email, phone,
     company_name: txt(fd, "company_name", 200), gender, profession: txt(fd, "profession", 200),
     nickname, birth_year: by, group_id: groupId, social_media: txt(fd, "social_media", 200), telegram, telegram_id: telegramId, photo_key: photoKey,
+    username, password_hash: await bcrypt.hash(password, 10),
     answers: read.answers,
   });
   if (error) {

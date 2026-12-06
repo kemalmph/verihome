@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { Resend } from "resend";
+import { deliverEmail as deliver } from "@/lib/email/deliver";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildStatement, loadFolio, type FolioHolder, type FolioStatement } from "@/lib/coworking/folio-read";
+import { sendTelegramMessage, tgEsc } from "@/lib/telegram/bot";
+import { telegramShareUrl } from "@/lib/telegram/share";
 
 /**
  * Sending folio statements (20261207100000, owner 5 Dec 2026).
@@ -9,9 +11,18 @@ import { buildStatement, loadFolio, type FolioHolder, type FolioStatement } from
  *   email      sent through Resend, automatically once a month (cron) or from
  *              the statement page. Recorded as 'sent' or 'failed' with the
  *              reason — never 'sent' when nothing went out.
- *   whatsapp   no WhatsApp API is connected: the staff get a wa.me link with
- *              the message filled in and send it themselves. Recorded as
- *              'prepared'.
+ *   telegram   (20261209090000, owner 6 Dec 2026, replacing WhatsApp) sent
+ *              by the bot when the member connected their Telegram with the
+ *              login button (verified telegram_id) — automatically with the
+ *              monthly email, or from the statement page. Otherwise (a team,
+ *              or a member who only typed a username) the staff get a
+ *              t.me/share link with the message filled in and send it
+ *              themselves: recorded as 'prepared'.
+ *   whatsapp   no longer offered; old rows stay as history.
+ *
+ * Purpose 'statement' is the statement itself; 'reminder' is the payment
+ * reminder sent mid-month to folios still owing (cron step
+ * send-folio-reminders).
  *
  * Both carry a link to /tagihan/<token>, the statement as a page the member
  * can open without an account. The token is 32 random bytes; it opens one
@@ -42,11 +53,14 @@ export async function statementContact(siteId: string, holder: FolioHolder) {
   const admin = createAdminClient();
   if (holder.kind === "member") {
     const { data: m } = await admin.from("site_members")
-      .select("id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+      .select("id, telegram, telegram_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
       .eq("id", holder.id).eq("site_id", siteId).maybeSingle();
     if (!m) return null;
     const u = (Array.isArray(m.users) ? m.users[0] : m.users) as { name: string | null; email: string | null; phone_whatsapp: string | null } | null;
-    return { name: u?.name ?? u?.email ?? "Member", email: u?.email ?? null, phone: u?.phone_whatsapp ?? null };
+    return {
+      name: u?.name ?? u?.email ?? "Member", email: u?.email ?? null, phone: u?.phone_whatsapp ?? null,
+      telegram: (m.telegram as string | null) ?? null, telegramId: (m.telegram_id as number | null) ?? null,
+    };
   }
   const { data: g } = await admin.from("site_member_groups")
     .select("name, billing_name, contact_name, contact_email, contact_phone")
@@ -56,38 +70,44 @@ export async function statementContact(siteId: string, holder: FolioHolder) {
     name: (g.contact_name as string | null) ?? (g.billing_name as string | null) ?? (g.name as string),
     email: (g.contact_email as string | null) ?? null,
     phone: (g.contact_phone as string | null) ?? null,
+    telegram: null as string | null, telegramId: null as number | null,
   };
-}
-
-/** Indonesian numbers to the international form wa.me wants: 0812… → 62812…. Null when it is not a phone number. */
-export function waNumber(phone: string | null): string | null {
-  if (!phone) return null;
-  let d = phone.replace(/[^\d+]/g, "");
-  if (d.startsWith("+")) d = d.slice(1);
-  if (d.startsWith("0")) d = `62${d.slice(1)}`;
-  else if (d.startsWith("8")) d = `62${d}`;
-  d = d.replace(/\D/g, "");
-  return d.length >= 9 && d.length <= 15 ? d : null;
 }
 
 function billedTo(st: FolioStatement) {
   return st.folio.holder.kind === "group" && st.folio.sub ? st.folio.sub : st.folio.name;
 }
 
-export function whatsappText(siteName: string, st: FolioStatement, link: string) {
+export type Purpose = "statement" | "reminder";
+
+/** The bot's message (HTML parse mode). */
+export function telegramText(siteName: string, st: FolioStatement, link: string, purpose: Purpose = "statement") {
   return [
-    `Halo ${billedTo(st)},`,
+    `Halo ${tgEsc(billedTo(st))},`,
     "",
-    `Berikut tagihan folio Anda di ${siteName} untuk periode ${tgl(st.from)} – ${tgl(st.to)}.`,
-    `Saldo yang harus dibayar: *${rp(st.closing)}*.`,
+    purpose === "reminder"
+      ? `<b>Pengingat pembayaran</b> — tagihan folio Anda di ${tgEsc(siteName)} masih belum lunas.`
+      : `Berikut tagihan folio Anda di ${tgEsc(siteName)} untuk periode ${tgl(st.from)} – ${tgl(st.to)}.`,
+    `Saldo yang harus dibayar: <b>${rp(st.closing)}</b>.`,
     "",
-    `Rincian tagihan: ${link}`,
+    `Rincian tagihan: ${tgEsc(link)}`,
     "",
-    "Terima kasih.",
+    purpose === "reminder" ? "Abaikan pesan ini bila sudah membayar. Terima kasih." : "Terima kasih.",
   ].join("\n");
 }
 
-export function statementEmail(site: { name: string; address: string | null }, st: FolioStatement, link: string) {
+/** The same message as plain text, for a share link the staff send by hand. */
+export function telegramShareText(siteName: string, st: FolioStatement, purpose: Purpose = "statement") {
+  return [
+    `Halo ${billedTo(st)},`,
+    purpose === "reminder"
+      ? `Pengingat: tagihan folio Anda di ${siteName} masih belum lunas.`
+      : `Berikut tagihan folio Anda di ${siteName} untuk periode ${tgl(st.from)} – ${tgl(st.to)}.`,
+    `Saldo yang harus dibayar: ${rp(st.closing)}. Rincian di tautan ini.`,
+  ].join("\n");
+}
+
+export function statementEmail(site: { name: string; address: string | null }, st: FolioStatement, link: string, purpose: Purpose = "statement") {
   const to = billedTo(st);
   const rows = st.lines.map((l) =>
     `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">${esc(tgl(l.date))}</td>` +
@@ -98,6 +118,7 @@ export function statementEmail(site: { name: string; address: string | null }, s
 <p style="font-size:18px;font-weight:bold;margin:0">${esc(site.name)}</p>
 ${site.address ? `<p style="color:#666;font-size:13px;margin:2px 0 16px">${esc(site.address)}</p>` : ""}
 <p>Kepada ${esc(to)},</p>
+${purpose === "reminder" ? `<p><b>Pengingat pembayaran:</b> tagihan di bawah ini masih belum lunas. Abaikan email ini bila sudah membayar.</p>` : ""}
 <p>Berikut tagihan folio Anda untuk periode <b>${esc(tgl(st.from))} – ${esc(tgl(st.to))}</b>.</p>
 <table style="border-collapse:collapse;width:100%;font-size:14px">
 <tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(tgl(st.from))}</td><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>Saldo awal</b></td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">${rp(st.opening)}</td></tr>
@@ -116,32 +137,8 @@ ${rows || `<tr><td colspan="3" style="padding:10px 8px;color:#666;text-align:cen
     `Saldo akhir — harus dibayar: ${rp(st.closing)}`, "",
     `Rincian: ${link}`,
   ].join("\n");
-  return { subject: `Tagihan ${site.name} — ${tgl(st.to)}: ${rp(st.closing)}`, html, text };
-}
-
-/**
- * Deliver one email. EMAIL_DELIVERY=log (local tests only) records it as sent
- * without calling Resend; otherwise a missing RESEND_API_KEY is a failure,
- * not a silent success.
- */
-async function deliver(to: string, mail: { subject: string; html: string; text: string }) {
-  if (process.env.EMAIL_DELIVERY === "log") {
-    console.log(`[email:log] to=${to} subject=${mail.subject}`);
-    return { ok: true as const, id: "log" };
-  }
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return { ok: false as const, error: "Email belum dikonfigurasi (RESEND_API_KEY belum diset)." };
-  try {
-    const resend = new Resend(key);
-    const { data, error } = await resend.emails.send({
-      from: process.env.BILLING_EMAIL_FROM ?? "Cosystem <onboarding@resend.dev>",
-      to, subject: mail.subject, html: mail.html, text: mail.text,
-    });
-    if (error) return { ok: false as const, error: error.message };
-    return { ok: true as const, id: data?.id ?? null };
-  } catch (e) {
-    return { ok: false as const, error: (e as Error).message };
-  }
+  const subject = `Tagihan ${site.name} — ${tgl(st.to)}: ${rp(st.closing)}`;
+  return { subject: purpose === "reminder" ? `Pengingat: ${subject}` : subject, html, text };
 }
 
 export interface SendInput {
@@ -152,11 +149,12 @@ export interface SendInput {
   trigger: "auto" | "manual";
   /** First day of the month, for an automatic send. */
   periodMonth?: string | null;
+  purpose?: Purpose;
   actor?: string | null;
 }
 
 export type SendOutcome =
-  | { ok: true; status: "sent" | "prepared"; id: string; recipient: string; link: string; amount: number; waUrl?: string }
+  | { ok: true; status: "sent" | "prepared"; id: string; recipient: string; link: string; amount: number; shareUrl?: string }
   | { ok: false; error: string; id?: string; skipped?: boolean };
 
 async function prepare(input: SendInput) {
@@ -168,12 +166,12 @@ async function prepare(input: SendInput) {
   return { site: site as { name: string; address: string | null }, st: buildStatement(folio, input.from, input.to), contact };
 }
 
-function sendRow(input: SendInput, channel: "email" | "whatsapp", recipient: string, amount: number, status: string) {
+function sendRow(input: SendInput, channel: "email" | "telegram", recipient: string, amount: number, status: string) {
   return {
     site_id: input.siteId,
     site_member_id: input.holder.kind === "member" ? input.holder.id : null,
     group_id: input.holder.kind === "group" ? input.holder.id : null,
-    channel, trigger: input.trigger, period_month: input.periodMonth ?? null,
+    channel, purpose: input.purpose ?? "statement", trigger: input.trigger, period_month: input.periodMonth ?? null,
     period_from: input.from, period_to: input.to,
     recipient, amount, token: newStatementToken(),
     expires_at: new Date(Date.now() + STATEMENT_LINK_DAYS * 86_400_000).toISOString(),
@@ -186,7 +184,7 @@ export async function emailStatement(input: SendInput): Promise<SendOutcome> {
   const p = await prepare(input);
   if (!p) return { ok: false, error: "Not found." };
   if (!p.contact.email) {
-    return { ok: false, error: input.holder.kind === "group" ? "Grup ini belum punya email PIC." : "Member ini belum punya email.", skipped: true };
+    return { ok: false, error: input.holder.kind === "group" ? "Team ini belum punya email PIC." : "Member ini belum punya email.", skipped: true };
   }
   const admin = createAdminClient();
   // Claim first: an automatic send for this folio and month that is already
@@ -198,7 +196,7 @@ export async function emailStatement(input: SendInput): Promise<SendOutcome> {
     return { ok: false, error: error.message };
   }
   const link = statementUrl(row.token);
-  const res = await deliver(p.contact.email, statementEmail(p.site, p.st, link));
+  const res = await deliver(p.contact.email, statementEmail(p.site, p.st, link, input.purpose));
   await admin.from("folio_statement_sends").update(res.ok
     ? { status: "sent", provider_id: res.id }
     : { status: "failed", error: res.error }).eq("id", rec.id);
@@ -206,20 +204,54 @@ export async function emailStatement(input: SendInput): Promise<SendOutcome> {
   return { ok: true, status: "sent", id: rec.id, recipient: p.contact.email, link, amount: p.st.closing };
 }
 
-/** A WhatsApp message to send by hand: recorded as prepared, with its wa.me link. */
-export async function prepareWhatsappStatement(input: SendInput): Promise<SendOutcome> {
+/**
+ * Send one folio's statement (or reminder) by the bot, and record it. Only
+ * to a member who connected Telegram with the login button; anyone else is
+ * "skipped" — use prepareTelegramShare instead.
+ */
+export async function telegramStatement(input: SendInput): Promise<SendOutcome> {
   const p = await prepare(input);
   if (!p) return { ok: false, error: "Not found." };
-  const wa = waNumber(p.contact.phone);
-  if (!wa) {
-    return { ok: false, error: input.holder.kind === "group" ? "Grup ini belum punya nomor telepon PIC yang valid." : "Member ini belum punya nomor WhatsApp yang valid." };
+  if (!p.contact.telegramId) {
+    return {
+      ok: false, skipped: true,
+      error: input.holder.kind === "group"
+        ? "Team dikirimi lewat tautan Telegram, bukan bot."
+        : "Member ini belum menghubungkan akun Telegram-nya.",
+    };
   }
-  const row = sendRow({ ...input, trigger: "manual", periodMonth: null }, "whatsapp", `+${wa}`, p.st.closing, "prepared");
+  const admin = createAdminClient();
+  const recipient = p.contact.telegram ? `@${p.contact.telegram}` : `Telegram ${p.contact.telegramId}`;
+  const row = sendRow(input, "telegram", recipient, p.st.closing, "sending");
+  const { data: rec, error } = await admin.from("folio_statement_sends").insert(row).select("id").single();
+  if (error) {
+    if (error.code === "23505") return { ok: false, error: "Sudah dikirim bulan ini.", skipped: true };
+    return { ok: false, error: error.message };
+  }
+  const link = statementUrl(row.token);
+  const res = await sendTelegramMessage(p.contact.telegramId, telegramText(p.site.name, p.st, link, input.purpose));
+  await admin.from("folio_statement_sends").update(res.ok
+    ? { status: "sent", provider_id: res.id }
+    : { status: "failed", error: res.error }).eq("id", rec.id);
+  if (!res.ok) return { ok: false, error: res.error, id: rec.id };
+  return { ok: true, status: "sent", id: rec.id, recipient, link, amount: p.st.closing };
+}
+
+/**
+ * A Telegram share link with the statement filled in, for the staff to send
+ * by hand to whoever they choose (a team's PIC, a member without a
+ * connected account). Recorded as 'prepared'.
+ */
+export async function prepareTelegramShare(input: SendInput): Promise<SendOutcome> {
+  const p = await prepare(input);
+  if (!p) return { ok: false, error: "Not found." };
+  const recipient = p.contact.telegram ? `@${p.contact.telegram}` : `${p.contact.name} (dibagikan)`;
+  const row = sendRow({ ...input, trigger: "manual", periodMonth: null }, "telegram", recipient, p.st.closing, "prepared");
   const { data: rec, error } = await createAdminClient().from("folio_statement_sends").insert(row).select("id").single();
   if (error) return { ok: false, error: error.message };
   const link = statementUrl(row.token);
-  const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent(whatsappText(p.site.name, p.st, link))}`;
-  return { ok: true, status: "prepared", id: rec.id, recipient: `+${wa}`, link, amount: p.st.closing, waUrl };
+  const shareUrl = telegramShareUrl(link, telegramShareText(p.site.name, p.st, input.purpose));
+  return { ok: true, status: "prepared", id: rec.id, recipient, link, amount: p.st.closing, shareUrl };
 }
 
 /** Previous month's first day → today: what a monthly statement covers. */

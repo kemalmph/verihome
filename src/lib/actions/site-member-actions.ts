@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
-import { findOrCreateMemberUser } from "@/lib/coworking/member-user";
+import { claimUsername, findOrCreateMemberUser } from "@/lib/coworking/member-user";
+import { parseUsername } from "@/lib/auth/username";
 import { parseBirthYear, parseTelegram } from "@/lib/coworking/member-forms";
 import { discardPhoto, readPhoto, storePhoto } from "@/lib/coworking/member-photos";
 
@@ -45,6 +46,8 @@ export interface SiteMemberRow {
   name: string | null;
   email: string | null;
   phone: string | null;
+  /** Sign-in username of the account, if it has one. */
+  username: string | null;
   company_name: string | null;
   notes: string | null;
   gender: "male" | "female" | null;
@@ -86,7 +89,7 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
 
   const { data: members } = await admin
     .from("site_members")
-    .select("id, user_id, status, company_name, notes, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+    .select("id, user_id, status, company_name, notes, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp, username)")
     .eq("site_id", siteId);
 
   const { data: groups } = await admin
@@ -143,7 +146,7 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
 
   const rows: SiteMemberRow[] = (members ?? []).map((sm) => {
     const u = (Array.isArray(sm.users) ? sm.users[0] : sm.users) as
-      { name: string | null; email: string | null; phone_whatsapp: string | null } | null;
+      { name: string | null; email: string | null; phone_whatsapp: string | null; username: string | null } | null;
     const list = [...(byMember.get(sm.id) ?? [])].sort((a, b) =>
       (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) ||
       String(b.ends_on).localeCompare(String(a.ends_on)));
@@ -154,6 +157,7 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
       name: u?.name ?? null,
       email: u?.email ?? null,
       phone: u?.phone_whatsapp ?? null,
+      username: u?.username ?? null,
       company_name: sm.company_name,
       notes: sm.notes,
       gender: (sm.gender as "male" | "female" | null) ?? null,
@@ -238,9 +242,34 @@ export async function addSiteMember(siteId: string, fd: FormData) {
     const joined_on = txt(fd, "joined_on") ?? jakartaToday();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(joined_on)) return { error: "Tanggal bergabung tidak valid." };
 
-    const who = await findOrCreateMemberUser(admin, { name, email, phone });
+    // Username and password (owner, 6 Dec 2026): optional; the password only
+    // ever sets a NEW account's — an existing person's sign-in is theirs.
+    const username = parseUsername(txt(fd, "username"));
+    if (username && typeof username === "object") return { error: username.error };
+    const password = String(fd.get("password") ?? "");
+    if (password && password.length < 8) return { error: "Password minimal 8 karakter." };
+    if (password.length > 72) return { error: "Password maksimal 72 karakter." };
+    if (username) {
+      const { data: holder } = await admin.from("users").select("email").eq("username", username).maybeSingle();
+      if (holder && String(holder.email ?? "").toLowerCase() !== email) return { error: `Username @${username} sudah dipakai akun lain.` };
+    }
+    const photo = await readPhoto(fd.get("photo"));
+    if (photo && "error" in photo) return { error: photo.error };
+
+    const who = await findOrCreateMemberUser(admin, { name, email, phone, password: password || null });
     if ("error" in who) return { error: who.error };
     const { userId, created } = who;
+    const notes: string[] = [];
+    if (username) {
+      const u = await claimUsername(admin, userId, username);
+      if (!u.ok) notes.push(`Username tidak dipasang: ${u.error}`);
+    }
+    if (password && !created) notes.push("Email ini sudah punya akun: password-nya tidak diubah.");
+    let photoKey: string | null = null;
+    if (photo) {
+      try { photoKey = await storePhoto(siteId, photo); }
+      catch { notes.push("Foto gagal diunggah; tambahkan lagi dari profil."); }
+    }
 
     const { data: sm, error } = await admin
       .from("site_members")
@@ -251,6 +280,7 @@ export async function addSiteMember(siteId: string, fd: FormData) {
         notes: txt(fd, "notes"),
         gender: gender(fd),
         profession: txt(fd, "profession"),
+        photo_key: photoKey,
         joined_on,
         added_by: access.actor.userId,
       })
@@ -258,12 +288,13 @@ export async function addSiteMember(siteId: string, fd: FormData) {
       .single();
 
     if (error) {
+      if (photoKey) await discardPhoto(photoKey);
       if (error.code === "23505") return { error: "Orang ini sudah menjadi member di site ini." };
       return { error: error.message };
     }
 
     revalidatePath(`/site/${siteId}/members`);
-    return { success: true as const, id: sm.id as string, created };
+    return { success: true as const, id: sm.id as string, created, note: notes.join(" ") || null };
   });
 }
 
@@ -322,7 +353,7 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
           .from("site_member_groups").select("id, status").eq("id", gid).eq("site_id", siteId).maybeSingle();
         if (!g) return { error: "Not found." };
         const { data: cur } = await admin.from("site_members").select("group_id").eq("id", memberId).maybeSingle();
-        if (g.status !== "active" && cur?.group_id !== gid) return { error: "Grup itu diarsipkan." };
+        if (g.status !== "active" && cur?.group_id !== gid) return { error: "Team itu diarsipkan." };
       }
       groupPatch = { group_id: gid };
     }
@@ -365,6 +396,23 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
         await admin.from("users").update(patch).eq("id", sm.user_id);
       } else {
         note = "Nama dan telepon tidak diubah: akun ini juga staf atau pemilik, profilnya diatur di tempat lain.";
+      }
+    }
+    // Username (owner, 6 Dec 2026): like name and phone, only a plain
+    // member's, and only to one nobody else has.
+    if (fd.has("username")) {
+      const un = parseUsername(txt(fd, "username"));
+      if (un && typeof un === "object") return { error: un.error };
+      const { data: cur } = await admin.from("users").select("username").eq("id", sm.user_id).maybeSingle();
+      if ((cur?.username ?? null) !== un) {
+        if (!(await isPlainMember(sm.user_id as string))) {
+          note = [note, "Username tidak diubah: akun ini juga staf atau pemilik."].filter(Boolean).join(" ");
+        } else if (un) {
+          const u = await claimUsername(admin, sm.user_id as string, un, true);
+          if (!u.ok) return { error: u.error };
+        } else {
+          await admin.from("users").update({ username: null }).eq("id", sm.user_id);
+        }
       }
     }
 

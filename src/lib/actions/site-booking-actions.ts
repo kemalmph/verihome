@@ -106,7 +106,7 @@ async function resolveFolio(
   let folioGroup: string | null = null;
   if (folio === "group") {
     const { data: sm } = await admin.from("site_members").select("group_id").eq("id", folioMember).maybeSingle();
-    if (!sm?.group_id) return { error: "Member ini tidak tergabung dalam grup." };
+    if (!sm?.group_id) return { error: "Member ini tidak tergabung dalam team." };
     folioGroup = sm.group_id as string;
   }
   const { data: own } = await admin.from("sites").select("owner_id").eq("id", siteId).maybeSingle();

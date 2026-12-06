@@ -96,7 +96,7 @@ export async function getMemberGroup(siteId: string, groupId: string): Promise<M
 function groupFields(fd: FormData) {
   const name = txt(fd, "name");
   const email = txt(fd, "contact_email");
-  if (!name) return { error: "Nama grup harus diisi." } as const;
+  if (!name) return { error: "Nama team harus diisi." } as const;
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Email kontak tidak valid." } as const;
   return {
     fields: {
@@ -121,7 +121,7 @@ export async function createMemberGroup(siteId: string, fd: FormData) {
       .insert({ site_id: siteId, created_by: access.actor.userId, ...f.fields })
       .select("id").single();
     if (error) {
-      if (error.code === "23505") return { error: "Sudah ada grup dengan nama itu di site ini." };
+      if (error.code === "23505") return { error: "Sudah ada team dengan nama itu di site ini." };
       return { error: error.message };
     }
     revalidatePath(`/site/${siteId}/members`);
@@ -144,7 +144,7 @@ export async function updateMemberGroup(siteId: string, groupId: string, fd: For
       .eq("id", groupId).eq("site_id", siteId)
       .select("id");
     if (error) {
-      if (error.code === "23505") return { error: "Sudah ada grup dengan nama itu di site ini." };
+      if (error.code === "23505") return { error: "Sudah ada team dengan nama itu di site ini." };
       return { error: error.message };
     }
     if (!data?.length) return { error: "Not found." };
@@ -175,7 +175,7 @@ export async function setMembersGroup(siteId: string, groupId: string | null, me
     if (groupId !== null) {
       const g = await siteGroup(siteId, groupId);
       if (!g) return { error: "Not found." };
-      if (g.status !== "active") return { error: "Grup ini diarsipkan. Aktifkan lagi sebelum menambah member." };
+      if (g.status !== "active") return { error: "Team ini diarsipkan. Aktifkan lagi sebelum menambah member." };
     }
     const admin = createAdminClient();
     const { data, error } = await admin
@@ -196,7 +196,7 @@ async function chosenMembers(siteId: string, groupId: string, memberIds: string[
   const holders = await loadHolders(admin, siteId, memberIds);
   if (holders.length !== memberIds.length) return { error: "Not found." } as const;
   const outside = holders.filter((h) => h.group_id !== groupId);
-  if (outside.length) return { error: `Bukan anggota grup ini: ${outside.map(label).join(", ")}.` } as const;
+  if (outside.length) return { error: `Bukan anggota team ini: ${outside.map(label).join(", ")}.` } as const;
   const inactive = holders.filter((h) => h.status !== "active");
   if (inactive.length) return { error: `Member nonaktif tidak bisa dibuatkan membership: ${inactive.map(label).join(", ")}.` } as const;
   return { holders } as const;
@@ -212,7 +212,7 @@ export async function createGroupMemberships(siteId: string, groupId: string, fd
     await requireSiteAccess(siteId, "site.members");
     const g = await siteGroup(siteId, groupId);
     if (!g) return { error: "Not found." };
-    if (g.status !== "active") return { error: "Grup ini diarsipkan." };
+    if (g.status !== "active") return { error: "Team ini diarsipkan." };
 
     const memberIds = ids(fd, "member_id");
     if (memberIds.length === 0) return { error: "Pilih member yang dibuatkan membership." };
@@ -311,7 +311,7 @@ export async function chargeGroupMembershipsToFolio(siteId: string, groupId: str
     const { data: own } = await admin.from("memberships").select("id")
       .eq("site_id", siteId).eq("group_id", g.id).in("id", list);
     if ((own?.length ?? 0) !== list.length) return { error: "Not found." };
-    if (g.status !== "active") return { error: "Grup ini diarsipkan. Folionya tidak menerima tagihan baru." };
+    if (g.status !== "active") return { error: "Team ini diarsipkan. Folionya tidak menerima tagihan baru." };
     const blocked = await folioBlocked(siteId);
     if (blocked) return { error: blocked };
     const { data: n, error } = await admin.rpc("charge_group_memberships_to_folio", {
@@ -335,7 +335,7 @@ export async function renewGroupMemberships(siteId: string, groupId: string, mem
     await requireSiteAccess(siteId, "site.members");
     const g = await siteGroup(siteId, groupId);
     if (!g) return { error: "Not found." };
-    if (g.status !== "active") return { error: "Grup ini diarsipkan." };
+    if (g.status !== "active") return { error: "Team ini diarsipkan." };
     const list = [...new Set((memberIds ?? []).map(String).filter(looksLikeUuid))];
     if (list.length === 0) return { error: "Pilih member yang diperpanjang." };
     if (list.length > MAX_BATCH) return { error: `Paling banyak ${MAX_BATCH} member sekali proses.` };
@@ -356,7 +356,7 @@ export async function renewGroupMemberships(siteId: string, groupId: string, mem
 
     const without = chosen.holders.filter((h) => !latest.has(h.id));
     if (without.length) {
-      return { error: `Belum punya membership grup untuk diperpanjang: ${without.map(label).join(", ")}. Buat membership baru untuk mereka.` };
+      return { error: `Belum punya membership team untuk diperpanjang: ${without.map(label).join(", ")}. Buat membership baru untuk mereka.` };
     }
 
     const snaps = new Map<string, Awaited<ReturnType<typeof planSnapshot>>>();

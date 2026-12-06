@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireSiteAccess } from "@/lib/auth/site-access";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
+import { deliverEmail } from "@/lib/email/deliver";
+import { telegramShareUrl } from "@/lib/telegram/share";
 import {
   isSiteRole, manageableSiteRoles, SITE_ROLE_LABELS, type SiteRole,
 } from "@/lib/auth/site-permissions";
@@ -20,9 +22,8 @@ import {
  *     superstaff, and never the owner (who is not a site_staff row at all).
  * Global operate_all staff (admin_general) do not manage site staff.
  *
- * Delivery mirrors owner invites: email is not connected, so the action
- * returns a link and a prefilled WhatsApp link for the inviter to send. The
- * raw token is returned once and never stored — only its SHA-256 hash.
+ * Delivery: the action returns the link and a Telegram share link for the
+ * inviter to send, and emails the invite when asked. The raw token is returned once and never stored — only its SHA-256 hash.
  */
 
 const INVITE_DAYS = 7;
@@ -119,8 +120,11 @@ export async function listSiteStaff(siteId: string): Promise<{
 
 export interface StaffInviteResult {
   url: string;
-  whatsappUrl: string;
+  /** Opens Telegram with the invite filled in; the inviter picks the chat. */
+  telegramUrl: string;
   expiresAt: string;
+  /** The invite was emailed too ("sent"), or emailing failed with its reason. */
+  email: { status: "sent" } | { status: "failed"; error: string } | null;
 }
 
 /** Issue a single-use invite to one role on one site. */
@@ -160,13 +164,27 @@ export async function createSiteStaffInvite(siteId: string, fd: FormData):
     `Halo, Anda diundang sebagai ${SITE_ROLE_LABELS[role]} di ${site?.name ?? "site Cosystem"}. ` +
     `Masuk atau daftar dengan email ${email}, lalu buka tautan ini. ` +
     `Berlaku ${INVITE_DAYS} hari dan hanya dapat dipakai sekali: ${url}`;
-  // Email is not connected; the inviter sends this by hand. With a number the
-  // link opens that chat, without one WhatsApp asks whom to send it to.
-  const phone = String(fd.get("phone") ?? "").replace(/\D/g, "");
-  const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  // Owner, 6 Dec 2026: by email (when asked) and through Telegram — a share
+  // link the inviter sends to the person's chat. WhatsApp is no longer offered.
+  const telegramUrl = telegramShareUrl(url, message.replace(`: ${url}`, "."));
+  let emailed: StaffInviteResult["email"] = null;
+  if (fd.get("send_email") === "on" || fd.get("send_email") === "1") {
+    const siteName = site?.name ?? "site Cosystem";
+    const esc = (x: string) => x.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+    const res = await deliverEmail(email, {
+      subject: `Undangan staf ${siteName}`,
+      text: message,
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;max-width:560px">
+<p>Halo,</p><p>Anda diundang sebagai <b>${esc(SITE_ROLE_LABELS[role])}</b> di <b>${esc(siteName)}</b>.</p>
+<p>Masuk atau daftar dengan email <b>${esc(email)}</b>, lalu buka tautan di bawah. Berlaku ${INVITE_DAYS} hari dan hanya dapat dipakai sekali.</p>
+<p style="margin:20px 0"><a href="${esc(url)}" style="background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Terima undangan</a></p>
+<p style="color:#666;font-size:12px;word-break:break-all">${esc(url)}</p></div>`,
+    });
+    emailed = res.ok ? { status: "sent" } : { status: "failed", error: res.error };
+  }
 
   revalidatePath(`/site/${site?.slug ?? siteId}/staff`);
-  return { success: true, invite: { url, whatsappUrl, expiresAt } };
+  return { success: true, invite: { url, telegramUrl, expiresAt, email: emailed } };
 }
 
 /** Withdraw an invite that has not been used. Its site comes from the invite. */

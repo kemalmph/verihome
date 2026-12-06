@@ -80,11 +80,11 @@ export default async function SiteMemberPage({ params, searchParams }: {
             groups={groups.filter((g) => g.status === "active").map((g) => ({ id: g.id, name: g.name }))} />
           {member.group && (
             <p className="mt-4 text-sm text-ink-3">
-              Anggota grup{" "}
+              Anggota team{" "}
               <Link href={`${base}/grup/${member.group.id}`} className="font-semibold text-ink hover:text-brand-ink hover:underline">
                 {member.group.name}
               </Link>
-              {" "}— membership grup dibuat dan diperpanjang dari halaman grup.
+              {" "}— membership team dibuat dan diperpanjang dari halaman team.
             </p>
           )}
           {/* What they answered on the site's signup form (20261207090000). */}

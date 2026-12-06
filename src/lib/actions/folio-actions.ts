@@ -70,7 +70,7 @@ const explainFolio = (m: string) => {
     const rp = (x: string) => `Rp${Math.round(Number(x)).toLocaleString("id-ID")}`;
     return `Melebihi batas kredit folio (${rp(lim[2])}; sudah terpakai ${rp(lim[1])}).`;
   }
-  if (/folio_inactive/.test(m)) return "Folio ini tidak aktif (member nonaktif atau grup diarsipkan).";
+  if (/folio_inactive/.test(m)) return "Folio ini tidak aktif (member nonaktif atau team diarsipkan).";
   if (/folio_not_found/.test(m)) return "Not found.";
   if (/nothing_owed/.test(m)) return "Tidak ada tagihan yang sudah jatuh di folio ini.";
   const owed = m.match(/overpayment: ([\d.]+)/);

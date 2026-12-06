@@ -103,9 +103,11 @@ export function LoginForm({ next, reason, initialMode = "signin", googleEnabled 
           )}
 
           <div>
-            <label className={labelCls} htmlFor="email">{t("login.email")}</label>
-            <input id="email" name="email" type="email" required autoComplete="email"
-              placeholder="you@example.com" className={input} />
+            {/* Sign in: an email or a username (owner, 6 Dec 2026). */}
+            <label className={labelCls} htmlFor="email">{mode === "signin" ? t("login.emailOrUsername") : t("login.email")}</label>
+            <input id="email" name="email" type={mode === "signin" ? "text" : "email"} required
+              autoComplete={mode === "signin" ? "username" : "email"} autoCapitalize="none" spellCheck={false}
+              placeholder={mode === "signin" ? "you@example.com / username" : "you@example.com"} className={input} />
           </div>
 
           <div>

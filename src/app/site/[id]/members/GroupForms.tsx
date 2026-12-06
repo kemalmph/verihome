@@ -52,10 +52,10 @@ function Note({ kind, text }: { kind: "error" | "ok" | "warn"; text: string }) {
 function GroupFields({ group }: { group?: MemberGroupRow }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <Field label="Nama grup / perusahaan">
+      <Field label="Nama team / perusahaan">
         <input name="name" required defaultValue={group?.name} className={inputCls} placeholder="PT Kopi Nusantara" />
       </Field>
-      <Field label="Nama di tagihan" hint="Kosongkan bila sama dengan nama grup">
+      <Field label="Nama di tagihan" hint="Kosongkan bila sama dengan nama team">
         <input name="billing_name" defaultValue={group?.billing_name ?? ""} className={inputCls} />
       </Field>
       <Field label="Kontak (PIC)">
@@ -68,7 +68,7 @@ function GroupFields({ group }: { group?: MemberGroupRow }) {
         <input name="contact_email" type="email" defaultValue={group?.contact_email ?? ""} className={inputCls} />
       </Field>
       {group && (
-        <Field label="Status grup" hint="Diarsipkan: tidak bisa ditambah anggota atau dibuatkan membership">
+        <Field label="Status team" hint="Diarsipkan: tidak bisa ditambah anggota atau dibuatkan membership">
           <select name="status" defaultValue={group.status} className={inputCls}>
             <option value="active">Aktif</option>
             <option value="archived">Diarsipkan</option>
@@ -98,15 +98,15 @@ export function NewGroupForm({ siteId, base }: { siteId: string; base: string })
   }
 
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className={pill.primarySm}>Tambah grup</button>;
+    return <button type="button" onClick={() => setOpen(true)} className={pill.primarySm}>Tambah team</button>;
   }
   return (
     <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
-      <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">Grup baru</h2>
+      <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">Team baru</h2>
       <GroupFields />
       <Note kind="error" text={error} />
       <div className="flex gap-3 mt-6">
-        <button type="submit" disabled={busy} className={pill.primarySm}>{busy ? "Menyimpan…" : "Simpan grup"}</button>
+        <button type="submit" disabled={busy} className={pill.primarySm}>{busy ? "Menyimpan…" : "Simpan team"}</button>
         <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>Batal</button>
       </div>
     </form>
@@ -132,7 +132,7 @@ export function EditGroupForm({ siteId, group }: { siteId: string; group: Member
     <form onSubmit={onSubmit}>
       <GroupFields group={group} />
       {msg && <Note kind={msg.kind} text={msg.text} />}
-      <button type="submit" disabled={busy} className={`${pill.primarySm} mt-5`}>{busy ? "Menyimpan…" : "Simpan grup"}</button>
+      <button type="submit" disabled={busy} className={`${pill.primarySm} mt-5`}>{busy ? "Menyimpan…" : "Simpan team"}</button>
     </form>
   );
 }
@@ -182,12 +182,12 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
     done();
   }
   async function removeFromGroup() {
-    if (!confirm(`Keluarkan ${s.sel.length} member dari grup? Membership yang sudah ditagihkan ke grup tidak berubah.`)) return;
+    if (!confirm(`Keluarkan ${s.sel.length} member dari team? Membership yang sudah ditagihkan ke team tidak berubah.`)) return;
     setMsg(null); setBusy(true);
     const res = await setMembersGroup(siteId, null, s.sel);
     setBusy(false);
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
-    setMsg({ kind: "ok", text: `${res.moved} member dikeluarkan dari grup.` });
+    setMsg({ kind: "ok", text: `${res.moved} member dikeluarkan dari team.` });
     done();
   }
   async function createMany(e: React.FormEvent<HTMLFormElement>) {
@@ -199,8 +199,8 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
     setBusy(false);
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
     setMsg({ kind: "ok", text: res.on_folio
-      ? `${res.created} membership dibuat dan ditagihkan ke folio grup (aktif; tiap bulan diposting saat dijalani).`
-      : `${res.created} membership dibuat, ditagihkan ke grup (belum lunas).` });
+      ? `${res.created} membership dibuat dan ditagihkan ke folio team (aktif; tiap bulan diposting saat dijalani).`
+      : `${res.created} membership dibuat, ditagihkan ke team (belum lunas).` });
     done();
   }
 
@@ -213,7 +213,7 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
             <span className="text-xs text-ink-3 self-center mr-1">{s.sel.length} dipilih</span>
             <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={() => setMode(mode === "create" ? "none" : "create")}>Buat membership</button>
             <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={renew}>Perpanjang</button>
-            <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={removeFromGroup}>Keluarkan dari grup</button>
+            <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={removeFromGroup}>Keluarkan dari team</button>
           </div>
         )}
       </div>
@@ -224,7 +224,7 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
         <form onSubmit={createMany} className="m-5 border border-line rounded-2xl p-5 bg-cream-2">
           <h3 className="text-base font-bold text-ink mb-1">Membership untuk {s.sel.length} member</h3>
           <p className="text-xs text-ink-3 mb-4">
-            Satu membership per orang — kuota dan pemakaian tetap per orang — semuanya ditagihkan ke grup
+            Satu membership per orang — kuota dan pemakaian tetap per orang — semuanya ditagihkan ke team
             dan dibuat sekaligus (semua atau tidak sama sekali). Belum lunas sampai dicatat bagian keuangan.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -250,10 +250,10 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
               </select>
             </Field>
             <Field label="Pembayaran" className="sm:col-span-2"
-              hint="Folio grup: semua membership langsung aktif dan tiap bulannya masuk tagihan perusahaan (dicek ke batas kredit grup).">
+              hint="Folio team: semua membership langsung aktif dan tiap bulannya masuk tagihan perusahaan (dicek ke batas kredit team).">
               <select name="folio" defaultValue="" className={inputCls}>
                 <option value="">Bayar langsung (dicatat lunas oleh keuangan)</option>
-                <option value="group">Tagihkan ke folio grup (bayar belakangan)</option>
+                <option value="group">Tagihkan ke folio team (bayar belakangan)</option>
               </select>
             </Field>
             <Field label="Catatan" className="sm:col-span-2"><textarea name="notes" rows={2} className={areaCls} /></Field>
@@ -277,7 +277,7 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
                     <input type="checkbox" aria-label="Pilih semua anggota" checked={s.allOn} onChange={s.toggleAll} className="accent-brand" />
                   </th>
                 )}
-                {["Member", "Membership grup terakhir", "Periode", "Status"].map((h) => (
+                {["Member", "Membership team terakhir", "Periode", "Status"].map((h) => (
                   <th key={h} className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3">{h}</th>
                 ))}
               </tr>
@@ -332,7 +332,7 @@ export function AddToGroupPanel({ siteId, groupId, candidates }: {
     const res = await setMembersGroup(siteId, groupId, s.sel);
     setBusy(false);
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
-    setMsg({ kind: "ok", text: `${res.moved} member ditambahkan ke grup.` });
+    setMsg({ kind: "ok", text: `${res.moved} member ditambahkan ke team.` });
     s.clear();
     startTransition(() => router.refresh());
   }
@@ -340,18 +340,18 @@ export function AddToGroupPanel({ siteId, groupId, candidates }: {
   return (
     <details className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6" data-panel="add-to-group">
       <summary className="px-5 py-3 bg-canvas text-sm font-semibold text-ink cursor-pointer">
-        Tambah anggota ({candidates.length} member belum punya grup)
+        Tambah anggota ({candidates.length} member belum punya team)
       </summary>
       <div className="p-5">
         {candidates.length === 0 ? (
-          <p className="text-sm text-ink-3">Semua member aktif sudah masuk grup. Member baru ditambahkan dari tab Member.</p>
+          <p className="text-sm text-ink-3">Semua member aktif sudah masuk team. Member baru ditambahkan dari tab Member.</p>
         ) : (
           <>
             <div className="flex flex-col sm:flex-row gap-3 mb-3">
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau email…"
-                aria-label="Cari member untuk grup" className={`${inputCls} h-10 sm:max-w-sm`} />
+                aria-label="Cari member untuk team" className={`${inputCls} h-10 sm:max-w-sm`} />
               <button type="button" onClick={add} disabled={!s.sel.length || busy} className={pill.primarySm}>
-                {busy ? "Menambahkan…" : `Tambahkan ${s.sel.length || ""} ke grup`.replace("  ", " ")}
+                {busy ? "Menambahkan…" : `Tambahkan ${s.sel.length || ""} ke team`.replace("  ", " ")}
               </button>
             </div>
             <ul className="max-h-72 overflow-y-auto divide-y divide-line border border-line rounded-xl">
@@ -424,12 +424,12 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
   }
   async function toFolio() {
     const skipped = selected.length - selectedForFolio.length;
-    if (!confirm(`Tagihkan ${selectedForFolio.length} membership ke folio grup? Semua langsung aktif; tiap bulannya menjadi tagihan perusahaan.${skipped ? ` ${skipped} yang lunas, dibatalkan, atau sudah di folio tidak ikut.` : ""}`)) return;
+    if (!confirm(`Tagihkan ${selectedForFolio.length} membership ke folio team? Semua langsung aktif; tiap bulannya menjadi tagihan perusahaan.${skipped ? ` ${skipped} yang lunas, dibatalkan, atau sudah di folio tidak ikut.` : ""}`)) return;
     setMsg(null); setBusy(true);
     const res = await chargeGroupMembershipsToFolio(siteId, groupId, selectedForFolio.map((r) => r.id));
     setBusy(false);
     if ("error" in res) { setMsg({ kind: "error", text: res.error ?? "Gagal." }); return; }
-    setMsg({ kind: "ok", text: `${res.charged} membership ditagihkan ke folio grup.` });
+    setMsg({ kind: "ok", text: `${res.charged} membership ditagihkan ke folio team.` });
     s.clear(); startTransition(() => router.refresh());
   }
   async function settle() {
@@ -448,7 +448,7 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
   return (
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6" data-panel="group-memberships">
       <div className="px-5 py-3 bg-canvas flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-ink">Membership ditagihkan ke grup ({rows.length})</h2>
+        <h2 className="text-sm font-semibold text-ink">Membership ditagihkan ke team ({rows.length})</h2>
         {canSelect && rows.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             <span className="text-xs text-ink-3 self-center mr-1">{s.sel.length} dipilih</span>
@@ -456,7 +456,7 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
             {canStatus && <button type="button" className={smallBtn} disabled={!s.sel.length || busy} onClick={() => status("cancelled")}>Batalkan</button>}
             {canStatus && (
               <button type="button" className={smallBtn} disabled={!selectedForFolio.length || busy} onClick={toFolio}>
-                Tagihkan ke folio grup{selectedForFolio.length ? ` (${rupiah(folioTotal)})` : ""}
+                Tagihkan ke folio team{selectedForFolio.length ? ` (${rupiah(folioTotal)})` : ""}
               </button>
             )}
             {canBilling && (
@@ -472,7 +472,7 @@ export function GroupMembershipsPanel({ siteId, groupId, rows, canStatus, canBil
       </div>
       {msg && <div className="px-5"><Note kind={msg.kind} text={msg.text} /></div>}
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-3">Belum ada membership yang ditagihkan ke grup ini.</p>
+        <p className="px-5 py-8 text-center text-sm text-ink-3">Belum ada membership yang ditagihkan ke team ini.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-max text-sm">

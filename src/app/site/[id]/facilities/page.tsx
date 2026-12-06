@@ -8,6 +8,8 @@ import { SiteDetailForm } from "./SiteDetailForm";
 import { UnitManager } from "./UnitManager";
 import { AmenityManager } from "./AmenityManager";
 import { getAmenityAssignments } from "@/lib/actions/amenity-actions";
+import { listSitePhotos } from "@/lib/actions/site-photo-actions";
+import { SitePhotosManager } from "./SitePhotosManager";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +31,11 @@ export default async function FacilitiesPage({ params }: Props) {
   const id = access.siteId;
   const can = (p: Parameters<typeof hasSitePermission>[1]) => hasSitePermission(access.perms, p);
 
-  const [result, owners, amenities] = await Promise.all([
+  const [result, owners, amenities, photos] = await Promise.all([
     getSite(id),
     access.actor.isSuperadmin ? listOwnerOptions() : Promise.resolve(null),
     getAmenityAssignments(id),
+    listSitePhotos(id),
   ]);
   if (!result) notFound();
 
@@ -54,11 +57,24 @@ export default async function FacilitiesPage({ params }: Props) {
         </nav>
 
         <header className="mb-8">
-          <h1 className="text-3xl font-bold text-ink">Facilities</h1>
+          <h1 className="text-3xl font-bold text-ink flex items-center gap-3">
+            {photos.logo && (
+              // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+              <img src={`/api/site/${site.id}/photo?brand=logo&v=${photos.logo}`} alt={`Logo ${site.name}`}
+                className="h-10 w-10 rounded-xl object-contain bg-white border border-line" data-site-logo />
+            )}
+            Facilities
+          </h1>
           <p className="text-ink-2 mt-1">
             Data gedung, {units.length} unit · {lettable.length} tersedia · kapasitas {seats}, dan amenity.
           </p>
         </header>
+
+        {photos.header && (
+          // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+          <img src={`/api/site/${site.id}/photo?brand=header&v=${photos.header}`} alt={`Foto ${site.name}`}
+            className="w-full h-40 md:h-56 object-cover rounded-2xl border border-line mb-8" data-site-header />
+        )}
 
         <SiteDetailForm site={site} owners={owners} canEdit={can("site.settings")} />
 
@@ -66,6 +82,13 @@ export default async function FacilitiesPage({ params }: Props) {
           siteId={site.id} units={units}
           canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
           costs={can("site.units") ? await getUnitCosts(site.id) : {}}
+        />
+
+        <SitePhotosManager
+          siteId={site.id} photos={photos}
+          units={units.map((u) => ({ id: u.id, name: u.name }))}
+          amenities={amenities.all.filter((a) => amenities.site.includes(a.id)).map((a) => ({ id: a.id, label: a.label, icon: a.icon ?? null }))}
+          canSettings={can("site.settings")} canUnits={can("site.units")}
         />
 
         {(can("site.settings") || can("site.units")) && (

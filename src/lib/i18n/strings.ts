@@ -407,6 +407,7 @@ export const STRINGS = {
   "login.fullName":       { id: "Nama lengkap",     en: "Full name" },
   "login.fullNamePh":     { id: "Nama Anda",        en: "Your name" },
   "login.email":          { id: "Email",            en: "Email" },
+  "login.emailOrUsername": { id: "Email atau username", en: "Email or username" },
   "login.password":       { id: "Kata sandi",       en: "Password" },
   "login.passwordPh":     { id: "Minimal 8 karakter", en: "At least 8 characters" },
   "login.signingIn":      { id: "Sedang masuk…",    en: "Signing in…" },

@@ -3,6 +3,23 @@
 import { redirect } from "next/navigation";
 import { createClient } from "./server";
 import { defaultLanding } from "@/lib/nav/server";
+import { createAdminClient } from "./admin";
+import { USERNAME_RULE } from "@/lib/auth/username";
+
+/**
+ * What the person typed in the sign-in field — an email, or a username
+ * (owner, 6 Dec 2026) — as the email to sign in with. An unknown username
+ * gives the same answer as a wrong password, so the form does not tell
+ * anyone which usernames exist.
+ */
+async function loginEmail(identifier: string): Promise<string | null> {
+  const v = identifier.trim();
+  if (v.includes("@")) return v;
+  const u = v.replace(/^@/, "").toLowerCase();
+  if (!USERNAME_RULE.test(u)) return null;
+  const { data } = await createAdminClient().from("users").select("email").eq("username", u).maybeSingle();
+  return (data?.email as string | null) ?? null;
+}
 
 export async function signInWithGoogle(redirectTo = "/account") {
   const supabase = await createClient();
@@ -28,8 +45,9 @@ export async function signInWithGoogle(redirectTo = "/account") {
  * An explicit destination (a booking they were in the middle of) always wins.
  */
 export async function signInWithEmail(formData: FormData, redirectTo = "") {
-  const email = formData.get("email") as string;
+  const email = await loginEmail(String(formData.get("email") ?? ""));
   const password = formData.get("password") as string;
+  if (!email) return { error: "Invalid login credentials" };
   const supabase = await createClient();
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });

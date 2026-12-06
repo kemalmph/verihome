@@ -5,14 +5,18 @@ import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import type { FolioHolder } from "@/lib/coworking/folio-read";
-import { emailStatement, jakartaToday, prepareWhatsappStatement } from "@/lib/coworking/folio-statements";
+import { emailStatement, jakartaToday, prepareTelegramShare, telegramStatement } from "@/lib/coworking/folio-statements";
 
 /**
  * Sending folio statements from the app (20261207100000).
  *
  *   sendFolioStatementEmail       site.billing — email it now.
- *   prepareFolioStatementWhatsapp site.billing — a wa.me link with the message
- *                                 filled in; the staff press send.
+ *   sendFolioStatementTelegram    site.billing — by the bot, to a member who
+ *                                 connected Telegram (20261209090000).
+ *   prepareFolioStatementTelegramShare
+ *                                 site.billing — a t.me/share link with the
+ *                                 message filled in; the staff pick the chat.
+ *   (each takes purpose=reminder for a payment reminder instead)
  *   listStatementSends            site.billing or site.members — history.
  *   setFolioStatementAuto         site.billing — the monthly email on or off.
  *
@@ -31,7 +35,8 @@ function readInput(fd: FormData) {
   const to = String(fd.get("to") ?? "");
   const f = DATE.test(from) ? from : `${today.slice(0, 8)}01`;
   const t = DATE.test(to) && to >= f && to <= today ? to : today;
-  return { holder: { kind, id } as FolioHolder, from: f, to: t };
+  const purpose = fd.get("purpose") === "reminder" ? "reminder" as const : "statement" as const;
+  return { holder: { kind, id } as FolioHolder, from: f, to: t, purpose };
 }
 
 export async function sendFolioStatementEmail(siteId: string, fd: FormData) {
@@ -46,20 +51,33 @@ export async function sendFolioStatementEmail(siteId: string, fd: FormData) {
   });
 }
 
-export async function prepareFolioStatementWhatsapp(siteId: string, fd: FormData) {
+export async function sendFolioStatementTelegram(siteId: string, fd: FormData) {
   return siteGuard(async () => {
     const access = await requireSiteAccess(siteId, "site.billing");
     const input = readInput(fd);
     if (!input) return { error: "Not found." };
-    const res = await prepareWhatsappStatement({ siteId, ...input, trigger: "manual", actor: access.actor.userId });
+    const res = await telegramStatement({ siteId, ...input, trigger: "manual", actor: access.actor.userId });
+    revalidatePath(`/site/${siteId}/folio`);
+    if (!res.ok) return { error: res.error === "Not found." || ("skipped" in res && res.skipped) ? res.error : `Telegram tidak terkirim: ${res.error}` };
+    return { success: true as const, recipient: res.recipient };
+  });
+}
+
+export async function prepareFolioStatementTelegramShare(siteId: string, fd: FormData) {
+  return siteGuard(async () => {
+    const access = await requireSiteAccess(siteId, "site.billing");
+    const input = readInput(fd);
+    if (!input) return { error: "Not found." };
+    const res = await prepareTelegramShare({ siteId, ...input, trigger: "manual", actor: access.actor.userId });
     if (!res.ok) return { error: res.error };
-    return { success: true as const, url: res.waUrl!, recipient: res.recipient };
+    return { success: true as const, url: res.shareUrl!, recipient: res.recipient };
   });
 }
 
 export interface StatementSendRow {
   id: string;
-  channel: "email" | "whatsapp";
+  channel: "email" | "whatsapp" | "telegram";
+  purpose: "statement" | "reminder";
   trigger: "auto" | "manual";
   recipient: string;
   amount: number;
@@ -74,7 +92,7 @@ export async function listStatementSends(siteId: string, holder: FolioHolder): P
   await requireSiteAccess(siteId, ["site.billing", "site.members"]);
   if (!looksLikeUuid(holder.id)) return [];
   const { data } = await createAdminClient().from("folio_statement_sends")
-    .select("id, channel, trigger, recipient, amount, period_from, period_to, status, error, created_at")
+    .select("id, channel, purpose, trigger, recipient, amount, period_from, period_to, status, error, created_at")
     .eq("site_id", siteId).eq(holder.kind === "member" ? "site_member_id" : "group_id", holder.id)
     .order("created_at", { ascending: false }).limit(20);
   return (data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })) as StatementSendRow[];

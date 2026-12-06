@@ -196,6 +196,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.docContract = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'contract',$2,$3,'k.pdf','application/pdf',10) returning id", [S.res, `KONTRAK-${tag}-${RUN}`, `iso/${tag}/c-${RUN}`])).id;
     S.docInvoice = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'invoice',$2,$3,'i.pdf','application/pdf',10) returning id", [S.res, `INVOICE-${tag}-${RUN}`, `iso/${tag}/i-${RUN}`])).id;
     await q("insert into site_amenities(site_id, amenity_id) values ($1,$2)", [S.id, amen[0]]);
+    S.photo = (await one("insert into site_photos(site_id, kind, storage_key, caption) values ($1,'floor_plan',$2,'Lantai') returning id", [S.id, `site-photos/iso-${tag}-${RUN}.jpg`])).id;
     await q("insert into unit_amenities(unit_id, amenity_id) values ($1,$2)", [S.unit, amen[1]]);
     S.invite = (await one("insert into site_staff_invites(site_id, role, email, token_hash, expires_at) values ($1,'finance',$2,$3, now() + interval '1 day') returning id",
       [S.id, `open-${tag.toLowerCase()}-${RUN}@test.invalid`, crypto.randomBytes(16).toString("hex")])).id;
@@ -286,6 +287,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from items where site_id=$1 order by id", [B.id]),
       q("select * from coworking_documents where reservation_id=$1 or site_id=$2 order by id", [B.res, B.id]),
       q("select * from site_amenities where site_id=$1 order by amenity_id", [B.id]),
+      q("select * from site_photos where site_id=$1 order by id", [B.id]),
       q("select ua.* from unit_amenities ua join lettable_units u on u.id=ua.unit_id where u.site_id=$1 order by ua.unit_id, ua.amenity_id", [B.id]),
       q("select * from site_staff where site_id=$1 order by user_id, role", [B.id]),
       q("select * from site_staff_invites where site_id=$1 order by id", [B.id]),
@@ -429,7 +431,17 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["chargeGroupMembershipsToFolio(A, gA, memB)", "chargeGroupMembershipsToFolio", [A.id, A.group, [B.gmem]]],
     ["sendFolioStatementEmail(B, smB)", "sendFolioStatementEmail", [B.id, F({ holder_kind: "member", holder_id: B.sm })]],
     ["sendFolioStatementEmail(A, smB)", "sendFolioStatementEmail", [A.id, F({ holder_kind: "member", holder_id: B.sm })]],
-    ["prepareFolioStatementWhatsapp(A, gB)", "prepareFolioStatementWhatsapp", [A.id, F({ holder_kind: "group", holder_id: B.group })]],
+    ["prepareFolioStatementTelegramShare(A, gB)", "prepareFolioStatementTelegramShare", [A.id, F({ holder_kind: "group", holder_id: B.group })]],
+    ["sendFolioStatementTelegram(A, smB)", "sendFolioStatementTelegram", [A.id, F({ holder_kind: "member", holder_id: B.sm })]],
+    ["sendFolioStatementTelegram(B, smB)", "sendFolioStatementTelegram", [B.id, F({ holder_kind: "member", holder_id: B.sm })]],
+    // Site images (20261209090000).
+    ["listSitePhotos(B)", "listSitePhotos", [B.id]],
+    ["setSiteBrandImage(B, logo)", "setSiteBrandImage", [B.id, "logo", F({ remove: "1" })]],
+    ["addSitePhoto(B, floor plan)", "addSitePhoto", [B.id, F({ kind: "floor_plan" })]],
+    ["addSitePhoto(A, unit B)", "addSitePhoto", [A.id, F({ kind: "unit", unit_id: B.unit })]],
+    ["deleteSitePhoto(A, photoB)", "deleteSitePhoto", [A.id, B.photo]],
+    ["deleteSitePhoto(B, photoB)", "deleteSitePhoto", [B.id, B.photo]],
+    ["updateSitePhoto(A, photoB)", "updateSitePhoto", [A.id, B.photo, "HACK"]],
     ["listStatementSends(B, smB)", "listStatementSends", [B.id, { kind: "member", id: B.sm }]],
     ["setFolioStatementAuto(B)", "setFolioStatementAuto", [B.id, false]],
     ["inviteSiteStaffForm(B)", "inviteSiteStaffForm", [null, F({ site_id: B.id, role: "finance", email: `hack-${RUN}@test.invalid` })]],
@@ -469,7 +481,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
     `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
-    `/api/site/${B.slug}/member-photo?member=${B.sm}`, `/api/site/${A.slug}/member-photo?member=${B.sm}`];
+    `/api/site/${B.slug}/member-photo?member=${B.sm}`, `/api/site/${A.slug}/member-photo?member=${B.sm}`,
+    `/api/site/${B.slug}/photo?photo=${B.photo}`, `/api/site/${A.slug}/photo?photo=${B.photo}`, `/api/site/${B.slug}/photo?brand=logo`, `/api/site/${B.slug}/photo?brand=hero`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -571,7 +584,16 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["chargeGroupMembershipsToFolio", [A.id, A.group, []], ["site.members"]],
     // Site A has no email for its member: refused after the guard, nothing sent.
     ["listStatementSends", [A.id, { kind: "member", id: A.sm }], ["site.billing", "site.members"]],
-    ["prepareFolioStatementWhatsapp", [A.id, F({ holder_kind: "member", holder_id: A.sm })], ["site.billing"]],
+    ["prepareFolioStatementTelegramShare", [A.id, F({ holder_kind: "member", holder_id: A.sm })], ["site.billing"]],
+    // Site A's member has no connected Telegram: refused after the guard, nothing sent.
+    ["sendFolioStatementTelegram", [A.id, F({ holder_kind: "member", holder_id: A.sm })], ["site.billing"]],
+    ["listSitePhotos", [A.id], ["site.view"]],
+    // No file: refused after the guard ("Pilih gambar.").
+    ["setSiteBrandImage", [A.id, "header", F()], ["site.settings"]],
+    ["setSiteBrandImage", [A.id, "hero", F()], ["site.settings"]],
+    ["addSitePhoto", [A.id, F({ kind: "floor_plan" })], ["site.settings"]],
+    ["addSitePhoto", [A.id, F({ kind: "unit", unit_id: A.unit })], ["site.units"]],
+    ["updateSitePhoto", [A.id, A.photo, "Denah"], ["site.settings"]],
     ["createBundle", [A.id, F({ price: "1" })], ["site.catalog"]],
     ["setBundleStatus", [A.goodsBundle, "bogus"], ["site.catalog"]],
     ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],
