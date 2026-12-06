@@ -102,22 +102,21 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
 
         {/*
           Cover (owner, 6–7 Dec 2026): the site's header photo with its logo
-          in a circle centred on the edge (the same banner every site page
-          has), then the site's name, large — on the dashboard only. The hero
+          in a circle on the bottom-left edge and the site's name, large,
+          beside it — on the dashboard only; other pages centre the logo. The hero
           picture sits next to the numbers. Images are set in Back office →
           Foto & Denah; each has a quiet stand-in when it is missing.
         */}
         <SiteBanner siteId={id} name={site.name} brand={photos} size="dashboard"
-          addHref={canPhotos ? `/site/${site.slug}/photos` : undefined} missing={missing} />
-        <header className="mb-8 text-center">
+          addHref={canPhotos ? `/site/${site.slug}/photos` : undefined} missing={missing}>
           <h1 className="text-[28px] md:text-[36px] leading-[1.05] font-extrabold tracking-[-0.04em] text-ink break-words">{site.name}</h1>
           {site.address && (
-            <p className="text-sm text-ink-2 mt-1 inline-flex items-start gap-1">
+            <p className="text-sm text-ink-2 mt-1 flex items-start gap-1">
               <span aria-hidden className="material-symbols-outlined text-base text-brand">location_on</span>
               <span className="min-w-0">{site.address}</span>
             </p>
           )}
-        </header>
+        </SiteBanner>
 
         {/* ── hero + the numbers ──────────────────────────────────────── */}
         <div className={`mb-8 grid gap-6 ${photos.hero ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-stretch" : ""}`}>

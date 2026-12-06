@@ -137,7 +137,7 @@ export async function getSite(siteId: string) {
 
   const { data: site } = await admin
     .from("sites")
-    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes, payment_methods")
+    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes, payment_methods, email, social_media, contact")
     .eq("id", siteId)
     .maybeSingle();
 
@@ -253,6 +253,17 @@ export async function updateSite(fd: FormData): Promise<{ error?: string }> {
     return { error: "Isi jam buka dan jam tutup bersama-sama, atau kosongkan keduanya." };
   }
 
+  // Email, social media and contacts (20261210090000, owner 6 Dec 2026).
+  const email = optionalText(fd, "email")?.toLowerCase() ?? null;
+  if (email && (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
+    return { error: "Format email site tidak valid." };
+  }
+  const socialMedia = optionalText(fd, "social_media");
+  const contact = optionalText(fd, "contact");
+  if ((socialMedia?.length ?? 0) > 2000 || (contact?.length ?? 0) > 2000) {
+    return { error: "Media sosial dan kontak masing-masing maksimal 2000 karakter." };
+  }
+
   // Payment methods (20261205090000), only when the form carries the
   // checkboxes — another form posting here must not empty them.
   let paymentMethods: string[] | undefined;
@@ -275,6 +286,9 @@ export async function updateSite(fd: FormData): Promise<{ error?: string }> {
       opening_time: opening,
       closing_time: closing,
       notes: optionalText(fd, "notes"),
+      email,
+      social_media: socialMedia,
+      contact,
     })
     .eq("id", id);
 

@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { PoweredBy } from "@/components/brand/PoweredBy";
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
+import { initials } from "@/lib/coworking/initials";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function SignupFormQrPage({ params }: {
   const [{ data: form }, { data: site }] = await Promise.all([
     admin.from("site_member_forms").select("id, title, public_token, status")
       .eq("id", formId).eq("site_id", access.siteId).maybeSingle(),
-    admin.from("sites").select("name, slug").eq("id", access.siteId).single(),
+    admin.from("sites").select("id, name, slug, logo_key").eq("id", access.siteId).single(),
   ]);
   if (!form || !site) notFound();
 
@@ -74,12 +75,25 @@ export default async function SignupFormQrPage({ params }: {
         </p>
       )}
 
-      <article className="qr-poster print-sheet max-w-[210mm] mx-auto bg-white rounded-2xl shadow-card px-10 py-14 flex flex-col items-center text-center">
-        <p className="text-sm font-extrabold uppercase tracking-[0.12em] text-brand-ink">{site.name}</p>
-        <h1 className="mt-3 text-[40px] leading-[1.05] font-extrabold tracking-[-0.045em] text-ink">
+      <article className="qr-poster print-sheet max-w-[210mm] mx-auto bg-white rounded-2xl shadow-card px-10 py-12 flex flex-col items-center text-center">
+        {/* The site leads (owner, 6 Dec 2026): its logo, centred, then its name, large. */}
+        <div className="w-24 h-24 rounded-full bg-white border border-line overflow-hidden flex items-center justify-center" data-qr-logo>
+          {site.logo_key ? (
+            // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+            <img src={`/api/site/${site.id}/photo?brand=logo&v=${String(site.logo_key).slice(-12, -4)}`} alt={`Logo ${site.name}`}
+              className="w-full h-full object-contain p-2" data-site-logo />
+          ) : (
+            <span aria-hidden data-site-logo-placeholder
+              className="w-full h-full rounded-full bg-brand text-white text-4xl font-extrabold tracking-[-0.04em] flex items-center justify-center">
+              {initials(site.name)}
+            </span>
+          )}
+        </div>
+        <p className="mt-5 text-[44px] leading-[1.05] font-extrabold tracking-[-0.045em] text-ink" data-site-name>{site.name}</p>
+        <h1 className="mt-3 text-[28px] leading-[1.1] font-extrabold tracking-[-0.035em] text-brand-ink">
           Daftar jadi member
         </h1>
-        <p className="mt-3 text-lg text-ink-3">{form.title}</p>
+        <p className="mt-2 text-base text-ink-3">{form.title}</p>
 
         <div className="mt-10 w-full max-w-[110mm] aspect-square p-6 rounded-3xl border-2 border-ink" data-qr
           role="img" aria-label={`Kode QR ke ${url}`}

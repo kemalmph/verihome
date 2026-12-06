@@ -4,7 +4,13 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (Detail site pindah ke Dashboard, tempat
+Terakhir diperbarui: 2026-12-06 (email, akun media sosial dan kontak di
+Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya; logo
+di tengah + nama site besar di formulir publik dan poster QR — branch
+`claude/zen-hypatia-sjdjdc`, **PR #49**, migration `20261210090000` di
+produksi sebagai versi `20261206084620`, lihat "Sesi 6 Des 2026 (lanjutan
+11)"; System Reference versi 51)
+· sebelumnya (Detail site pindah ke Dashboard, tempat
 denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **PR #48**,
 lihat "Sesi 6 Des 2026 (lanjutan 10)"; tanpa migration; System Reference versi 50) · sebelumnya (banner site — foto header + logo bulat di
 tengah — di semua panel dan halaman detail; placeholder logo bulat — branch
@@ -31,6 +37,50 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 11, permintaan owner) — email, media sosial, kontak di Detail Site; logo — **PR #49**
+
+Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #48).
+
+- Migration **`20261210090000_site_contact_details.sql`**: `sites.email`
+  (CHECK format sederhana `x@y.z`, maks 254), `sites.social_media` dan
+  `sites.contact` (teks bebas, maks 2000). Nullable, tanpa backfill, tanpa
+  grant baru (sites tetap service_role).
+- Detail Site (Dashboard): baris Email (tautan `mailto:`), Akun media sosial
+  dan Kontak (lebar penuh, satu per baris); di form: input email, dua
+  textarea. `updateSite` memvalidasi email (diubah ke huruf kecil) dan
+  panjang teks; `getSite` membaca ketiganya.
+- Tes: `test-coworking-admin` mengisi ketiganya lewat form, membaca balik dari
+  DB, cek tampilan, dan bahwa DB menolak email tanpa format.
+- Migration **diterapkan ke produksi sebelum merge** lewat MCP
+  `apply_migration`, tercatat sebagai versi **`20261206084620`**
+  (`getSite` memilih kolom baru — kode tanpa migration akan membuat
+  Dashboard/Facilities gagal). Diverifikasi: 3 kolom nullable, 3 CHECK,
+  belum ada data, RLS `sites` tetap on tanpa policy; grant `anon`/
+  `authenticated` sama dengan kolom `sites` lain (bawaan Supabase, tak
+  menjangkau baris karena RLS). Pola email dites di Postgres produksi.
+  **Tidak diuji lokal** (Docker tidak tersedia). `tsc`, `eslint`,
+  `next build`, `check-migration-completeness` lulus; tes browser belum
+  dijalankan.
+- **PR #49** dibuat dan di-merge atas permintaan owner. System Reference
+  diperbarui atas permintaan owner → **versi 51**: masthead/footer (baris
+  skema), §2 (kolom `sites`), §21 (*The site menu*: Dashboard dan paragraf
+  banner; detail site; *Signup forms*: logo di formulir dan poster), footer.
+- **Dashboard saja** (permintaan susulan owner): logo di tepi **kiri-bawah**
+  cover dan nama site (+ alamat) di sebelah kanannya — `SiteBanner
+  size="dashboard"` menerima `children` (`data-site-cover-title`). Panel lain
+  tetap logo di tengah. Di ponsel nama turun ke bawah logo. Tes
+  member-forms: cek posisi logo dan judul (1280 px). §21 *The site menu*
+  (baris Dashboard, paragraf banner) perlu disesuaikan.
+- **Formulir pendaftaran publik & poster QR** (permintaan susulan owner):
+  logo site (bulat; inisial bila belum ada) **di tengah** — di formulir
+  menumpang tepi bawah foto header; nama site jadi besar (formulir 26–30 px,
+  poster 44 px); nama formulir sedikit lebih kecil (formulir `text-lg`;
+  poster: "Daftar jadi member" 40→28 px, judul formulir `text-base`). Poster:
+  logo 24×24 (Tailwind), padding `py-12`; dicek dengan render statis +
+  CSS hasil build: tetap **satu halaman A4** (~3,5 cm sisa). `initials()`
+  dipindah ke `src/lib/coworking/initials.ts` (dipakai banner, formulir,
+  poster). Tes member-forms: logo & nama site di poster dan formulir publik.
 
 ### Sesi 6 Des 2026 (lanjutan 10, permintaan owner) — Detail site di Dashboard, denah di Facilities — **PR #48**
 

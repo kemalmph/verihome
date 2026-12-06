@@ -20,6 +20,10 @@ interface Site {
   notes: string | null;
   /** Accepted payment methods (20261205090000). */
   payment_methods?: string[] | null;
+  /** Email, social media accounts and contacts (20261210090000). */
+  email?: string | null;
+  social_media?: string | null;
+  contact?: string | null;
 }
 
 export function SiteDetailForm({
@@ -99,6 +103,15 @@ export function SiteDetailForm({
             )}
           </Item>
           <Item label="Jam operasional">{hours}</Item>
+          <Item label="Email">
+            {site.email && <a href={`mailto:${site.email}`} className="text-brand-ink hover:underline break-all">{site.email}</a>}
+          </Item>
+          <Item label="Akun media sosial" className="sm:col-span-2">
+            {site.social_media && <span className="whitespace-pre-line" data-site-social>{site.social_media}</span>}
+          </Item>
+          <Item label="Kontak" className="sm:col-span-2">
+            {site.contact && <span className="whitespace-pre-line" data-site-contact>{site.contact}</span>}
+          </Item>
           <Item label="Metode bayar diterima" className="sm:col-span-2">
             {(site.payment_methods ?? []).map(paymentMethodLabel).join(", ")}
           </Item>
@@ -173,6 +186,18 @@ export function SiteDetailForm({
 
         <Field label="Jam tutup">
           <input type="time" name="closing_time" defaultValue={hhmm(site.closing_time)} className={inputCls} />
+        </Field>
+
+        <Field label="Email">
+          <input type="email" name="email" maxLength={254} defaultValue={site.email ?? ""} placeholder="halo@site.co" className={inputCls} />
+        </Field>
+
+        <Field label="Akun media sosial" className="sm:col-span-2" hint="Satu akun per baris, mis. Instagram @cocolokalima">
+          <textarea name="social_media" rows={3} maxLength={2000} defaultValue={site.social_media ?? ""} className={inputCls} />
+        </Field>
+
+        <Field label="Kontak" className="sm:col-span-2" hint="Nama, nomor telepon, jam bisa dihubungi — bebas, satu per baris">
+          <textarea name="contact" rows={3} maxLength={2000} defaultValue={site.contact ?? ""} className={inputCls} />
         </Field>
 
         <div className="sm:col-span-2">
