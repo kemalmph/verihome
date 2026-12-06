@@ -13,8 +13,30 @@ export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** One A4 sheet, no browser margins: the poster is the page. */
-const POSTER_CSS = `@media print { @page { size: A4; margin: 0; } .qr-poster { min-height: 297mm; } }`;
+/**
+ * One A4 sheet, no browser margins: the poster is the page (owner, 6 Dec
+ * 2026). Sized in mm and pt, not screen pixels, and exactly 210 × 297 mm with
+ * overflow hidden, so the font, a long site name or a browser's own margins
+ * can never push it onto a second page. The screen shows the same sheet.
+ */
+const POSTER_CSS = `
+.qr-sheet { width: 210mm; height: 297mm; box-sizing: border-box; padding: 16mm 18mm 12mm; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+.qr-sheet .qr-logo { width: 26mm; height: 26mm; }
+.qr-sheet .qr-site { font-size: 28pt; line-height: 1.1; margin-top: 5mm; max-width: 170mm;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qr-sheet .qr-head { font-size: 18pt; line-height: 1.15; margin-top: 3mm; }
+.qr-sheet .qr-title { font-size: 11pt; line-height: 1.3; margin-top: 1.5mm; max-width: 160mm;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qr-sheet .qr-code { width: 105mm; height: 105mm; padding: 5mm; box-sizing: border-box; }
+.qr-sheet .qr-steps { width: 160mm; font-size: 10pt; }
+.qr-sheet .qr-link { font-size: 9.5pt; max-width: 170mm; }
+.qr-sheet .qr-small { font-size: 8.5pt; }
+@media print {
+  @page { size: A4; margin: 0; }
+  html, body { margin: 0 !important; padding: 0 !important; }
+  .qr-sheet { border-radius: 0 !important; break-after: avoid; page-break-after: avoid; }
+}`;
 
 /**
  * A QR poster for the reception desk: scanning it opens the site's public
@@ -75,44 +97,48 @@ export default async function SignupFormQrPage({ params }: {
         </p>
       )}
 
-      <article className="qr-poster print-sheet max-w-[210mm] mx-auto bg-white rounded-2xl shadow-card px-10 py-12 flex flex-col items-center text-center">
+      <div className="overflow-x-auto print:overflow-visible">
+      <article className="qr-poster qr-sheet print-sheet mx-auto bg-white rounded-2xl shadow-card">
         {/* The site leads (owner, 6 Dec 2026): its logo, centred, then its name, large. */}
-        <div className="w-24 h-24 rounded-full bg-white border border-line overflow-hidden flex items-center justify-center" data-qr-logo>
-          {site.logo_key ? (
-            // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-            <img src={`/api/site/${site.id}/photo?brand=logo&v=${String(site.logo_key).slice(-12, -4)}`} alt={`Logo ${site.name}`}
-              className="w-full h-full object-contain p-2" data-site-logo />
-          ) : (
-            <span aria-hidden data-site-logo-placeholder
-              className="w-full h-full rounded-full bg-brand text-white text-4xl font-extrabold tracking-[-0.04em] flex items-center justify-center">
-              {initials(site.name)}
-            </span>
-          )}
+        <div className="flex flex-col items-center">
+          <div className="qr-logo rounded-full bg-white border border-line overflow-hidden flex items-center justify-center" data-qr-logo>
+            {site.logo_key ? (
+              // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+              <img src={`/api/site/${site.id}/photo?brand=logo&v=${String(site.logo_key).slice(-12, -4)}`} alt={`Logo ${site.name}`}
+                className="w-full h-full object-contain p-[2mm]" data-site-logo />
+            ) : (
+              <span aria-hidden data-site-logo-placeholder
+                className="w-full h-full rounded-full bg-brand text-white text-[24pt] font-extrabold tracking-[-0.04em] flex items-center justify-center">
+                {initials(site.name)}
+              </span>
+            )}
+          </div>
+          <p className="qr-site font-extrabold tracking-[-0.04em] text-ink" data-site-name>{site.name}</p>
+          <h1 className="qr-head font-extrabold tracking-[-0.03em] text-brand-ink">Daftar jadi member</h1>
+          <p className="qr-title text-ink-3">{form.title}</p>
         </div>
-        <p className="mt-5 text-[44px] leading-[1.05] font-extrabold tracking-[-0.045em] text-ink" data-site-name>{site.name}</p>
-        <h1 className="mt-3 text-[28px] leading-[1.1] font-extrabold tracking-[-0.035em] text-brand-ink">
-          Daftar jadi member
-        </h1>
-        <p className="mt-2 text-base text-ink-3">{form.title}</p>
 
-        <div className="mt-10 w-full max-w-[110mm] aspect-square p-6 rounded-3xl border-2 border-ink" data-qr
+        <div className="qr-code rounded-3xl border-2 border-ink" data-qr
           role="img" aria-label={`Kode QR ke ${url}`}
           dangerouslySetInnerHTML={{ __html: svg.replace("<svg", '<svg width="100%" height="100%"') }} />
 
-        <ol className="mt-10 grid gap-3 sm:grid-cols-3 w-full max-w-[150mm] text-left">
+        <ol className="qr-steps grid grid-cols-3 gap-[3mm] text-left">
           {["Buka kamera ponsel", "Arahkan ke kode QR", "Isi data, lalu kirim"].map((s, i) => (
-            <li key={s} className="flex items-center gap-3 rounded-xl bg-canvas px-4 py-3">
-              <span className="w-[26px] h-[26px] shrink-0 rounded-full bg-brand text-white text-sm font-bold flex items-center justify-center">{i + 1}</span>
-              <span className="text-sm font-semibold text-ink-2">{s}</span>
+            <li key={s} className="flex items-center gap-[2.5mm] rounded-xl bg-canvas px-[3.5mm] py-[2.5mm]">
+              <span className="w-[6.5mm] h-[6.5mm] shrink-0 rounded-full bg-brand text-white font-bold flex items-center justify-center">{i + 1}</span>
+              <span className="font-semibold text-ink-2 leading-tight">{s}</span>
             </li>
           ))}
         </ol>
 
-        <p className="mt-10 text-xs text-ink-3">Atau buka tautan ini:</p>
-        <p className="mt-1 text-sm font-semibold text-ink break-all" data-qr-url>{url}</p>
-        <p className="mt-6 text-xs text-ink-3">Staf kami akan meninjau pendaftaran Anda.</p>
-        <PoweredBy className="mt-12" />
+        <div className="flex flex-col items-center">
+          <p className="qr-small text-ink-3">Atau buka tautan ini:</p>
+          <p className="qr-link mt-[1mm] font-semibold text-ink break-all" data-qr-url>{url}</p>
+          <p className="qr-small mt-[3mm] text-ink-3">Staf kami akan meninjau pendaftaran Anda.</p>
+          <PoweredBy className="mt-[5mm]" />
+        </div>
       </article>
+      </div>
     </main>
   );
 }

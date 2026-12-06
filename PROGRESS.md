@@ -4,7 +4,9 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (email, akun media sosial dan kontak di
+Terakhir diperbarui: 2026-12-06 (poster QR dibuat pas satu halaman A4 —
+branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, lihat "Sesi 6 Des 2026
+(lanjutan 12)") · sebelumnya (email, akun media sosial dan kontak di
 Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya; logo
 di tengah + nama site besar di formulir publik dan poster QR — branch
 `claude/zen-hypatia-sjdjdc`, **PR #49**, migration `20261210090000` di
@@ -37,6 +39,23 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 12, permintaan owner) — poster QR pas satu halaman A4 — **belum ada PR**
+
+Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #49).
+
+- Owner: poster tidak muat satu halaman. Penyebab: cetak memakai
+  `min-height: 297mm` tanpa margin, ukuran dalam px layar; font Inter yang
+  sebenarnya (cek PR #49 memakai font cadangan) atau nama site dua baris
+  mendorongnya ke halaman kedua.
+- Kini `.qr-sheet` **tepat 210 × 297 mm** (`overflow: hidden`, padding 16/18/
+  12 mm), kolom flex `space-between`, semua ukuran dalam mm/pt: logo 26 mm,
+  nama site 28 pt (maks 2 baris), "Daftar jadi member" 18 pt, judul formulir
+  11 pt (maks 2 baris), QR 105 mm, langkah 10 pt, tautan 9,5 pt. Layar
+  menampilkan lembar yang sama (scroll horizontal di ponsel).
+- Dicek: build → CSS dan font Inter hasil build disajikan lewat server HTTP
+  lokal, dicetak ke PDF dengan Playwright: **1 halaman** untuk nama pendek dan
+  nama/judul sangat panjang; sisa ruang ≥ ~5 cm setelah padding.
 
 ### Sesi 6 Des 2026 (lanjutan 11, permintaan owner) — email, media sosial, kontak di Detail Site; logo — **PR #49**
 
