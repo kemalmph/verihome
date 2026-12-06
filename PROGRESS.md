@@ -5,8 +5,8 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (jenis fasilitas bisa ditambah dan diedit
-per site — branch `claude/facility-type-add-edit-w8my5s`, **PR belum dibuat**,
-migration `20261211090000` **belum di produksi**, lihat "Sesi 6 Des 2026
+per site — branch `claude/facility-type-add-edit-w8my5s`, **PR #51**,
+migration `20261211090000` di produksi sebagai versi `20261206105502`, lihat "Sesi 6 Des 2026
 (lanjutan 13)") · sebelumnya (poster QR dibuat pas satu halaman A4 —
 branch `claude/zen-hypatia-sjdjdc`, **PR #50**, lihat "Sesi 6 Des 2026
 (lanjutan 12)") · sebelumnya (email, akun media sosial dan kontak di
@@ -43,7 +43,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 13, permintaan owner) — jenis fasilitas bisa ditambah/diedit — **PR belum dibuat**
+### Sesi 6 Des 2026 (lanjutan 13, permintaan owner) — jenis fasilitas bisa ditambah/diedit — **PR #51**
 
 Branch `claude/facility-type-add-edit-w8my5s` (dari `main` setelah PR #50).
 
@@ -73,9 +73,12 @@ Branch `claude/facility-type-add-edit-w8my5s` (dari `main` setelah PR #50).
   `test-site-isolation.js` ditambah 5 aksi lintas-site dan 3 baris matriks —
   **2300 passed, 0 failed**; `test-bundles.js` 53/53;
   `check-migration-completeness` OK; trigger diuji langsung di Postgres lokal.
-- **Sebelum merge:** migration harus diterapkan ke produksi lebih dulu
+- Migration **diterapkan ke produksi sebelum merge** lewat MCP
+  `apply_migration`, tercatat sebagai versi **`20261206105502`**
   (`getAmenityAssignments` memilih `site_id` — kode tanpa migration membuat
-  Facilities gagal).
+  Facilities gagal). Diverifikasi: 25 jenis standar, 0 jenis milik site,
+  4 trigger terpasang, RLS `amenities` tetap on, `anon` tidak bisa
+  mengeksekusi `amenity_usable_at`.
 - System Reference: perlu dicatat bahwa vocabulary amenities tidak lagi
   migration-only (jenis milik site) — keputusan owner, tidak diubah di sini.
 
