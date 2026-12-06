@@ -4,7 +4,8 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-05 · branch kerja
+Terakhir diperbarui: 2026-12-06 (kode QR formulir pendaftaran — **PR #43**,
+lihat "Sesi 6 Des 2026"; System Reference versi 45) · sebelumnya 2026-12-05, branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
 massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
 di bawah; migration `20261207090000` dan `20261207100000` di produksi sebagai
@@ -15,6 +16,29 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (permintaan owner) — kode QR formulir pendaftaran untuk resepsionis — PR #43
+
+Permintaan owner: kode QR untuk formulir pendaftaran member, untuk dipasang
+di resepsionis.
+
+- Halaman baru `/site/[id]/members/formulir/[formId]/qr`
+  (`site.members.view`, formulir dicari bersama `site_id` → site lain
+  not-found): poster A4 siap cetak — logo, nama site, "Daftar jadi member",
+  judul formulir, QR, tiga langkah, tautan teks. Tombol "Cetak / simpan PDF"
+  (satu halaman A4, margin 0) dan "Unduh PNG" (1200 px, untuk desainer).
+  Formulir yang ditutup memberi peringatan (tidak ikut tercetak).
+- Tombol **Kode QR** di tiap formulir pada tab Formulir.
+- QR berisi `NEXT_PUBLIC_SITE_URL` + `/daftar/<token>` (cadangan: host
+  request), level koreksi M. Tanpa migration.
+- Dependensi baru: `qrcode` (MIT); dev: `@types/qrcode`, `jsqr`, `pngjs`
+  (tes mendekode PNG kembali ke tautan).
+- Tes: `test-member-forms-and-statements` 56/0 (+4: tautan, kode tergambar,
+  tanpa peringatan, PNG terdekode = tautan), `test-site-isolation` 2058/0
+  (halaman QR site B ditolak untuk orang site A, dua pola URL).
+- **System Reference versi 45** (atas permintaan owner, sebelum merge
+  PR #43): satu butir di §21 *Signup forms and the approval queue* (poster
+  QR), masthead (revisi 6 Des), catatan kaki. Tanpa migration.
 
 ### Sesi 5 Des 2026 (sore, permintaan owner) — formulir member, folio grup massal, kirim tagihan — PR #42
 

@@ -86,6 +86,20 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       `form saved with two questions (required text, select) — ${JSON.stringify(form?.fields?.map((f) => f.type))}`);
     check(form && form.public_token.length >= 20 && !form.public_token.includes(form.id), "public token is random, not the id");
     check(await p.locator("[data-form-link]").inputValue().then((v) => v.endsWith(`/daftar/${form.public_token}`)), "the link is shown to copy");
+    // The reception poster: a QR of the same public link, printable and as PNG.
+    await p.locator("[data-form-qr]").click();
+    await p.waitForURL(/\/formulir\/[0-9a-f-]+\/qr$/);
+    check((await p.locator("[data-qr-url]").textContent()).endsWith(`/daftar/${form.public_token}`), "QR poster shows the form's public link");
+    check(await p.locator("[data-qr] svg path").count() > 0, "QR poster draws the code");
+    check(await p.locator("[data-qr-closed]").count() === 0, "an open form has no closed warning");
+    const png = await p.locator("[data-qr-png]").getAttribute("href");
+    let decoded = null;
+    try {
+      const jsQR = require("jsqr"); const { PNG } = require("pngjs");
+      const img = PNG.sync.read(Buffer.from(png.split(",")[1], "base64"));
+      decoded = jsQR(new Uint8ClampedArray(img.data), img.width, img.height)?.data ?? null;
+    } catch (e) { decoded = `decode error: ${e.message}`; }
+    check(decoded === await p.locator("[data-qr-url]").textContent(), `the PNG decodes to the link — ${decoded}`);
     await ctx.close();
   }
 
