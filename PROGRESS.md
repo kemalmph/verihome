@@ -5,8 +5,8 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (Detail site pindah ke Dashboard, tempat
-denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**,
-lihat "Sesi 6 Des 2026 (lanjutan 10)"; tanpa migration) · sebelumnya (banner site — foto header + logo bulat di
+denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **PR #48**,
+lihat "Sesi 6 Des 2026 (lanjutan 10)"; tanpa migration; System Reference versi 50) · sebelumnya (banner site — foto header + logo bulat di
 tengah — di semua panel dan halaman detail; placeholder logo bulat — branch
 `claude/zen-hypatia-sjdjdc`, **PR #47**, lihat "Sesi 6 Des 2026 (lanjutan 9)";
 tanpa migration; System Reference versi 49) · sebelumnya (menu Back office "Foto & Denah", foto unit &
@@ -32,7 +32,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 10, permintaan owner) — Detail site di Dashboard, denah di Facilities — **belum ada PR**
+### Sesi 6 Des 2026 (lanjutan 10, permintaan owner) — Detail site di Dashboard, denah di Facilities — **PR #48**
 
 Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #47
 di-merge). Tanpa migration.
@@ -52,9 +52,9 @@ di-merge). Tanpa migration.
   `test-member-forms-and-statements` (denah tampil di Facilities). `tsc`,
   `eslint`, `next build` lulus; **tes browser belum dijalankan** (Docker tidak
   tersedia di session ini).
-- System Reference perlu disesuaikan (§21 *The site menu*: baris Dashboard dan
-  Facilities, paragraf "Site details sit on Facilities…") — belum diubah,
-  menunggu permintaan owner.
+- **PR #48** dibuat dan di-merge atas permintaan owner. System Reference
+  diperbarui atas permintaan owner → **versi 50**: §21 *The site menu*
+  (baris Dashboard dan Facilities, paragraf letak detail site), footer.
 
 ### Sesi 6 Des 2026 (lanjutan 9, permintaan owner) — banner site di semua panel, logo bulat — **PR #47**
 
