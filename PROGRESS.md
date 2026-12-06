@@ -4,9 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (data standar tambahan formulir — migration
-`20261208090000` **belum di produksi**; pratinjau formulir; logo "Powered by" —
-ketiganya belum di-PR, lihat "Sesi 6 Des 2026 (lanjutan)" s.d. "(lanjutan 3)"; sebelumnya kode QR formulir — **PR #43**,
+Terakhir diperbarui: 2026-12-06 (pratinjau formulir, "Powered by", data
+standar tambahan, akun & tombol Telegram — **PR #44**, lihat "Sesi 6 Des 2026
+(lanjutan)" s.d. "(lanjutan 6)"; migration `20261208090000` di produksi
+sebagai versi `20261206035907`; System Reference versi 46; sebelumnya kode QR formulir — **PR #43**,
 lihat "Sesi 6 Des 2026"; System Reference versi 45) · sebelumnya 2026-12-05, branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
 massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
@@ -19,7 +20,15 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 6, permintaan owner) — tombol "Hubungkan Telegram"
+### Sesi 6 Des 2026 (lanjutan 6, permintaan owner) — tombol "Hubungkan Telegram" — PR #44
+
+Catatan PR #44 (permintaan owner "migrasi, PR, update reference, merge"):
+lanjutan 1–6 di bawah masuk satu PR. **System Reference versi 46** (atas
+permintaan owner, sebelum merge): §2 (kolom baru, di baris
+`site_member_applications`), §21 *Signup forms and the approval queue* (data
+standar, lalu butir pratinjau, grup, foto, Telegram, Powered by), masthead
+(33 migration), baris skema dan catatan revisi di kaki. Bagian lain tidak
+diubah; §20.6 tidak dicek ulang.
 
 Owner membuat bot **@cosystemcobot**; sesuai panduan di session, owner sudah
 `/setdomain www.cosystem.co` di BotFather dan menyimpan `TELEGRAM_BOT_TOKEN`
@@ -27,7 +36,7 @@ dan `TELEGRAM_BOT_USERNAME` di Vercel (nilai token tidak pernah lewat chat).
 
 - Kolom `telegram_id bigint` (CHECK > 0) di `site_members` dan
   `site_member_applications`, masuk migration `20261208090000` yang sama
-  (masih belum di produksi; diuji ulang dari nol, di-rollback).
+  (diuji ulang dari nol, di-rollback; diterapkan ke produksi bersama PR #44).
 - `src/lib/telegram/login.ts`: `verifyTelegramLogin` — HMAC-SHA-256 dengan
   kunci SHA-256(token bot) atas data_check_string (field terurut kecuali
   `hash`), `timingSafeEqual`, `auth_date` maks 24 jam (orang bisa lama mengisi
@@ -90,9 +99,11 @@ Permintaan owner: data standar formulir ditambah nama panggilan (wajib),
 tahun lahir (wajib), grup (dropdown dari grup yang sudah terdaftar), akun
 media sosial, foto profil.
 
-- Migration `20261208090000_member_signup_more_fields.sql` (**belum di
-  produksi** — wajib diterapkan sebelum merge, karena kode membaca kolom
-  barunya): `site_members` + `site_member_applications` dapat `nickname`,
+- Migration `20261208090000_member_signup_more_fields.sql` (diterapkan ke
+  produksi lewat MCP `apply_migration` sebelum merge PR #44, tercatat sebagai
+  versi `20261206035907`; isi final termasuk `telegram` dan `telegram_id`.
+  Diverifikasi: 12 kolom baru, FK grup, RLS tetap on, tanpa grant ke
+  `anon`/`authenticated`): `site_members` + `site_member_applications` dapat `nickname`,
   `birth_year` (smallint, CHECK 1900–2100), `social_media`, `photo_key`;
   aplikasi juga `group_id` (FK komposit ke grup site yang sama,
   `ON DELETE SET NULL (group_id)`). Semua nullable; tidak ada grant/fungsi
