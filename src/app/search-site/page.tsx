@@ -111,7 +111,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
               {t("dir.filter", lang)}
             </button>
             {filtered && (
-              <Link href="/tempat" className="h-11 px-4 inline-flex items-center text-sm text-brand-ink hover:underline">{t("dir.reset", lang)}</Link>
+              <Link href="/search-site" className="h-11 px-4 inline-flex items-center text-sm text-brand-ink hover:underline">{t("dir.reset", lang)}</Link>
             )}
           </form>
 
@@ -135,14 +135,14 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                   <li key={s.id as string} className="bg-white rounded-[19px] border border-line shadow-card overflow-hidden flex flex-col" data-directory-site={s.name as string}>
                     {s.header_key ? (
                       // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-                      <img src={`/api/tempat/${s.slug}/brand?which=header`} alt="" className="w-full h-36 object-cover" />
+                      <img src={`/api/search-site/${s.slug}/brand?which=header`} alt="" className="w-full h-36 object-cover" />
                     ) : <div className="h-16 bg-cream-2" />}
                     <div className="p-5 flex-1 flex flex-col">
                       <div className="flex items-center gap-3 -mt-12">
                         <div className="w-16 h-16 shrink-0 rounded-full bg-white border-4 border-white shadow-card overflow-hidden flex items-center justify-center">
                           {s.logo_key ? (
                             // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-                            <img src={`/api/tempat/${s.slug}/brand?which=logo`} alt={`Logo ${s.name}`} className="w-full h-full object-contain p-1" />
+                            <img src={`/api/search-site/${s.slug}/brand?which=logo`} alt={`Logo ${s.name}`} className="w-full h-full object-contain p-1" />
                           ) : (
                             <span aria-hidden className="w-full h-full rounded-full bg-brand text-white text-lg font-extrabold flex items-center justify-center">{initials(s.name as string)}</span>
                           )}
