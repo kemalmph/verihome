@@ -4,7 +4,11 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (jenis fasilitas bisa ditambah dan diedit
+Terakhir diperbarui: 2026-12-06 (jenis site workspace/hunian, batch
+fasilitas dan jenis unit per kelompok — branch
+`claude/facility-type-add-edit-w8my5s`, **PR belum dibuat**, migration
+`20261212090000` **belum di produksi**, lihat "Sesi 6 Des 2026 (lanjutan
+14)") · sebelumnya (jenis fasilitas bisa ditambah dan diedit
 per site — branch `claude/facility-type-add-edit-w8my5s`, **PR #51**,
 migration `20261211090000` di produksi sebagai versi `20261206105502`, lihat "Sesi 6 Des 2026
 (lanjutan 13)") · sebelumnya (poster QR dibuat pas satu halaman A4 —
@@ -42,6 +46,47 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 14, permintaan owner) — workspace dan hunian — **PR belum dibuat**
+
+Branch `claude/facility-type-add-edit-w8my5s` (dari `main` setelah PR #51).
+
+- Owner: site yang diharapkan = coworking space, kos, coliving, creative hub,
+  apartemen sewa. "Bedakan saja batch fasilitas untuk workspace dan
+  residence agar simpel."
+- Migration **`20261212090000_workspace_residence_types.sql`**:
+  - `sites_site_type_check` (DROP lalu ADD, §19.9): `coworking`,
+    `creative_hub`, `kos`, `coliving`, `apartment`.
+  - `lettable_units_unit_type_check`: + `room` (Kamar), `shared_room_bed`
+    (Bed di kamar bersama), `apartment_unit` (Unit apartemen).
+  - `amenities.audience` (`workspace` / `residence` / `all`, default `all`).
+    8 jenis lama jadi `workspace` (LAN, proyektor, whiteboard, sound system,
+    stopkontak, kursi ergonomis, phone booth, printer). Label: "Pantry di
+    dalam" → "Dapur / pantry di dalam", "Parkir" → "Parkir mobil" (dicek:
+    `parking` belum dicentang di produksi). 20 jenis standar baru: 8 untuk
+    semua (parkir motor, satpam 24 jam, akses kartu, akses 24 jam, lift, gym,
+    rooftop/outdoor, air minum isi ulang), 2 workspace (loker pribadi,
+    workshop), 10 hunian (kamar mandi dalam, water heater, kasur, meja &
+    kursi kerja, kulkas, balkon, full furnished, laundry, area jemur, kolam
+    renang). Hasil: 25 all, 10 workspace, 10 residence.
+- Kelompok tiap tipe site ada di `SITE_TYPES[].group` (`taxonomy.ts`);
+  `UNIT_TYPES[].group` sama (ruang acara, lot ritel, kafe, gudang = keduanya).
+  Penyaringan hanya tampilan: Facilities menawarkan jenis fasilitas
+  kelompoknya + `all` + jenis milik site + **apa pun yang sudah dicentang**;
+  form unit menawarkan jenis unit kelompoknya + jenis unit itu sendiri. Ganti
+  tipe site tidak menghapus atau mengubah apa pun. Pilihan tipe site di form
+  dikelompokkan (optgroup Workspace / Hunian).
+- Tes: `test-amenity-types.js` kini 34 cek (nilai CHECK baru dibuktikan
+  dengan menulis baris; kos vs coworking; centangan lintas kelompok tetap
+  tampil; unit lama tetap bertipe lamanya). `test-site-isolation` 2300/2300,
+  `test-bundles` 53/53, `check-migration-completeness` OK.
+- **Belum disentuh (perlu keputusan):** istilah coworking di bagian lain
+  (Front office "Sewa ruangan", "member", dashboard okupansi kursi), aturan
+  hunian (putra/putri, hewan, jam malam), dan `requires_membership` /
+  `exclusive_use` yang hanya mengenal tipe workspace — tipe hunian tidak
+  wajib member dan eksklusif.
+- **Sebelum merge:** migration diterapkan ke produksi lebih dulu (kode
+  memilih `amenities.audience`).
 
 ### Sesi 6 Des 2026 (lanjutan 13, permintaan owner) — jenis fasilitas bisa ditambah/diedit — **PR #51**
 

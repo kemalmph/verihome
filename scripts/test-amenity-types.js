@@ -59,7 +59,8 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await page.getByRole("button", { name: "Jenis fasilitas" }).click();
     const panel = page.locator('[data-panel="amenity-types"]');
     check(await panel.isVisible(), "Jenis fasilitas panel opens");
-    check(await panel.getByText(/jenis standar/).isVisible(), "standard types listed as read-only");
+    check(await panel.getByText(/\d+ jenis standar untuk workspace/).isVisible(), "standard types for the site's batch listed as read-only");
+    check(await panel.getByText(/10 jenis standar lain untuk hunian/).count() === 1, "...and the other batch's count is named");
 
     const newForm = panel.locator('[data-form="amenity-type-new"]');
     const settle = () => page.waitForTimeout(1500);
