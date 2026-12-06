@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (Detail site pindah ke Dashboard, tempat
+Terakhir diperbarui: 2026-12-06 (email, akun media sosial dan kontak di
+Detail Site — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, migration
+`20261210090000` **belum di produksi**, lihat "Sesi 6 Des 2026 (lanjutan 11)")
+· sebelumnya (Detail site pindah ke Dashboard, tempat
 denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **PR #48**,
 lihat "Sesi 6 Des 2026 (lanjutan 10)"; tanpa migration; System Reference versi 50) · sebelumnya (banner site — foto header + logo bulat di
 tengah — di semua panel dan halaman detail; placeholder logo bulat — branch
@@ -31,6 +34,28 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 11, permintaan owner) — email, media sosial, kontak di Detail Site — **belum ada PR**
+
+Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #48).
+
+- Migration **`20261210090000_site_contact_details.sql`**: `sites.email`
+  (CHECK format sederhana `x@y.z`, maks 254), `sites.social_media` dan
+  `sites.contact` (teks bebas, maks 2000). Nullable, tanpa backfill, tanpa
+  grant baru (sites tetap service_role).
+- Detail Site (Dashboard): baris Email (tautan `mailto:`), Akun media sosial
+  dan Kontak (lebar penuh, satu per baris); di form: input email, dua
+  textarea. `updateSite` memvalidasi email (diubah ke huruf kecil) dan
+  panjang teks; `getSite` membaca ketiganya.
+- Tes: `test-coworking-admin` mengisi ketiganya lewat form, membaca balik dari
+  DB, cek tampilan, dan bahwa DB menolak email tanpa format.
+- **Belum**: migration **belum diuji lokal** (Docker tidak tersedia di session
+  ini) dan **belum diterapkan ke produksi**. **Wajib diterapkan sebelum
+  merge** — `getSite` memilih kolom baru, jadi kode ini tanpa migration
+  membuat Dashboard/Facilities gagal. `tsc`, `eslint`, `next build`,
+  `check-migration-completeness` lulus; tes browser belum dijalankan.
+- System Reference: §2 (kolom `sites`) dan §21 (paragraf detail site) perlu
+  disesuaikan — belum diubah.
 
 ### Sesi 6 Des 2026 (lanjutan 10, permintaan owner) — Detail site di Dashboard, denah di Facilities — **PR #48**
 

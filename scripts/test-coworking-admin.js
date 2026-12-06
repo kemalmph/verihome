@@ -189,12 +189,24 @@ const RUN_ID = Date.now().toString(36);
     `the dropdown offers only the types the CHECK accepts (${offered.join(",")})`,
   );
 
-  // Round-trip the detail form: saving it must not lose the type.
+  // Round-trip the detail form: saving it must not lose the type. Email,
+  // social media and contacts (20261210090000) are filled on the way.
+  await page.locator('form input[name="email"]').fill("Halo@Site.example");
+  await page.locator('form textarea[name="social_media"]').fill("Instagram @site.example\nTikTok @site.example");
+  await page.locator('form textarea[name="contact"]').fill("Resepsionis: 0812 0000 0000\nManajer: Budi");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await page.waitForTimeout(1500);
-  const afterSave = await q("select site_type from sites where id = $1", [site.id]);
+  const afterSave = await q("select site_type, email, social_media, contact from sites where id = $1", [site.id]);
   check(afterSave[0]?.site_type === "coworking", "site_type survives a detail-form save");
   check(await page.getByText("Tersimpan.").isVisible(), "saving returns to the read view with a confirmation");
+  check(afterSave[0]?.email === "halo@site.example" && /TikTok/.test(afterSave[0]?.social_media ?? "") && /Manajer: Budi/.test(afterSave[0]?.contact ?? ""),
+    `email (lower-cased), social media and contacts are saved (${JSON.stringify(afterSave[0])})`);
+  check(/Instagram @site\.example\s+TikTok/.test(await page.locator("[data-site-social]").innerText())
+    && /halo@site\.example/.test(await page.locator("main").innerText()),
+    "the read view shows the email and the social media, one per line");
+  let badEmail = false;
+  try { await q("update sites set email = 'not-an-email' where id = $1", [site.id]); } catch (e) { badEmail = /email/.test(e.message); }
+  check(badEmail, "database refuses a site email without @ and a domain");
 
   // A value the dropdown cannot offer must still be refused server-side,
   // because the action is a separately addressable endpoint (§19.6).
