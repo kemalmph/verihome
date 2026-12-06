@@ -4,7 +4,12 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (aturan rumah / house rules per site —
+Terakhir diperbarui: 2026-12-06 ("Aturan rumah" jadi "Peraturan"; peraturan
+di formulir pendaftaran publik, lembar cetak A4 + lampiran kontrak,
+direktori publik `/tempat` dengan filter putra/putri, pasutri, hewan —
+branch `claude/funny-hamilton-u1nq2q`, **PR #__PR__**, migration
+`20261214090000` — **belum di produksi, menunggu persetujuan owner**; lihat
+"Sesi 6 Des 2026 (lanjutan 16)") · sebelumnya (aturan rumah / house rules per site —
 branch `claude/funny-hamilton-u1nq2q`, **PR #53**, migration
 `20261213090000` di produksi sebagai versi `20261206143931`, lihat "Sesi
 6 Des 2026 (lanjutan 15)"; System Reference versi 52) · sebelumnya (jenis site workspace/hunian, batch
@@ -49,6 +54,62 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 16, permintaan owner) — "Peraturan", formulir, cetak, direktori publik — **PR #__PR__**
+
+Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #53).
+
+- Owner: "Jalankan semua usulan. Sebelumnya ganti istilah 'Aturan Rumah'
+  jadi 'Peraturan', dalam bahasa inggris tetap House Rules."
+- **Istilah.** Judul lewat i18n: `rules.title` = Peraturan / House Rules
+  (`src/lib/i18n/strings.ts`, kunci `rules.*` dan `dir.*`). Panel site,
+  pesan action (`house-rule-actions.ts`) dan test memakai "peraturan".
+  Kata "Aturan rumah" tidak muncul lagi di UI (dicek test).
+- **Tampilan bersama.** `src/lib/coworking/house-rules-read.ts`
+  (`server-only`, bukan `"use server"` — export di file action adalah
+  endpoint publik) membaca pilihan tetap + peraturan per site;
+  `src/components/site/HouseRulesView.tsx` menampilkannya (chip
+  putra/putri/campur dan pasutri hanya untuk hunian, hewan untuk semua;
+  peraturan per kategori dengan catatannya).
+- **Formulir pendaftaran publik `/daftar/[token]`.** Peraturan site tampil
+  di bawah intro (`data-signup-rules`), dengan catatan "dengan mendaftar,
+  Anda setuju…" saat formulir buka. Pratinjau di Members ikut menampilkannya.
+- **Cetak.** `/site/[id]/peraturan` — lembar A4 (logo, nama, alamat,
+  peraturan, tanggal cetak, Powered by), butuh `site.view`. Dengan
+  `?reservasi=<id>` jadi **lampiran kontrak**: penyewa, unit, nomor kontrak
+  (atau kode booking), dua garis tanda tangan; butuh
+  `site.reservations.view` dan reservasinya harus milik site itu (selain
+  itu not-found). Tautan dari panel Peraturan dan dari halaman booking.
+  Kontrak sendiri tetap dokumen unggahan — lampiran dicetak di sampingnya.
+- **Direktori publik `/tempat`** (tautan di footer). Filter: jenis
+  (workspace / hunian / jenis site), penghuni (putra/putri/campur),
+  pasutri, hewan — persis, "Putri" tidak ikut menampilkan campur; penghuni
+  dan pasutri mempersempit ke hunian. Kartu: logo/inisial, header, jenis,
+  area, alamat (+ Maps), jam, chip, peraturan (dilipat), tombol "Daftar jadi
+  member" ke formulir yang buka. **Tidak menerima booking atau uang**
+  (§20.7). Gambar lewat `/api/tempat/[slug]/brand?which=logo|header`, yang
+  404 untuk site yang tidak tampil atau tidak aktif.
+- Migration **`20261214090000_site_public_listing.sql`**: `sites.listed_publicly
+  boolean NOT NULL DEFAULT false`. Alamat gedung di halaman publik keputusan
+  operator, jadi opt-in per site: centang "Tampilkan di direktori publik" di
+  Detail site (`site.settings`). Semua site lama tetap tidak tampil. Tanpa
+  perubahan grant; `/tempat` membaca di server dengan service role dan hanya
+  kolom yang ditampilkan.
+- Test: `scripts/test-house-rules-public.js` baru (40 cek: `/daftar` id/en,
+  lembar cetak + lampiran, 404 reservasi site lain, filter direktori, route
+  gambar menolak site tersembunyi/tutup, toggle opt-in);
+  `test-house-rules` 54/54 (istilah baru, id dan en);
+  `test-site-isolation` 2415/2415 (tiga halaman `/peraturan` lintas site
+  ditambahkan); `test-amenity-types` 34/34;
+  `test-member-forms-and-statements` 153/153 — sekalian membetulkan bug
+  test lama (konteks dashboard ditutup sebelum dibaca); butuh
+  `TELEGRAM_BOT_TOKEN` (dummy) dan `TELEGRAM_BOT_USERNAME=cosystemcobot` di
+  env app. `db reset` bersih, `db diff` kosong, tsc bersih.
+- System Reference **tidak diubah** (read-only kecuali owner minta). Yang
+  perlu diperbarui bila owner setuju: §2 (kolom `sites.listed_publicly`),
+  §21 (istilah Peraturan, peraturan di formulir, lembar cetak/lampiran,
+  direktori `/tempat` dan route gambarnya), footer/masthead (39 migration,
+  terakhir 14 Des).
 
 ### Sesi 6 Des 2026 (lanjutan 15, permintaan owner) — aturan rumah (house rules) — **PR #53**
 

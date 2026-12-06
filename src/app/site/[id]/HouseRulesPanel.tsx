@@ -2,6 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useLocale, useT } from "@/lib/i18n/LocaleProvider";
+import { t } from "@/lib/i18n/strings";
 import {
   saveSiteHouseRules, createHouseRuleType, updateHouseRuleType, deleteHouseRuleType,
   type HouseRule, type SiteHouseRules,
@@ -31,6 +34,8 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
   const refresh = () => startTransition(() => router.refresh());
+  // "Peraturan" in Indonesian, "House Rules" in English (owner, 6 Dec 2026).
+  const tr = useT();
 
   const residence = data.group === "residence";
   const labelOf = (id: string) => data.all.find((r) => r.id === id)?.label ?? id;
@@ -76,22 +81,30 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-10" data-panel="house-rules">
       <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-ink">Aturan rumah</h2>
-          <p className="text-sm text-ink-3 mt-0.5">Berlaku untuk seluruh site, untuk member, penyewa, dan tamu.</p>
+          <h2 className="text-lg font-semibold text-ink">{tr("rules.title")}</h2>
+          <p className="text-sm text-ink-3 mt-0.5">{tr("rules.appliesAll")}</p>
         </div>
-        {canEdit && !editing && (
-          <div className="flex gap-2">
-            {!typesOpen && (
+        {!editing && (
+          <div className="flex flex-wrap gap-2">
+            {/* The printable A4 sheet, for the wall or a contract's annex. */}
+            <Link href={`/site/${siteId}/peraturan`} data-rules-print-link
+              className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap inline-flex items-center gap-1">
+              <span aria-hidden className="material-symbols-outlined text-base">print</span>
+              {tr("rules.print")}
+            </Link>
+            {canEdit && !typesOpen && (
               <button type="button" onClick={() => { setTypesOpen(true); setError(""); }}
                 className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap inline-flex items-center gap-1">
                 <span aria-hidden className="material-symbols-outlined text-base">tune</span>
-                Aturan milik site
+                {tr("rules.own")}
               </button>
             )}
-            <button type="button" onClick={open}
-              className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap">
-              Ubah
-            </button>
+            {canEdit && (
+              <button type="button" onClick={open}
+                className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap">
+                Ubah
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -125,7 +138,7 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
             </div>
           </dl>
           {data.ticked.length === 0 ? (
-            <p className="text-sm text-ink-3">Belum ada aturan yang dicentang.</p>
+            <p className="text-sm text-ink-3">Belum ada peraturan yang dicentang.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
               {byCategory(data.ticked.map((t) => t.id)).map(({ c, ids }) => (
@@ -222,7 +235,7 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
           </div>
           {data.otherBatch > 0 && (
             <p className="text-xs text-ink-3 mt-4">
-              {data.otherBatch} aturan standar untuk {SITE_GROUP_LABEL[residence ? "workspace" : "residence"].toLowerCase()} tidak
+              {data.otherBatch} peraturan standar untuk {SITE_GROUP_LABEL[residence ? "workspace" : "residence"].toLowerCase()} tidak
               ditampilkan. Tipe site menentukan kelompoknya; ubah di Detail site.
             </p>
           )}
@@ -230,7 +243,7 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
           <div className="flex gap-3 mt-6">
             <button type="submit" disabled={busy}
               className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60">
-              {busy ? "Menyimpan…" : "Simpan aturan"}
+              {busy ? "Menyimpan…" : "Simpan peraturan"}
             </button>
             <button type="button" onClick={() => { setEditing(false); setError(""); }}
               className="px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas">
@@ -247,6 +260,7 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
 function RuleTypeManager({ siteId, data, onChanged, onClose }: {
   siteId: string; data: SiteHouseRules; onChanged: () => void; onClose: () => void;
 }) {
+  const lang = useLocale();
   const own = data.all.filter((r) => r.own);
   const standard = data.all.filter((r) => !r.own);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -268,9 +282,9 @@ function RuleTypeManager({ siteId, data, onChanged, onClose }: {
       <div className="rounded-xl border border-line bg-canvas p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-ink">Aturan milik site</h3>
+            <h3 className="text-sm font-semibold text-ink">{t("rules.own", lang)}</h3>
             <p className="text-xs text-ink-3 mt-0.5">
-              Tambah aturan yang belum ada di daftar standar. Aturan buatan site ini hanya terlihat di site ini; centang di Ubah.
+              Tambah peraturan yang belum ada di daftar standar. Peraturan buatan site ini hanya terlihat di site ini; centang di Ubah.
             </p>
           </div>
           <button type="button" onClick={onClose}
@@ -283,10 +297,10 @@ function RuleTypeManager({ siteId, data, onChanged, onClose }: {
           <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2" role="alert">{error}</p>
         )}
 
-        <RuleForm key={`new-${own.length}`} submitLabel="Tambah aturan" busy={busy} testId="house-rule-new"
+        <RuleForm key={`new-${own.length}`} submitLabel="Tambah peraturan" busy={busy} testId="house-rule-new"
           onSubmit={(label, category) => run(() => createHouseRuleType(siteId, { label, category }))} />
 
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-3 mt-5 mb-2">Aturan milik site ini</h4>
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-3 mt-5 mb-2">Peraturan milik site ini</h4>
         {own.length === 0 ? (
           <p className="text-sm text-ink-3">Belum ada.</p>
         ) : (
@@ -313,7 +327,7 @@ function RuleTypeManager({ siteId, data, onChanged, onClose }: {
                         Ubah
                       </button>
                       <button type="button" disabled={busy}
-                        onClick={() => { if (confirm(`Hapus aturan "${r.label}"?`)) run(() => deleteHouseRuleType(siteId, r.id)); }}
+                        onClick={() => { if (confirm(`Hapus peraturan "${r.label}"?`)) run(() => deleteHouseRuleType(siteId, r.id)); }}
                         className="px-2.5 py-1 rounded-lg border border-red-200 text-xs text-red-700 hover:bg-red-50">
                         Hapus
                       </button>
@@ -327,7 +341,7 @@ function RuleTypeManager({ siteId, data, onChanged, onClose }: {
 
         <details className="mt-4">
           <summary className="text-xs text-ink-3 cursor-pointer">
-            {standard.length} aturan standar untuk {SITE_GROUP_LABEL[data.group].toLowerCase()} (berlaku untuk semua site, tidak bisa diubah di sini)
+            {standard.length} peraturan standar untuk {SITE_GROUP_LABEL[data.group].toLowerCase()} (berlaku untuk semua site, tidak bisa diubah di sini)
           </summary>
           <p className="text-sm text-ink-2 mt-2">{standard.map((r) => r.label).join(" · ")}</p>
         </details>
@@ -355,7 +369,7 @@ function RuleForm({ initial, submitLabel, busy, onSubmit, onCancel, testId }: {
         if (ok && !initial) setLabel("");
       }}>
       <input name="label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} required
-        placeholder="mis. Sepatu dilepas di depan pintu" aria-label="Bunyi aturan" className={`${i} flex-1 min-w-48`} />
+        placeholder="mis. Sepatu dilepas di depan pintu" aria-label="Bunyi peraturan" className={`${i} flex-1 min-w-48`} />
       <select name="category" value={category} onChange={(e) => setCategory(e.target.value as HouseRuleCategory)}
         aria-label="Kategori" className={i}>
         {HOUSE_RULE_CATEGORIES.map((c) => <option key={c} value={c}>{HOUSE_RULE_CATEGORY_LABEL[c]}</option>)}

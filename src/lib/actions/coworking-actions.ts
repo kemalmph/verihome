@@ -137,7 +137,7 @@ export async function getSite(siteId: string) {
 
   const { data: site } = await admin
     .from("sites")
-    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes, payment_methods, email, social_media, contact")
+    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes, payment_methods, email, social_media, contact, listed_publicly")
     .eq("id", siteId)
     .maybeSingle();
 
@@ -272,10 +272,15 @@ export async function updateSite(fd: FormData): Promise<{ error?: string }> {
     if (paymentMethods.length === 0) return { error: "Pilih minimal satu metode bayar." };
   }
 
+  // Public directory (20261214090000), only when the form carries the box —
+  // another form posting here must not take a site off it.
+  const listed = fd.has("listed_publicly_present") ? fd.get("listed_publicly") === "1" : undefined;
+
   const { error } = await admin
     .from("sites")
     .update({
       ...(paymentMethods ? { payment_methods: paymentMethods } : {}),
+      ...(listed !== undefined ? { listed_publicly: listed } : {}),
       name,
       status,
       site_type: siteType,

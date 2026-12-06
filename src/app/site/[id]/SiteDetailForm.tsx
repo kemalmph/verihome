@@ -24,6 +24,8 @@ interface Site {
   email?: string | null;
   social_media?: string | null;
   contact?: string | null;
+  /** Shown on the public directory /tempat (20261214090000). */
+  listed_publicly?: boolean;
 }
 
 export function SiteDetailForm({
@@ -114,6 +116,13 @@ export function SiteDetailForm({
           </Item>
           <Item label="Metode bayar diterima" className="sm:col-span-2">
             {(site.payment_methods ?? []).map(paymentMethodLabel).join(", ")}
+          </Item>
+          <Item label="Direktori publik" className="sm:col-span-2">
+            <span data-site-listed>
+              {site.listed_publicly
+                ? <>Tampil di <a href="/tempat" className="text-brand-ink hover:underline">/tempat</a></>
+                : "Tidak tampil"}
+            </span>
           </Item>
           <Item label="Catatan" className="sm:col-span-2">
             {site.notes && <span className="whitespace-pre-line">{site.notes}</span>}
@@ -215,6 +224,20 @@ export function SiteDetailForm({
             ))}
           </div>
           <span className="block text-xs text-ink-3 mt-1">Pilihan yang muncul saat mencatat pembayaran. Semua tetap dibukukan ke akun kas.</span>
+        </div>
+
+        <div className="sm:col-span-2">
+          <input type="hidden" name="listed_publicly_present" value="1" />
+          <label className="inline-flex items-start gap-2 text-sm text-ink-2">
+            <input type="checkbox" name="listed_publicly" value="1" defaultChecked={!!site.listed_publicly} className="mt-0.5" />
+            <span>
+              <span className="font-medium text-ink">Tampilkan di direktori publik</span> (<code>/tempat</code>)
+              <span className="block text-xs text-ink-3 mt-0.5">
+                Nama, tipe, area, alamat, jam operasional, peraturan, dan formulir pendaftaran yang sedang dibuka.
+                Bisa dilihat siapa saja tanpa login.
+              </span>
+            </span>
+          </label>
         </div>
 
         <Field label="Catatan" className="sm:col-span-2">

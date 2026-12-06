@@ -1,5 +1,6 @@
 "use server";
 
+import { readSiteHouseRules } from "@/lib/coworking/house-rules-read";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
@@ -297,6 +298,8 @@ export async function publicMemberForm(token: string) {
     fields: (f.fields ?? []) as FormField[],
     site: { name: site.name, address: site.address, hasLogo: !!site.logo_key, hasHeader: !!site.header_key, hasHero: !!site.hero_key },
     groups: await signupGroups(f.site_id as string),
+    // The site's house rules ("Peraturan"), shown above the form (owner, 6 Dec 2026).
+    rules: await readSiteHouseRules(f.site_id as string),
   };
 }
 

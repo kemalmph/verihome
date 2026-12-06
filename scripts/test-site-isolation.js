@@ -504,6 +504,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
     `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
+    // House rules sheet and contract annex (owner, 6 Dec 2026).
+    `/site/${B.slug}/peraturan`, `/site/${B.slug}/peraturan?reservasi=${B.res}`, `/site/${A.slug}/peraturan?reservasi=${B.res}`,
     `/api/site/${B.slug}/member-photo?member=${B.sm}`, `/api/site/${A.slug}/member-photo?member=${B.sm}`,
     `/api/site/${B.slug}/photo?photo=${B.photo}`, `/api/site/${A.slug}/photo?photo=${B.photo}`, `/api/site/${B.slug}/photo?brand=logo`, `/api/site/${B.slug}/photo?brand=hero`];
   for (const p of CROSS_PAGES) {

@@ -680,7 +680,6 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(await dash.p.locator("[data-site-cover]").count() === 1, "…in the cover layout");
     check(await dash.p.locator("[data-site-cover] a[href$='/photos']").count() === 0, "…with no 'add photos' link once all three are set, and none for the front desk");
     check(await dash.p.locator("[data-panel='site-photos'] input[type=file]").count() === 0, "…and the front desk cannot upload (no editor there)");
-    await dash.ctx.close();
     check(await dash.p.locator("[data-site-cover-title] h1").innerText() === `Forms ${RUN}`, "…with the site's name, large, beside the logo");
     {
       // Dashboard only (owner, 6 Dec 2026): the logo on the cover's bottom-left edge, the name to its right.
@@ -690,6 +689,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
       check(cover && logo && title && logo.x - cover.x < cover.width / 4 && title.x > logo.x + logo.width - 1,
         `the dashboard logo sits at the left with the name beside it (logo x ${Math.round(logo?.x - cover?.x)}, title x ${Math.round(title?.x - cover?.x)})`);
     }
+    await dash.ctx.close();
     // Every other page: the same banner, and only the page's own title below it (owner, 6 Dec 2026).
     for (const [sub, title] of [["/front-office", "Front office"], ["/members", "Member"], ["/facilities", "Facilities"]]) {
       const pg = await open(fo, `/site/${slug}${sub}`);

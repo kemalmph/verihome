@@ -2,7 +2,7 @@
 /**
  * House rules (20261213090000) — end-to-end.
  *
- * Drives the dashboard's "Aturan rumah" panel as the superadmin and reads the
+ * Drives the dashboard's "Peraturan" (House Rules) panel as the superadmin and reads the
  * database back after every step: the new CHECK values proven by writing rows
  * (§19.9); a coworking site is offered workspace rules, a kos residence rules;
  * tick rules with a note, set occupants and pets; add, refuse a duplicate,
@@ -66,7 +66,11 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
   check(n.a === 12 && n.w === 8 && n.r === 14, `standard rules: 12 all / 8 workspace / 14 residence (${JSON.stringify(n)})`);
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  // Indonesian, as the operators use it; the English frame is checked at the end.
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const host = new URL(BASE).hostname;
+  await context.addCookies([{ name: "cosystem_locale", value: "id", domain: host, path: "/" }]);
+  const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("response", (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
@@ -112,7 +116,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await form.locator('select[name="occupant_gender"]').selectOption("female");
     await form.locator('select[name="pets_policy"]').selectOption("on_request");
     await form.locator('select[name="couples_allowed"]').selectOption("no");
-    await form.getByRole("button", { name: "Simpan aturan" }).click();
+    await form.getByRole("button", { name: "Simpan peraturan" }).click();
     await settle();
     let rows = await q("select r.code, s.notes from site_house_rules s join house_rules r on r.id=s.rule_id where s.site_id=$1 order by r.code", [K.id]);
     check(JSON.stringify(rows) === JSON.stringify([{ code: "curfew", notes: "22.00" }, { code: "no_smoking", notes: null }]),
@@ -126,7 +130,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     // Back to "not stated": null, not false.
     await panel.getByRole("button", { name: "Ubah", exact: true }).click();
     await form.locator('select[name="couples_allowed"]').selectOption("");
-    await form.getByRole("button", { name: "Simpan aturan" }).click();
+    await form.getByRole("button", { name: "Simpan peraturan" }).click();
     await settle();
     check((await one("select couples_allowed from sites where id=$1", [K.id])).couples_allowed === null, "pasutri back to not stated (null)");
 
@@ -134,31 +138,31 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await panel.getByRole("button", { name: "Ubah", exact: true }).click();
     await form.locator('[data-rule-option="Dilarang merokok di dalam gedung"] input[type="checkbox"]').uncheck();
     await form.locator('[data-rule-option="Jam malam (pintu / gerbang dikunci)"] input[name="notes"]').fill("23.00");
-    await form.getByRole("button", { name: "Simpan aturan" }).click();
+    await form.getByRole("button", { name: "Simpan peraturan" }).click();
     await settle();
     rows = await q("select r.code, s.notes from site_house_rules s join house_rules r on r.id=s.rule_id where s.site_id=$1", [K.id]);
     check(rows.length === 1 && rows[0].code === "curfew" && rows[0].notes === "23.00", "untick removes, note updated");
 
     // ── the site's own rules ──
     await page.goto(`${BASE}/site/${K.slug}`, { waitUntil: "networkidle" });
-    await panel.getByRole("button", { name: "Aturan milik site" }).click();
+    await panel.getByRole("button", { name: "Peraturan milik site" }).click();
     const types = page.locator('[data-panel="house-rule-types"]');
-    check(await types.getByText(/\d+ aturan standar untuk hunian/).isVisible(), "standard rules for the batch listed as read-only");
+    check(await types.getByText(/\d+ peraturan standar untuk hunian/).isVisible(), "standard rules for the batch listed as read-only");
     const newForm = types.locator('[data-form="house-rule-new"]');
     await newForm.locator('input[name="label"]').fill(`  ${own}  `);
     await newForm.locator('select[name="category"]').selectOption("space");
-    await newForm.getByRole("button", { name: "Tambah aturan" }).click();
+    await newForm.getByRole("button", { name: "Tambah peraturan" }).click();
     await settle();
     rows = await q("select id, label, category from house_rules where site_id=$1", [K.id]);
     check(rows.length === 1 && rows[0].label === own && rows[0].category === "space", `own rule added, trimmed (${JSON.stringify(rows)})`);
     const ownId = rows[0]?.id;
 
     await newForm.locator('input[name="label"]').fill("dilarang merokok di dalam gedung");
-    await newForm.getByRole("button", { name: "Tambah aturan" }).click();
+    await newForm.getByRole("button", { name: "Tambah peraturan" }).click();
     await settle();
-    check(await types.getByText(/sudah ada sebagai aturan standar/).isVisible(), "standard wording (any case) refused");
+    check(await types.getByText(/sudah ada sebagai peraturan standar/).isVisible(), "standard wording (any case) refused");
     await newForm.locator('input[name="label"]').fill(own.toUpperCase());
-    await newForm.getByRole("button", { name: "Tambah aturan" }).click();
+    await newForm.getByRole("button", { name: "Tambah peraturan" }).click();
     await settle();
     check(await types.getByText(/sudah ada di site ini/).isVisible(), "own duplicate refused");
     check((await q("select 1 from house_rules where site_id=$1", [K.id])).length === 1, "...and nothing written");
@@ -176,13 +180,13 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await page.goto(`${BASE}/site/${K.slug}`, { waitUntil: "networkidle" });
     await panel.getByRole("button", { name: "Ubah", exact: true }).click();
     await form.locator(`[data-rule-option="${reworded}"] input[type="checkbox"]`).check();
-    await form.getByRole("button", { name: "Simpan aturan" }).click();
+    await form.getByRole("button", { name: "Simpan peraturan" }).click();
     await settle();
     check((await q("select 1 from site_house_rules where site_id=$1 and rule_id=$2", [K.id, ownId])).length === 1, "own rule ticked");
     check((await q("select 1 from site_house_rules where site_id=$1 and rule_id=$2", [K.id, await rule("curfew")])).length === 1, "...and the earlier tick kept");
     await page.screenshot({ path: `${OUT}/house-rules.png`, fullPage: true });
 
-    await panel.getByRole("button", { name: "Aturan milik site" }).click();
+    await panel.getByRole("button", { name: "Peraturan milik site" }).click();
     await types.locator(`[data-house-rule-type="${reworded}"]`).getByRole("button", { name: "Hapus" }).click();
     await settle();
     check(await types.getByText(/masih dicentang/).isVisible(), "delete refused while ticked");
@@ -204,7 +208,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     // ── untick and delete ──
     await q("delete from site_house_rules where rule_id=$1", [ownId]);
     await page.goto(`${BASE}/site/${K.slug}`, { waitUntil: "networkidle" });
-    await panel.getByRole("button", { name: "Aturan milik site" }).click();
+    await panel.getByRole("button", { name: "Peraturan milik site" }).click();
     await types.locator(`[data-house-rule-type="${reworded}"]`).getByRole("button", { name: "Hapus" }).click();
     await settle();
     check((await q("select 1 from house_rules where id=$1", [ownId])).length === 0, "unticked own rule deleted");
@@ -213,10 +217,19 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await q("update sites set occupant_gender='male', couples_allowed=true where id=$1", [W.id]);
     await page.goto(`${BASE}/site/${W.slug}`, { waitUntil: "networkidle" });
     await panel.getByRole("button", { name: "Ubah", exact: true }).click();
-    await form.getByRole("button", { name: "Simpan aturan" }).click();
+    await form.getByRole("button", { name: "Simpan peraturan" }).click();
     await settle();
     site = await one("select occupant_gender, couples_allowed from sites where id=$1", [W.id]);
     check(site.occupant_gender === "male" && site.couples_allowed === true, "workspace form leaves occupant_gender and couples_allowed as stored");
+
+    // ── the term: "Peraturan" in Indonesian, "House Rules" in English ──
+    await page.goto(`${BASE}/site/${K.slug}`, { waitUntil: "networkidle" });
+    check(await panel.getByRole("heading", { name: "Peraturan", exact: true }).isVisible(), "panel titled Peraturan (id)");
+    check(!(await page.getByText(/Aturan rumah/i).count()), "...and 'Aturan rumah' is gone");
+    await context.addCookies([{ name: "cosystem_locale", value: "en", domain: host, path: "/" }]);
+    await page.goto(`${BASE}/site/${K.slug}`, { waitUntil: "networkidle" });
+    check(await panel.getByRole("heading", { name: "House Rules", exact: true }).isVisible(), "panel titled House Rules (en)");
+    await context.addCookies([{ name: "cosystem_locale", value: "id", domain: host, path: "/" }]);
 
     check(errors.length === 0, `no page errors or 5xx (${errors.join(" | ")})`);
   } finally {
