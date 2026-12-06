@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireRecordAccess, requireSiteAccess } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { AMENITY_CATEGORIES, type AmenityCategory } from "@/lib/coworking/taxonomy";
+import { AMENITY_CATEGORIES, siteGroupOf, type AmenityCategory, type SiteGroup } from "@/lib/coworking/taxonomy";
 
 /**
  * What a building and its rooms have.
@@ -14,6 +14,11 @@ import { AMENITY_CATEGORIES, type AmenityCategory } from "@/lib/coworking/taxono
  * add, rename and delete its own types (site_id = the site; owner's request) —
  * still one row per facility, so "AC" and "A/C" stay one: a site's label may
  * not repeat a standard one or another of its own.
+ *
+ * Standard types carry an audience — workspace, residence or all — and a site
+ * is offered those of its batch (sites.site_type → SITE_TYPES[].group), its
+ * own, and anything already ticked, so changing a site's type hides nothing
+ * it has (owner, 6 Dec 2026).
  */
 
 export interface Amenity {
@@ -29,7 +34,12 @@ export interface Amenity {
 const LABEL_MAX = 60;
 
 export interface AmenityAssignments {
+  /** The types offered to this site (its batch, its own, anything ticked). */
   all: Amenity[];
+  /** The site's batch, from its type. */
+  group: SiteGroup;
+  /** Standard types left out because they belong to the other batch. */
+  otherBatch: number;
   site: string[];
   /** Site amenities ticked members-only (site.member_rules). */
   siteMembersOnly: string[];
@@ -40,8 +50,9 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
   await requireSiteAccess(siteId, "site.view");
   const admin = createAdminClient();
 
-  const [{ data: all }, { data: siteRows }, { data: unitRows }] = await Promise.all([
-    admin.from("amenities").select("id, code, label, category, icon, site_id")
+  const [{ data: site }, { data: all }, { data: siteRows }, { data: unitRows }] = await Promise.all([
+    admin.from("sites").select("site_type").eq("id", siteId).maybeSingle(),
+    admin.from("amenities").select("id, code, label, category, icon, site_id, audience")
       .or(`site_id.is.null,site_id.eq.${siteId}`)
       .order("category").order("label"),
     admin.from("site_amenities").select("amenity_id, members_only").eq("site_id", siteId),
@@ -56,8 +67,20 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
     (byUnit[r.unit_id] ??= []).push(r.amenity_id);
   }
 
+  const group = siteGroupOf(site?.site_type ?? "");
+  const ticked = new Set([
+    ...(siteRows ?? []).map((r) => r.amenity_id as string),
+    ...(unitRows ?? []).map((r) => r.amenity_id as string),
+  ]);
+  const offered = (all ?? []).filter((a) =>
+    a.site_id === siteId || a.audience === "all" || a.audience === group || ticked.has(a.id));
+
   return {
-    all: (all ?? []).map(({ site_id, ...a }) => ({ ...a, own: site_id === siteId })) as Amenity[],
+    all: offered.map((a) => ({
+      id: a.id, code: a.code, label: a.label, category: a.category, icon: a.icon, own: a.site_id === siteId,
+    })),
+    group,
+    otherBatch: (all ?? []).length - offered.length,
     site: (siteRows ?? []).map((r) => r.amenity_id),
     siteMembersOnly: (siteRows ?? []).filter((r) => r.members_only).map((r) => r.amenity_id),
     byUnit,

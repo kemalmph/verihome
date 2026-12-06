@@ -4,7 +4,9 @@ import { useState } from "react";
 import {
   createAmenityType, updateAmenityType, deleteAmenityType, type Amenity,
 } from "@/lib/actions/amenity-actions";
-import { AMENITY_CATEGORIES, AMENITY_CATEGORY_LABEL, type AmenityCategory } from "@/lib/coworking/taxonomy";
+import {
+  AMENITY_CATEGORIES, AMENITY_CATEGORY_LABEL, SITE_GROUP_LABEL, type AmenityCategory, type SiteGroup,
+} from "@/lib/coworking/taxonomy";
 
 /**
  * The site's own facility types (owner, 6 Dec 2026): add, rename,
@@ -12,9 +14,12 @@ import { AMENITY_CATEGORIES, AMENITY_CATEGORY_LABEL, type AmenityCategory } from
  * listed here — changing one would change it for other sites too.
  * site.settings, like the building's own facilities.
  */
-export function AmenityTypeManager({ siteId, all, onChanged, onClose }: {
+export function AmenityTypeManager({ siteId, all, group, otherBatch, onChanged, onClose }: {
   siteId: string;
   all: Amenity[];
+  /** The site's batch and how many standard types belong to the other one. */
+  group: SiteGroup;
+  otherBatch: number;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -109,9 +114,15 @@ export function AmenityTypeManager({ siteId, all, onChanged, onClose }: {
 
         <details className="mt-4">
           <summary className="text-xs text-ink-3 cursor-pointer">
-            {standard.length} jenis standar (berlaku untuk semua site, tidak bisa diubah di sini)
+            {standard.length} jenis standar untuk {SITE_GROUP_LABEL[group].toLowerCase()} (berlaku untuk semua site, tidak bisa diubah di sini)
           </summary>
           <p className="text-sm text-ink-2 mt-2">{standard.map((a) => a.label).join(" · ")}</p>
+          {otherBatch > 0 && (
+            <p className="text-xs text-ink-3 mt-2">
+              {otherBatch} jenis standar lain untuk {SITE_GROUP_LABEL[group === "workspace" ? "residence" : "workspace"].toLowerCase()} tidak
+              ditampilkan. Tipe site menentukan kelompoknya; ubah di Detail Site (Dashboard).
+            </p>
+          )}
         </details>
       </div>
     </div>
