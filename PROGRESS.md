@@ -46,7 +46,9 @@ dengan `supabase db reset`; **belum diterapkan ke produksi**):
   tetap sebagai riwayat), kolom `purpose` (`statement`/`reminder`), indeks
   `auto_once` kini per folio+bulan+kanal+purpose, CHECK `auto_month` boleh
   email atau telegram.
-- `sites.logo_key`, `sites.header_key`; tabel baru **`site_photos`** (kind
+- `sites.logo_key`, `sites.header_key`, `sites.hero_key` (foto utama/hero,
+  mis. eksterior — permintaan susulan owner di sesi yang sama, dimasukkan ke
+  migration ini karena belum di produksi); tabel baru **`site_photos`** (kind
   `unit`/`amenity`/`floor_plan`, caption, FK komposit ke unit site yang sama
   dan ke `site_amenities(site_id, amenity_id)` — `ON DELETE CASCADE`, jadi
   mencabut fasilitas dari site ikut menghapus fotonya). RLS on, service_role
@@ -87,15 +89,18 @@ Kode:
   - Undangan **pemilik properti** (`/admin/owners`, marketplace lama) masih
     WhatsApp — di luar coworking, tidak diubah.
 - **Foto site** (`site-photo-actions.ts`, bucket R2 privat
-  `site-photos/<site>/`, dibaca lewat `/api/site/[id]/photo?brand=|photo=`
+  `site-photos/<site>/`, dibaca lewat `/api/site/[id]/photo?brand=logo|header|hero` / `?photo=`
   dengan cek `site.view`): Facilities punya bagian "Foto & denah" — logo &
-  header (`site.settings`), denah dengan keterangan (`site.settings`), foto per
+  header & foto utama/hero (`site.settings`; hero 16:9, maks 1920 px), denah dengan keterangan (`site.settings`), foto per
   unit (`site.units`), foto per fasilitas gedung (`site.settings`); maks 12
   per target; diperkecil di browser (logo 512 px, header 1600, denah 1800,
-  foto 1400). Dashboard site & Facilities menampilkan logo + header; formulir
-  publik `/daftar/[token]` juga, lewat `/api/daftar/[token]/brand?which=`
-  (token hanya membuka logo/header site itu).
-- Tes: `test-member-forms-and-statements` 129/0 (+bagian D: username/password,
+  foto 1400). Dashboard site menampilkan logo + header + hero (di kanan nama site);
+  Facilities logo + header; formulir publik `/daftar/[token]` logo + header
+  (hero sebagai gantinya bila header kosong), lewat
+  `/api/daftar/[token]/brand?which=` (token hanya membuka logo/header/hero
+  site itu).
+- Tes (diulang setelah hero ditambahkan, DB lokal baru): `test-member-forms-and-statements` 133/0,
+  `test-site-isolation` 2217/0. Sebelumnya: `test-member-forms-and-statements` 129/0 (+bagian D: username/password,
   login username, Telegram bot & share, pengingat, foto site & rutenya),
   `test-site-isolation` 2200/0 (+aksi Telegram & foto, rute foto lintas
   site, `site_photos` di snapshot B), `test-member-groups` 32/0 (teks team),

@@ -285,17 +285,17 @@ export async function publicMemberForm(token: string) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const admin = createAdminClient();
   const { data: f } = await admin.from("site_member_forms")
-    .select("id, site_id, title, intro, status, fields, sites(name, address, status, logo_key, header_key)")
+    .select("id, site_id, title, intro, status, fields, sites(name, address, status, logo_key, header_key, hero_key)")
     .eq("public_token", token).maybeSingle();
   if (!f) return null;
   const site = (Array.isArray(f.sites) ? f.sites[0] : f.sites) as
-    { name: string; address: string | null; status: string; logo_key: string | null; header_key: string | null } | null;
+    { name: string; address: string | null; status: string; logo_key: string | null; header_key: string | null; hero_key: string | null } | null;
   if (!site) return null;
   return {
     title: f.title as string, intro: f.intro as string | null,
     open: f.status === "open" && site.status !== "closed",
     fields: (f.fields ?? []) as FormField[],
-    site: { name: site.name, address: site.address, hasLogo: !!site.logo_key, hasHeader: !!site.header_key },
+    site: { name: site.name, address: site.address, hasLogo: !!site.logo_key, hasHeader: !!site.header_key, hasHero: !!site.hero_key },
     groups: await signupGroups(f.site_id as string),
   };
 }

@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { compressPhoto } from "@/lib/client/compress-photo";
 import {
   addSitePhoto, deleteSitePhoto, setSiteBrandImage, updateSitePhoto,
-  type PhotoKind, type SitePhotoRow, type SitePhotos,
+  type BrandImage, type PhotoKind, type SitePhotoRow, type SitePhotos,
 } from "@/lib/actions/site-photo-actions";
 
 const smallBtn =
   "inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-line-strong bg-white text-xs font-semibold text-ink-2 hover:bg-canvas " +
   "disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
+
+const BRAND_NAME: Record<BrandImage, string> = { logo: "Logo", header: "Foto header", hero: "Foto utama" };
 
 /** Under the server's 900 KB cap, keeping as much detail as a floor plan needs. */
 async function shrink(file: File, max: number): Promise<Blob> {
@@ -107,12 +109,13 @@ export function SitePhotosManager({ siteId, photos, units, amenities, canSetting
     startTransition(() => router.refresh());
   }
 
-  async function brand(which: "logo" | "header", blob: Blob | null) {
+  async function brand(which: BrandImage, blob: Blob | null) {
+    const name = BRAND_NAME[which];
     const fd = new FormData();
     if (blob) fd.set("photo", blob, `${which}.jpg`); else fd.set("remove", "1");
     done(await setSiteBrandImage(siteId, which, fd), blob
-      ? `${which === "logo" ? "Logo" : "Foto header"} disimpan.`
-      : `${which === "logo" ? "Logo" : "Foto header"} dihapus.`);
+      ? `${name} disimpan.`
+      : `${name} dihapus.`);
   }
 
   async function add(kind: PhotoKind, blob: Blob, target: { unit_id?: string; amenity_id?: string }, caption?: string) {
@@ -152,10 +155,13 @@ export function SitePhotosManager({ siteId, photos, units, amenities, canSetting
         </p>
       )}
 
-      {/* Logo and header */}
+      {/* Logo, header and hero */}
       <div className="bg-white border border-line rounded-2xl shadow-card p-5" data-panel="site-brand">
-        <h3 className="text-sm font-semibold text-ink mb-1">Logo & foto header</h3>
-        <p className="text-xs text-ink-3 mb-4">Tampil di halaman site dan di formulir pendaftaran member.</p>
+        <h3 className="text-sm font-semibold text-ink mb-1">Logo, foto header & foto utama</h3>
+        <p className="text-xs text-ink-3 mb-4">
+          Tampil di halaman site dan di formulir pendaftaran member. Header: banner lebar. Foto utama (hero): wajah
+          site, misalnya eksterior gedung.
+        </p>
         <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 items-start">
           <div>
             <div className="w-28 h-28 rounded-2xl border border-line bg-canvas flex items-center justify-center overflow-hidden">
@@ -185,6 +191,21 @@ export function SitePhotosManager({ siteId, photos, units, amenities, canSetting
               </div>
             )}
           </div>
+        </div>
+        <div className="mt-6 max-w-xl" data-brand-slot="hero">
+          <span className="block text-xs font-semibold text-ink-2 mb-1.5">Foto utama (hero)</span>
+          <div className="w-full aspect-[16/9] rounded-2xl border border-line bg-canvas flex items-center justify-center overflow-hidden">
+            {photos.hero
+              // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+              ? <img src={src(`brand=hero&v=${photos.hero}`)} alt="Foto utama site" className="w-full h-full object-cover" data-brand-image="hero" />
+              : <span className="text-xs text-ink-3">Belum ada foto utama — mis. foto eksterior gedung</span>}
+          </div>
+          {canSettings && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              <Pick label={photos.hero ? "Ganti foto utama" : "Unggah foto utama"} max={1920} onPicked={(b) => brand("hero", b)} />
+              {photos.hero && <button type="button" className={smallBtn} onClick={() => confirm("Hapus foto utama?") && brand("hero", null)}>Hapus</button>}
+            </div>
+          )}
         </div>
       </div>
 

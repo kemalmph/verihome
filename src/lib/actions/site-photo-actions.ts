@@ -8,11 +8,12 @@ import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { discardPhoto, readPhoto, storeImage } from "@/lib/coworking/member-photos";
 
 /**
- * Site images (20261209090000, owner 6 Dec 2026): the site's logo and header
+ * Site images (20261209090000, owner 6 Dec 2026): the site's logo, header
+ * photo and hero picture (e.g. the exterior), and
  * photo, photos of each unit and each site facility, and floor plans.
  *
  *   listSitePhotos       site.view
- *   setSiteBrandImage    site.settings — logo / header, replace or remove
+ *   setSiteBrandImage    site.settings — logo / header / hero, replace or remove
  *   addSitePhoto         unit: site.units; facility and floor plan: site.settings
  *   deleteSitePhoto      the same permission as adding that kind
  *   updateSitePhoto      caption, the same permission
@@ -39,6 +40,7 @@ export interface SitePhotos {
   /** A short tag that changes with the image (for the browser cache), or null when there is none. */
   logo: string | null;
   header: string | null;
+  hero: string | null;
   photos: SitePhotoRow[];
 }
 
@@ -57,24 +59,29 @@ export async function listSitePhotos(siteId: string): Promise<SitePhotos> {
   await requireSiteAccess(siteId, "site.view");
   const admin = createAdminClient();
   const [{ data: site }, { data: photos }] = await Promise.all([
-    admin.from("sites").select("logo_key, header_key").eq("id", siteId).maybeSingle(),
+    admin.from("sites").select("logo_key, header_key, hero_key").eq("id", siteId).maybeSingle(),
     admin.from("site_photos").select("id, kind, unit_id, amenity_id, caption, created_at")
       .eq("site_id", siteId).order("sort_order").order("created_at"),
   ]);
   const tag = (k: string | null | undefined) => (k ? k.slice(-12, -4) : null);
-  return { logo: tag(site?.logo_key), header: tag(site?.header_key), photos: (photos ?? []) as SitePhotoRow[] };
+  return { logo: tag(site?.logo_key), header: tag(site?.header_key), hero: tag(site?.hero_key), photos: (photos ?? []) as SitePhotoRow[] };
 }
 
 function refresh(siteId: string) {
   revalidatePath(`/site/${siteId}`, "layout");
 }
 
-/** Replace (field "photo") or remove (remove=1) the site's logo or header photo. */
-export async function setSiteBrandImage(siteId: string, which: "logo" | "header", fd: FormData) {
+export type BrandImage = "logo" | "header" | "hero";
+const BRAND_COLUMN: Record<BrandImage, "logo_key" | "header_key" | "hero_key"> = {
+  logo: "logo_key", header: "header_key", hero: "hero_key",
+};
+
+/** Replace (field "photo") or remove (remove=1) the site's logo, header photo or hero picture. */
+export async function setSiteBrandImage(siteId: string, which: BrandImage, fd: FormData) {
   return siteGuard(async () => {
     await requireSiteAccess(siteId, "site.settings");
-    if (which !== "logo" && which !== "header") return { error: "Not found." };
-    const col = which === "logo" ? "logo_key" : "header_key";
+    if (!Object.hasOwn(BRAND_COLUMN, which)) return { error: "Not found." };
+    const col = BRAND_COLUMN[which];
     const admin = createAdminClient();
     const { data: site } = await admin.from("sites").select(col).eq("id", siteId).maybeSingle();
     if (!site) return { error: "Not found." };

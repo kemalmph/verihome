@@ -23,7 +23,8 @@ export default async function SignupPage({ params }: { params: Promise<{ token: 
         <SignupCard token={token} siteName={form.site.name} title={form.title} intro={form.intro}
           fields={form.fields} groups={form.groups} telegramBot={telegramBotUsername()} open={form.open}
           logoUrl={form.site.hasLogo ? `/api/daftar/${token}/brand?which=logo` : null}
-          headerUrl={form.site.hasHeader ? `/api/daftar/${token}/brand?which=header` : null} />
+          headerUrl={form.site.hasHeader ? `/api/daftar/${token}/brand?which=header`
+            : form.site.hasHero ? `/api/daftar/${token}/brand?which=hero` : null} />
         <p className="text-xs text-ink-3 mt-4 text-center">
           Data Anda disimpan oleh {form.site.name} untuk keperluan keanggotaan.
         </p>

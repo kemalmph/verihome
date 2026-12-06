@@ -4,7 +4,7 @@
 --   2. a username and password chosen on the member signup form;
 --   3. folio statements and payment reminders through Telegram (WhatsApp is
 --      no longer offered; rows already sent that way stay as history);
---   4. a logo and a header photo per site, photos per unit and per site
+--   4. a logo, a header photo and a hero picture (e.g. the exterior) per site, photos per unit and per site
 --      facility, and floor-plan images.
 --
 -- Every image is an object key in the PRIVATE R2 bucket, never a URL, read
@@ -53,9 +53,11 @@ COMMENT ON TABLE public.folio_statement_sends IS
 -- ─── 4. site images ─────────────────────────────────────────────────────────
 ALTER TABLE public.sites
   ADD COLUMN logo_key   text,
-  ADD COLUMN header_key text;
+  ADD COLUMN header_key text,
+  ADD COLUMN hero_key   text;
 COMMENT ON COLUMN public.sites.logo_key IS 'Site logo: object key in the private R2 bucket.';
-COMMENT ON COLUMN public.sites.header_key IS 'Site header photo: object key in the private R2 bucket.';
+COMMENT ON COLUMN public.sites.header_key IS 'Site header photo (a wide banner): object key in the private R2 bucket.';
+COMMENT ON COLUMN public.sites.hero_key IS 'Site hero picture, e.g. the building exterior: object key in the private R2 bucket.';
 
 -- Photos of a unit, of one of the site's facilities (site_amenities), and
 -- floor plans of the site. Each row belongs to exactly one thing on its own

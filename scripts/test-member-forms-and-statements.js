@@ -592,7 +592,9 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     };
     await upload(p.locator("[data-panel='site-brand']"), "Unggah logo");
     await upload(p.locator("[data-panel='site-brand']"), "Unggah foto header");
-    const keys = await one("select logo_key, header_key from sites where id=$1", [site.id]);
+    await upload(p.locator("[data-panel='site-brand']"), "Unggah foto utama");
+    const keys = await one("select logo_key, header_key, hero_key from sites where id=$1", [site.id]);
+    check(/^site-photos\//.test(keys.hero_key ?? "") && keys.hero_key !== keys.header_key, `the hero picture (exterior) is stored on its own (${keys.hero_key})`);
     check(/^site-photos\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(keys.logo_key ?? "") && /^site-photos\//.test(keys.header_key ?? ""),
       `logo and header stored in the private bucket (${keys.logo_key})`);
     const logoFile = fs.readFileSync(path.join(process.cwd(), ".local-private", keys.logo_key));
@@ -612,13 +614,15 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
       await img.evaluate((e) => e.complete ? null : new Promise((r) => { e.onload = e.onerror = r; }));
     }
     const shown = await p.locator("[data-site-photo] img, img[data-brand-image]").evaluateAll((els) => els.map((e) => e.complete && e.naturalWidth > 0));
-    check(shown.length >= 5 && shown.every(Boolean), `the facilities page shows all five images (${shown.length})`);
+    check(shown.length >= 6 && shown.every(Boolean), `the facilities page shows all six images (${shown.length})`);
     await ctx.close();
 
     // The dashboard shows logo and header; the public form shows them too.
     const dash = await open(fo, `/site/${slug}`);
     check(await dash.p.locator("img[data-site-logo]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false)
-      && await dash.p.locator("img[data-site-header]").count() === 1, "the site dashboard shows the logo and header");
+      && await dash.p.locator("img[data-site-header]").count() === 1
+      && await dash.p.locator("img[data-site-hero]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false),
+      "the site dashboard shows the logo, header and hero");
     check(await dash.p.locator("[data-panel='site-photos'] input[type=file]").count() === 0, "…and the front desk cannot upload (no editor there)");
     await dash.ctx.close();
     await db.query("update site_member_forms set status='open' where id=$1", [form.id]);
@@ -637,6 +641,9 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     for (const [who, url, want, what] of [
       [fo, `/api/site/${slug}/photo?photo=${pid}`, 200, "this site's staff open a unit photo"],
       [fo, `/api/site/${slug}/photo?brand=logo`, 200, "…and the logo"],
+      [fo, `/api/site/${slug}/photo?brand=hero`, 200, "…and the hero picture"],
+      [outsider, `/api/site/${slug}/photo?brand=hero`, 404, "another site's staff cannot open the hero"],
+      [null, `/api/daftar/${form.public_token}/brand?which=hero`, 200, "the public form's token opens the hero"],
       [outsider, `/api/site/${slug}/photo?photo=${pid}`, 404, "another site's staff cannot, via this site"],
       [outsider, `/api/site/other-${RUN}/photo?photo=${pid}`, 404, "…nor via their own site"],
       [null, `/api/site/${slug}/photo?brand=logo`, 404, "the public cannot use the staff route"],

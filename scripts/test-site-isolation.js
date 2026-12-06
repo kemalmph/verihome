@@ -482,7 +482,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
     `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
     `/api/site/${B.slug}/member-photo?member=${B.sm}`, `/api/site/${A.slug}/member-photo?member=${B.sm}`,
-    `/api/site/${B.slug}/photo?photo=${B.photo}`, `/api/site/${A.slug}/photo?photo=${B.photo}`, `/api/site/${B.slug}/photo?brand=logo`];
+    `/api/site/${B.slug}/photo?photo=${B.photo}`, `/api/site/${A.slug}/photo?photo=${B.photo}`, `/api/site/${B.slug}/photo?brand=logo`, `/api/site/${B.slug}/photo?brand=hero`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -590,6 +590,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["listSitePhotos", [A.id], ["site.view"]],
     // No file: refused after the guard ("Pilih gambar.").
     ["setSiteBrandImage", [A.id, "header", F()], ["site.settings"]],
+    ["setSiteBrandImage", [A.id, "hero", F()], ["site.settings"]],
     ["addSitePhoto", [A.id, F({ kind: "floor_plan" })], ["site.settings"]],
     ["addSitePhoto", [A.id, F({ kind: "unit", unit_id: A.unit })], ["site.units"]],
     ["updateSitePhoto", [A.id, A.photo, "Denah"], ["site.settings"]],
