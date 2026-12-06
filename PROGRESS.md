@@ -4,7 +4,9 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (banner site — foto header + logo bulat di
+Terakhir diperbarui: 2026-12-06 (Detail site pindah ke Dashboard, tempat
+denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**,
+lihat "Sesi 6 Des 2026 (lanjutan 10)"; tanpa migration) · sebelumnya (banner site — foto header + logo bulat di
 tengah — di semua panel dan halaman detail; placeholder logo bulat — branch
 `claude/zen-hypatia-sjdjdc`, **PR #47**, lihat "Sesi 6 Des 2026 (lanjutan 9)";
 tanpa migration; System Reference versi 49) · sebelumnya (menu Back office "Foto & Denah", foto unit &
@@ -29,6 +31,30 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 10, permintaan owner) — Detail site di Dashboard, denah di Facilities — **belum ada PR**
+
+Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #47
+di-merge). Tanpa migration.
+
+- **Detail site** (nama, tipe, area, status, pemilik, alamat, peta, jam
+  operasional, metode bayar, catatan) pindah dari Facilities ke **Dashboard**,
+  di bagian bawah. `SiteDetailForm` dipindah ke `src/app/site/[id]/`; tetap
+  read-only sampai "Ubah" (`site.settings`); daftar pemilik hanya untuk
+  superadmin.
+- **Facilities** kini dibuka dengan bagian **Denah** (`data-panel=
+  "facility-floor-plans"`): denah yang diunggah di Back office › Foto & Denah
+  tampil besar dengan keterangannya; tombol "Tambah denah"/"Kelola denah" ke
+  Foto & Denah untuk `site.settings`; kosong → placeholder. Unggah tetap di
+  Foto & Denah (satu tempat).
+- Tes disesuaikan: `test-coworking-admin` (Detail site di dashboard, denah di
+  Facilities), `test-pricing` (metode bayar diubah di dashboard),
+  `test-member-forms-and-statements` (denah tampil di Facilities). `tsc`,
+  `eslint`, `next build` lulus; **tes browser belum dijalankan** (Docker tidak
+  tersedia di session ini).
+- System Reference perlu disesuaikan (§21 *The site menu*: baris Dashboard dan
+  Facilities, paragraf "Site details sit on Facilities…") — belum diubah,
+  menunggu permintaan owner.
 
 ### Sesi 6 Des 2026 (lanjutan 9, permintaan owner) — banner site di semua panel, logo bulat — **PR #47**
 
