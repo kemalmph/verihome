@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateSite } from "@/lib/actions/coworking-actions";
-import { SITE_STATUSES, SITE_TYPES, siteStatusLabel, siteTypeLabel } from "@/lib/coworking/taxonomy";
+import { SITE_STATUSES, SITE_TYPE_GROUPS, siteStatusLabel, siteTypeLabel } from "@/lib/coworking/taxonomy";
 import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/coworking/payment-methods";
 
 interface Site {
@@ -143,8 +143,10 @@ export function SiteDetailForm({
 
         <Field label="Tipe">
           <select name="site_type" defaultValue={site.site_type} className={inputCls}>
-            {SITE_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
+            {SITE_TYPE_GROUPS.map((g) => (
+              <optgroup key={g.group} label={g.label}>
+                {g.types.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </optgroup>
             ))}
           </select>
         </Field>

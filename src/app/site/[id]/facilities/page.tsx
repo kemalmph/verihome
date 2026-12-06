@@ -97,7 +97,7 @@ export default async function FacilitiesPage({ params }: Props) {
         </section>
 
         <UnitManager
-          siteId={site.id} units={units}
+          siteId={site.id} units={units} group={amenities.group}
           photos={photos.photos.filter((p) => p.kind === "unit")}
           canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
           costs={can("site.units") ? await getUnitCosts(site.id) : {}}

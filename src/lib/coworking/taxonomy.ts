@@ -11,17 +11,29 @@
  * have to land together.
  */
 
+/**
+ * `group` is the batch the type is offered to (see SITE_TYPES); "all" for
+ * both. The form keeps a unit's current type even when it is outside the
+ * site's batch, so changing a site's type never rewrites a unit.
+ */
 export const UNIT_TYPES = [
-  { value: "hot_desk",       label: "Hot desk",        hint: "Meja bebas, siapa pun yang datang" },
-  { value: "dedicated_desk", label: "Dedicated desk",  hint: "Meja tetap atas nama satu orang" },
-  { value: "private_room",   label: "Private office",  hint: "Kantor tertutup untuk satu penyewa, biasanya kontrak bulanan" },
-  { value: "meeting_room",   label: "Ruang rapat",     hint: "Dipesan per sesi" },
-  { value: "event_space",    label: "Ruang acara",     hint: "Aula atau area serbaguna" },
-  { value: "studio",         label: "Studio",          hint: "Studio rekaman / podcast, dipesan per jam" },
-  { value: "retail_lot",     label: "Lot ritel",       hint: "Disewakan ke penyewa ritel" },
-  { value: "cafe",           label: "Kafe",            hint: "Area kafe di dalam gedung" },
-  { value: "storage",        label: "Gudang / loker",  hint: "Penyimpanan" },
+  { value: "hot_desk",       label: "Hot desk",        hint: "Meja bebas, siapa pun yang datang",                            group: "workspace" },
+  { value: "dedicated_desk", label: "Dedicated desk",  hint: "Meja tetap atas nama satu orang",                              group: "workspace" },
+  { value: "private_room",   label: "Private office",  hint: "Kantor tertutup untuk satu penyewa, biasanya kontrak bulanan", group: "workspace" },
+  { value: "meeting_room",   label: "Ruang rapat",     hint: "Dipesan per sesi",                                             group: "workspace" },
+  { value: "event_space",    label: "Ruang acara",     hint: "Aula atau area serbaguna",                                     group: "all" },
+  { value: "studio",         label: "Studio",          hint: "Studio rekaman / podcast, dipesan per jam",                    group: "workspace" },
+  { value: "room",           label: "Kamar",           hint: "Kamar kos atau coliving untuk satu penyewa",                   group: "residence" },
+  { value: "shared_room_bed",label: "Bed (kamar bersama)", hint: "Satu tempat tidur di kamar yang dipakai bersama",          group: "residence" },
+  { value: "apartment_unit", label: "Unit apartemen",  hint: "Studio, 1BR, 2BR, dan seterusnya",                             group: "residence" },
+  { value: "retail_lot",     label: "Lot ritel",       hint: "Disewakan ke penyewa ritel",                                   group: "all" },
+  { value: "cafe",           label: "Kafe",            hint: "Area kafe di dalam gedung",                                    group: "all" },
+  { value: "storage",        label: "Gudang / loker",  hint: "Penyimpanan",                                                  group: "all" },
 ] as const;
+
+/** Unit types offered to a site of this batch. */
+export const unitTypesFor = (group: SiteGroup) =>
+  UNIT_TYPES.filter((t) => t.group === group || t.group === "all");
 
 export const LETTING_MODES = [
   { value: "hourly",  label: "Per jam",   hint: "Dipesan per slot waktu" },
@@ -37,19 +49,29 @@ export const UNIT_STATUSES = [
 ] as const;
 
 /**
- * What kind of building a site is.
- *
- * One value today. Kosan, hostel and event space are on the roadmap and are
- * deliberately absent: a dropdown offering a business line that does not exist
- * is a promise the product cannot keep.
+ * What kind of building a site is, and which batch it belongs to (owner,
+ * 6 Dec 2026): workspace or residence. The batch decides which standard
+ * facility types and unit types the site is offered — two batches rather than
+ * one vocabulary per type, to keep it simple.
  *
  * Adding one means widening sites_site_type_check in the same change — a DROP
  * then ADD, never an ALTER, and the new value proven by writing a row with it
  * (§19.9).
  */
 export const SITE_TYPES = [
-  { value: "coworking", label: "Coworking" },
+  { value: "coworking",    label: "Coworking space", group: "workspace" },
+  { value: "creative_hub", label: "Creative hub",    group: "workspace" },
+  { value: "kos",          label: "Kos",             group: "residence" },
+  { value: "coliving",     label: "Coliving",        group: "residence" },
+  { value: "apartment",    label: "Apartemen sewa",  group: "residence" },
 ] as const;
+
+export type SiteGroup = "workspace" | "residence";
+export const SITE_GROUP_LABEL: Record<SiteGroup, string> = { workspace: "Workspace", residence: "Hunian" };
+
+/** The batch of a site type; an unknown type reads as workspace, as every site was before. */
+export const siteGroupOf = (siteType: string): SiteGroup =>
+  SITE_TYPES.find((t) => t.value === siteType)?.group ?? "workspace";
 
 /**
  * Reservation state. Mirrors unit_reservations_status_check.
@@ -154,3 +176,8 @@ export const AMENITY_CATEGORY_LABEL: Record<AmenityCategory, string> = {
   safety: "Keamanan",
   other: "Lainnya",
 };
+
+/** SITE_TYPES grouped by batch, for a select with an optgroup per batch. */
+export const SITE_TYPE_GROUPS = (["workspace", "residence"] as const).map((g) => ({
+  group: g, label: SITE_GROUP_LABEL[g], types: SITE_TYPES.filter((t) => t.group === g),
+}));

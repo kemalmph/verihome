@@ -9,7 +9,7 @@ import { setUnitMembersOnly } from "@/lib/actions/member-rules-actions";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
 import { PhotoField, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import {
-  UNIT_TYPES, LETTING_MODES, UNIT_STATUSES,
+  UNIT_TYPES, LETTING_MODES, UNIT_STATUSES, unitTypesFor, type SiteGroup,
   lettingModeLabel, unitStatusLabel, pricePeriodLabel,
 } from "@/lib/coworking/taxonomy";
 
@@ -18,8 +18,10 @@ const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 /** Types that are always for members (owner's rule, 1 Dec 2026); mirrors lettable_units.requires_membership. */
 const ALWAYS_MEMBERS = new Set(["private_room", "hot_desk"]);
 
-export function UnitManager({ siteId, units, canEdit = true, canMemberRules = false, costs = {}, photos = [] }: {
+export function UnitManager({ siteId, units, group = "workspace", canEdit = true, canMemberRules = false, costs = {}, photos = [] }: {
   siteId: string; units: UnitRow[];
+  /** The site's batch: the unit types offered (owner, 6 Dec 2026). */
+  group?: SiteGroup;
   /** This site's unit photos (site_photos kind 'unit'); uploaded inside the unit form (owner, 7 Dec 2026). */
   photos?: SitePhotoRow[];
   /** HPP per unit id (20261205090000), for those who keep units. */
@@ -97,6 +99,7 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
           <UnitForm
             mode="create"
             siteId={siteId}
+            group={group}
             onCancel={() => setAdding(false)}
             onSubmit={async (fd, queue) => { if (await submit(fd, createUnit, queue)) setAdding(false); }}
           />
@@ -107,8 +110,10 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
         <div className="px-6 pb-10 pt-4 text-center">
           <p className="text-ink font-semibold">Belum ada unit</p>
           <p className="text-ink-3 text-sm mt-1 max-w-md mx-auto">
-            Meja, ruang rapat, lot ritel, atau area kafe. Tipe menyebut wujudnya;
-            cara sewa menyebut bagaimana ia disewakan.
+            {group === "residence"
+              ? "Kamar, bed di kamar bersama, atau unit apartemen."
+              : "Meja, ruang rapat, lot ritel, atau area kafe."}{" "}
+            Tipe menyebut wujudnya; cara sewa menyebut bagaimana ia disewakan.
           </p>
         </div>
       ) : (
@@ -124,6 +129,7 @@ export function UnitManager({ siteId, units, canEdit = true, canMemberRules = fa
                     <UnitForm
                       mode="edit"
                       siteId={siteId}
+                      group={group}
                       unit={u}
                       photos={photosOf(u.id)}
                       onPhotosChanged={refresh}
@@ -278,10 +284,11 @@ function UnitStatusPill({ status }: { status: string }) {
 }
 
 function UnitForm({
-  mode, siteId, unit, cost = 0, photos = [], onPhotosChanged, onSubmit, onCancel,
+  mode, siteId, group, unit, cost = 0, photos = [], onPhotosChanged, onSubmit, onCancel,
 }: {
   mode: "create" | "edit";
   siteId: string;
+  group: SiteGroup;
   unit?: UnitRow;
   cost?: number;
   /** Edit: the unit's saved photos (sent at once when picked). */
@@ -293,6 +300,12 @@ function UnitForm({
 }) {
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<QueuedPhoto[]>([]);
+  // The site's batch, plus the unit's own type if it is outside it (a site
+  // whose type changed): editing must not silently change a unit's type.
+  const offered = [
+    ...unitTypesFor(group),
+    ...UNIT_TYPES.filter((t) => t.value === unit?.unit_type && !unitTypesFor(group).some((o) => o.value === t.value)),
+  ];
 
   return (
     <form
@@ -307,11 +320,11 @@ function UnitForm({
     >
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <L label="Nama" className="col-span-2">
-          <input name="name" required defaultValue={unit?.name ?? ""} placeholder="Desk A-12" className={i} />
+          <input name="name" required defaultValue={unit?.name ?? ""} placeholder={group === "residence" ? "Kamar 101" : "Desk A-12"} className={i} />
         </L>
         <L label="Tipe">
-          <select name="unit_type" defaultValue={unit?.unit_type ?? "hot_desk"} className={i}>
-            {UNIT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          <select name="unit_type" defaultValue={unit?.unit_type ?? offered[0].value} className={i}>
+            {offered.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </L>
         <L label="Cara sewa">

@@ -88,7 +88,7 @@ export function AmenityManager({
       </div>
 
       {typesOpen && (
-        <AmenityTypeManager siteId={siteId} all={assignments.all} onChanged={refresh} onClose={() => setTypesOpen(false)} />
+        <AmenityTypeManager siteId={siteId} all={assignments.all} group={assignments.group} otherBatch={assignments.otherBatch} onChanged={refresh} onClose={() => setTypesOpen(false)} />
       )}
 
       {error && (

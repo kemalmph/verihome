@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSite } from "@/lib/actions/coworking-actions";
-import { SITE_STATUSES, SITE_TYPES } from "@/lib/coworking/taxonomy";
+import { SITE_STATUSES, SITE_TYPE_GROUPS } from "@/lib/coworking/taxonomy";
 
 interface Props {
   /** Null unless the viewer is a superadmin: only they assign a site's owner. */
@@ -62,8 +62,10 @@ export function NewSiteForm({ owners }: Props) {
 
         <Field label="Tipe">
           <select name="site_type" defaultValue="coworking" className={inputCls}>
-            {SITE_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
+            {SITE_TYPE_GROUPS.map((g) => (
+              <optgroup key={g.group} label={g.label}>
+                {g.types.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </optgroup>
             ))}
           </select>
         </Field>
