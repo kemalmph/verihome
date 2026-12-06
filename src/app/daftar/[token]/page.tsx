@@ -20,7 +20,7 @@ export default async function SignupPage({ params }: { params: Promise<{ token: 
     <main className="min-h-screen bg-cream-2 py-10 px-4">
       <div className="max-w-xl mx-auto">
         <SignupCard token={token} siteName={form.site.name} title={form.title} intro={form.intro}
-          fields={form.fields} open={form.open} />
+          fields={form.fields} groups={form.groups} open={form.open} />
         <p className="text-xs text-ink-3 mt-4 text-center">
           Data Anda disimpan oleh {form.site.name} untuk keperluan keanggotaan.
         </p>

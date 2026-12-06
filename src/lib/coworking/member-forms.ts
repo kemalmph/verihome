@@ -89,3 +89,11 @@ export function readAnswers(fields: FormField[], get: (k: string) => string | nu
   }
   return { answers };
 }
+
+/** Year of birth: four digits, not before 1900, not after this year. */
+export function parseBirthYear(v: string | null, thisYear: number): number | null | { error: string } {
+  if (!v) return null;
+  const y = Number(v);
+  if (!/^\d{4}$/.test(v) || y < 1900 || y > thisYear) return { error: "Tahun lahir tidak valid." };
+  return y;
+}

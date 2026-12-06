@@ -26,6 +26,7 @@ const RUN = Date.now().toString(36);
 const res = [];
 const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : "  FAIL", what); };
 
+const fs = require("fs"), path = require("path");
 (async () => {
   const db = new Client({ host: "127.0.0.1", port: 54322, user: "postgres", password: "postgres", database: "postgres" });
   await db.connect();
@@ -86,6 +87,8 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(await pv.locator('input[name="website"]').count() === 0, "preview has no honeypot");
     await pv.locator('input[name="name"]').fill("Coba Pratinjau");
     await pv.locator('input[name="email"]').fill(`pv-${RUN}@test.invalid`);
+    await pv.locator('input[name="nickname"]').fill("Coba");
+    await pv.locator('input[name="birth_year"]').fill("1990");
     await pv.getByLabel(/Nomor KTP/).fill("123");
     await pv.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await pv.locator("[data-preview-sent]").waitFor({ timeout: 5000 }).catch(() => {});
@@ -118,8 +121,24 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await ctx.close();
   }
 
-  const fill = async (p, { name, email, ktp, paket, phone }) => {
+  // Groups for the form's dropdown: one active, one archived (not offered),
+  // and another site's (refused if forced in).
+  const formGroup = await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [site.id, `Grup Form ${RUN}`]);
+  await db.query("insert into site_member_groups(site_id, name, status) values ($1,$2,'archived')", [site.id, `Grup Lama ${RUN}`]);
+  const otherGroup = await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [other.id, `Grup Lain ${RUN}`]);
+  // A real photo, larger than it will be sent: the browser shrinks it.
+  const { PNG } = require("pngjs");
+  const big = new PNG({ width: 1600, height: 1200 });
+  for (let i = 0; i < big.data.length; i += 4) { big.data[i] = 240; big.data[i + 1] = 120; big.data[i + 2] = 40; big.data[i + 3] = 255; }
+  const photoFile = { name: "foto.png", mimeType: "image/png", buffer: PNG.sync.write(big) };
+
+  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, photo }) => {
     await p.locator('input[name="name"]').fill(name);
+    await p.locator('input[name="nickname"]').fill(nickname);
+    await p.locator('input[name="birth_year"]').fill(birth);
+    if (group) await p.locator('select[name="group_id"]').selectOption(group);
+    if (social) await p.locator('input[name="social_media"]').fill(social);
+    if (photo) { await p.locator("[data-photo-input]").setInputFiles(photo); await p.locator("[data-photo-preview]").waitFor({ timeout: 8000 }); }
     await p.locator('input[name="email"]').fill(email);
     if (phone) await p.locator('input[name="phone"]').fill(phone);
     await p.locator('input[name="company_name"]').fill(`PT Baru ${RUN}`);
@@ -135,13 +154,25 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       "the public form carries Cosystem only as a small 'Managed by' credit");
     check(status === 200 && /Daftar/.test(await p.textContent("h1")), "the form opens without logging in");
     check(/noindex/.test(await p.locator('meta[name="robots"]').getAttribute("content") ?? ""), "not indexed");
-    await fill(p, { name: `Sari ${RUN}`, email: newEmail, ktp: "3171234567890001", paket: "Dedicated desk", phone: "0812 3456 7890" });
+    const offered = await p.locator('select[name="group_id"] option').allTextContents();
+    check(offered.includes(`Grup Form ${RUN}`) && !offered.some((o) => o.includes("Grup Lama")) && !offered.some((o) => o.includes("Grup Lain")),
+      `the group dropdown offers this site's active groups only — ${offered.join(" | ")}`);
+    await fill(p, { name: `Sari ${RUN}`, email: newEmail, ktp: "3171234567890001", paket: "Dedicated desk", phone: "0812 3456 7890",
+      nickname: "Sari", birth: "1995", group: formGroup.id, social: "@sari.cowork (Instagram)", photo: photoFile });
     await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
     const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
     check(!!app && app.status === "pending" && app.gender === "female" && app.company_name === `PT Baru ${RUN}`
       && app.answers.length === 2 && app.answers[0].label === "Nomor KTP" && app.answers[1].value === "Dedicated desk",
       "submitted: a pending application with standard data and labelled answers");
+    check(app && app.nickname === "Sari" && app.birth_year === 1995 && app.group_id === formGroup.id
+      && app.social_media === "@sari.cowork (Instagram)" && /^member-photos\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(app.photo_key ?? ""),
+      `nickname, birth year, group, social media and photo stored — ${app?.photo_key}`);
+
+    const stored = app?.photo_key && fs.existsSync(path.join(process.cwd(), ".local-private", app.photo_key))
+      ? fs.readFileSync(path.join(process.cwd(), ".local-private", app.photo_key)) : null;
+    check(!!stored && stored[0] === 0xff && stored[1] === 0xd8 && stored.length < photoFile.buffer.length && stored.length < 900 * 1024,
+      `the photo was shrunk to JPEG in the browser (${photoFile.buffer.length} → ${stored?.length} bytes)`);
     check(!(await one("select 1 x from site_members sm join users u on u.id=sm.user_id where u.email=$1", [newEmail])),
       "…and no member yet: staff accept first");
     await ctx.close();
@@ -153,7 +184,30 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await again.p.waitForTimeout(1500);
     check(/sudah kami terima/.test(await again.p.textContent("main")), "a second submission with the same email is refused");
     // Required question missing: the server refuses even past the browser.
-    await again.p.evaluate(() => document.querySelectorAll("[required]").forEach((e) => e.removeAttribute("required")));
+    await again.p.evaluate(() => document.querySelectorAll("[required], [min], [max]").forEach((e) => { e.removeAttribute("required"); e.removeAttribute("min"); e.removeAttribute("max"); }));
+    for (const [what, patch, msg] of [
+      ["no nickname", { nickname: "" }, /Nama panggilan harus diisi/],
+      ["no birth year", { birth: "" }, /Tahun lahir harus diisi/],
+      ["a birth year in 1850", { birth: "1850" }, /Tahun lahir tidak valid/],
+      ["a birth year in the future", { birth: String(new Date().getFullYear() + 1) }, /Tahun lahir tidak valid/],
+    ]) {
+      await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", ...patch });
+      await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+      await again.p.waitForTimeout(1200);
+      check(msg.test(await again.p.textContent("main")), `the server refuses ${what}`);
+    }
+    // Another site's group forced into the dropdown.
+    await again.p.evaluate((id) => { const o = document.createElement("option"); o.value = id; o.text = "x"; document.querySelector('select[name="group_id"]').append(o); }, otherGroup.id);
+    await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", group: otherGroup.id });
+    await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await again.p.waitForTimeout(1200);
+    check(/Grup tidak dikenal/.test(await again.p.textContent("main")), "another site's group is refused");
+    await again.p.locator('select[name="group_id"]').selectOption("");
+    // Not an image: the browser refuses it before anything is sent.
+    await again.p.locator("[data-photo-input]").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("not an image at all") });
+    await again.p.waitForTimeout(800);
+    check(/Format foto tidak didukung/.test(await again.p.textContent("main")), "a file that is not an image is refused");
+    check(!(await one("select 1 x from site_member_applications where email=$1", [`cek-${RUN}@test.invalid`])), "…none of the refused attempts stored anything");
     await fill(again.p, { name: `Tanpa KTP ${RUN}`, email: `noktp-${RUN}@test.invalid`, ktp: "" });
     await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await again.p.waitForTimeout(1500);
@@ -181,13 +235,21 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   {
     const { ctx, p } = await open(fo, `/site/${slug}/members?tab=formulir`);
     check(/Formulir \(3 baru\)/.test(await p.getByRole("tab", { name: /Formulir/ }).textContent()), "the tab counts 3 waiting");
-    check(/Dedicated desk/.test(await p.locator(`[data-application="${newEmail}"]`).textContent()), "the queue shows the answers");
+    const q = await p.locator(`[data-application="${newEmail}"]`).textContent();
+    check(/Dedicated desk/.test(q), "the queue shows the answers");
+    check(/\(Sari\)/.test(q) && /1995/.test(q) && q.includes(`Grup Form ${RUN}`) && /@sari\.cowork/.test(q), "…and nickname, birth year, group and social media");
+    const img = p.locator(`[data-application="${newEmail}"] [data-application-photo]`);
+    await img.waitFor({ timeout: 5000 }).catch(() => {});
+    check(await img.evaluate((e) => e.complete && e.naturalWidth > 0 && e.naturalWidth <= 800).catch(() => false), "…and the photo, at most 800 px wide");
     await p.locator(`[data-application="${newEmail}"]`).getByRole("button", { name: "Terima" }).click();
     await p.waitForTimeout(2500);
     const sm = await one("select sm.*, u.name, u.phone_whatsapp from site_members sm join users u on u.id=sm.user_id where sm.site_id=$1 and lower(u.email)=$2", [site.id, newEmail]);
     const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
     check(!!sm && sm.name === `Sari ${RUN}` && sm.gender === "female" && sm.company_name === `PT Baru ${RUN}` && sm.phone_whatsapp === "0812 3456 7890",
       "accepted: a new account and site member with the data they typed");
+    check(sm && sm.nickname === "Sari" && sm.birth_year === 1995 && sm.social_media === "@sari.cowork (Instagram)"
+      && sm.group_id === formGroup.id && sm.photo_key === app.photo_key,
+      "…with nickname, birth year, social media, photo, and placed in the chosen group");
     check(app.status === "approved" && app.site_member_id === sm?.id && !!app.reviewed_at, "application approved and linked to the member");
 
     await p.locator(`[data-application="${existing.email}"]`).getByRole("button", { name: "Terima" }).click();
@@ -206,7 +268,35 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const prof = await open(fo, `/site/${slug}/members/${sm.id}`);
     const ans = await prof.p.locator("[data-form-answers]").textContent().catch(() => "");
     check(/Nomor KTP/.test(ans) && /3171234567890001/.test(ans), "the profile shows the form answers");
+    check(await prof.p.locator('input[name="nickname"]').inputValue() === "Sari"
+      && await prof.p.locator('input[name="birth_year"]').inputValue() === "1995", "the profile shows nickname and birth year");
+    check(await prof.p.locator("[data-member-photo] img").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false), "the profile shows the photo");
+    // Staff edit: birth year, and a new photo replaces the old.
+    await prof.p.getByRole("button", { name: "Edit info member" }).click();
+    await prof.p.locator('input[name="birth_year"]').fill("1996");
+    await prof.p.locator('[data-member-photo] input[type="file"]').setInputFiles(photoFile);
+    await prof.p.waitForTimeout(1000);
+    await prof.p.getByRole("button", { name: "Simpan perubahan" }).click();
+    await prof.p.waitForTimeout(2000);
+    const sm2 = await one("select birth_year, photo_key from site_members where id=$1", [sm.id]);
+    check(sm2.birth_year === 1996 && sm2.photo_key && sm2.photo_key !== sm.photo_key, "staff change the birth year and replace the photo");
+    check(fs.existsSync(path.join(process.cwd(), ".local-private", sm.photo_key)), "…the application keeps the photo it brought");
     await prof.ctx.close();
+
+    // The photo route: this site's staff yes; another site's staff and the public, not-found.
+    const route = (sitePart, q) => `/api/site/${sitePart}/member-photo?${q}`;
+    for (const [who, url, want, what] of [
+      [fo, route(slug, `member=${sm.id}`), 200, "this site's staff open the member's photo"],
+      [fo, route(slug, `application=${app.id}`), 200, "…and the applicant's"],
+      [outsider, route(slug, `member=${sm.id}`), 404, "another site's staff cannot, via this site"],
+      [outsider, route(`other-${RUN}`, `member=${sm.id}`), 404, "…nor via their own site"],
+      [null, route(slug, `member=${sm.id}`), 404, "the public cannot"],
+    ]) {
+      const c = await browser.newContext(); if (who) await c.addCookies(who.cookies);
+      const r2 = await c.request.get(`${BASE}${url}`, { maxRedirects: 0 });
+      check(r2.status() === want && (want !== 200 || /^image\//.test(r2.headers()["content-type"] ?? "")), `${what} (${r2.status()})`);
+      await c.close();
+    }
   }
 
   {

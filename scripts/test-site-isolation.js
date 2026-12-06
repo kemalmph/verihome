@@ -468,7 +468,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`,
     `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
-    `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`];
+    `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
+    `/api/site/${B.slug}/member-photo?member=${B.sm}`, `/api/site/${A.slug}/member-photo?member=${B.sm}`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);

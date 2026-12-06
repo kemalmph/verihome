@@ -51,8 +51,8 @@ const previewFields = (fields: Draft[]): FormField[] => fields.map((f, i) => ({
   options: f.type === "select" ? [...new Set(f.optionsText.split("\n").map((o) => o.trim()).filter(Boolean))] : undefined,
 }));
 
-function FormBuilder({ siteId, siteName, form, onDone }: {
-  siteId: string; siteName: string; form?: MemberFormRow; onDone: (msg: string) => void;
+function FormBuilder({ siteId, siteName, groups, form, onDone }: {
+  siteId: string; siteName: string; groups: { id: string; name: string }[]; form?: MemberFormRow; onDone: (msg: string) => void;
 }) {
   const [fields, setFields] = useState<Draft[]>((form?.fields ?? []).map(toDraft));
   const [title, setTitle] = useState(form?.title ?? "Pendaftaran member");
@@ -109,7 +109,7 @@ function FormBuilder({ siteId, siteName, form, onDone }: {
       <div className="mt-6">
         <p className="text-sm font-semibold text-ink">Data standar</p>
         <p className="text-xs text-ink-3">
-          Selalu ada di formulir: nama dan email (wajib), WhatsApp, perusahaan, profesi, jenis kelamin. Masuk ke data member saat diterima.
+          Selalu ada di formulir: nama lengkap, nama panggilan, email dan tahun lahir (wajib), WhatsApp, jenis kelamin, perusahaan, profesi, grup (pilihan dari grup aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, foto profil. Masuk ke data member saat diterima.
         </p>
       </div>
 
@@ -162,7 +162,7 @@ function FormBuilder({ siteId, siteName, form, onDone }: {
       </div>
       <p className="text-xs text-ink-3 mb-3 px-1">Begini formulir ini terlihat oleh calon member. Bisa dicoba diisi; tidak ada yang terkirim.</p>
       <SignupCard token="" siteName={siteName} title={title.trim() || "(tanpa judul)"} intro={intro.trim() || null}
-        fields={previewFields(fields)} open={status === "open"} preview />
+        fields={previewFields(fields)} groups={groups} open={status === "open"} preview />
     </aside>
     </div>
   );
@@ -170,8 +170,8 @@ function FormBuilder({ siteId, siteName, form, onDone }: {
 
 // ─── Forms list ─────────────────────────────────────────────────────────────
 
-export function FormsPanel({ siteId, siteName, forms, canEdit }: {
-  siteId: string; siteName: string; forms: MemberFormRow[]; canEdit: boolean;
+export function FormsPanel({ siteId, siteName, groups, forms, canEdit }: {
+  siteId: string; siteName: string; groups: { id: string; name: string }[]; forms: MemberFormRow[]; canEdit: boolean;
 }) {
   const router = useRouter();
   const origin = useOrigin();
@@ -186,9 +186,9 @@ export function FormsPanel({ siteId, siteName, forms, canEdit }: {
     try { await navigator.clipboard.writeText(link(f)); setCopied(f.id); setTimeout(() => setCopied(""), 2000); } catch { /* shown in the field */ }
   }
 
-  if (editing === "new") return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} onDone={done} /></div>;
+  if (editing === "new") return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} onDone={done} /></div>;
   const current = forms.find((f) => f.id === editing);
-  if (current) return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} form={current} onDone={done} /></div>;
+  if (current) return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} form={current} onDone={done} /></div>;
 
   return (
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6" data-panel="member-forms">
@@ -276,13 +276,21 @@ export function ApplicationsPanel({ siteId, siteSlug, rows, canEdit }: {
           {pending.map((r) => (
             <li key={r.id} className="px-5 py-4" data-application={r.email}>
               <div className="flex flex-wrap items-start gap-3">
+                {r.has_photo && (
+                  // eslint-disable-next-line @next/next/no-img-element -- a private photo behind an access-checked route
+                  <img src={`/api/site/${siteId}/member-photo?application=${r.id}`} alt={`Foto ${r.name}`}
+                    className="w-14 h-14 rounded-full object-cover border border-line shrink-0" data-application-photo />
+                )}
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-ink">{r.name}</p>
+                  <p className="font-semibold text-ink">{r.name}{r.nickname ? <span className="font-normal text-ink-3"> ({r.nickname})</span> : null}</p>
                   <p className="text-xs text-ink-3">{r.email}{r.phone ? ` · ${r.phone}` : ""} · {r.form_title} · {when(r.created_at)}</p>
                   <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
                     {([
+                      ["Tahun lahir", r.birth_year ? String(r.birth_year) : null],
+                      ["Grup", r.group_name],
                       ["Perusahaan", r.company_name], ["Profesi", r.profession],
                       ["Jenis kelamin", r.gender ? GENDER[r.gender] : null],
+                      ["Media sosial", r.social_media],
                       ...r.answers.map((a) => [a.label, a.value] as const),
                     ] as const).filter(([, v]) => v).map(([k, v], i) => (
                       <div key={i} className="min-w-0">

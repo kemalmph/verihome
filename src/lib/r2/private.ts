@@ -1,4 +1,4 @@
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -35,4 +35,8 @@ export async function presignedGetUrl(key: string): Promise<string> {
     new GetObjectCommand({ Bucket: PRIVATE_BUCKET, Key: key }),
     { expiresIn: 900 }
   );
+}
+
+export async function deletePrivate(key: string): Promise<void> {
+  await privateClient.send(new DeleteObjectCommand({ Bucket: PRIVATE_BUCKET, Key: key }));
 }

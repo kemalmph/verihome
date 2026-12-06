@@ -4,9 +4,9 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (pratinjau formulir sebelum disimpan dan logo
-Cosystem dikecilkan jadi "Managed by" — belum di-PR, lihat "Sesi 6 Des 2026
-(lanjutan)" dan "(lanjutan 2)"; sebelumnya kode QR formulir — **PR #43**,
+Terakhir diperbarui: 2026-12-06 (data standar tambahan formulir — migration
+`20261208090000` **belum di produksi**; pratinjau formulir; logo "Managed by" —
+ketiganya belum di-PR, lihat "Sesi 6 Des 2026 (lanjutan)" s.d. "(lanjutan 3)"; sebelumnya kode QR formulir — **PR #43**,
 lihat "Sesi 6 Des 2026"; System Reference versi 45) · sebelumnya 2026-12-05, branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
 massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
@@ -18,6 +18,49 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 3, permintaan owner) — data standar tambahan di formulir pendaftaran
+
+Permintaan owner: data standar formulir ditambah nama panggilan (wajib),
+tahun lahir (wajib), grup (dropdown dari grup yang sudah terdaftar), akun
+media sosial, foto profil.
+
+- Migration `20261208090000_member_signup_more_fields.sql` (**belum di
+  produksi** — wajib diterapkan sebelum merge, karena kode membaca kolom
+  barunya): `site_members` + `site_member_applications` dapat `nickname`,
+  `birth_year` (smallint, CHECK 1900–2100), `social_media`, `photo_key`;
+  aplikasi juga `group_id` (FK komposit ke grup site yang sama,
+  `ON DELETE SET NULL (group_id)`). Semua nullable; tidak ada grant/fungsi
+  baru, RLS tabel tetap.
+- Formulir publik: nama panggilan & tahun lahir wajib (dicek juga di server:
+  tahun 1900–tahun ini), dropdown grup hanya grup **aktif** site ini (nama
+  saja; grup site lain ditolak "Grup tidak dikenal"), media sosial teks
+  bebas, foto opsional. **Catatan privasi:** nama grup terlihat oleh siapa pun
+  yang membuka tautan formulir.
+- Foto: diperkecil di browser (`src/lib/client/compress-photo.ts`, maks 800 px,
+  JPEG) sebelum dikirim, jadi tetap di bawah batas body server action 1 MB;
+  server cek ukuran (≤ 900 KB) dan tipe dari byte awal (JPG/PNG/WebP), simpan
+  di **bucket R2 privat** `member-photos/<site>/<uuid>.<ext>`
+  (`src/lib/coworking/member-photos.ts`). Dibaca hanya lewat
+  `/api/site/[id]/member-photo?member=|application=` (`site.members.view`,
+  baris dicari bersama site → lain site 404), yang menjawab presigned URL
+  15 menit. `PRIVATE_STORAGE=local` menyimpan di `.local-private/`
+  (di-gitignore) — **hanya untuk tes lokal, jangan diset di produksi**.
+- Antrean: menampilkan foto, panggilan, tahun lahir, grup, media sosial.
+  Terima: semua ikut ke member baru dan member dimasukkan ke grup yang dipilih
+  (kalau grup masih aktif); member yang sudah ada hanya diisi yang kosong,
+  termasuk grup (tidak dipindah dari grup lain).
+- Profil member: foto, nama panggilan, tahun lahir, media sosial; staf
+  (`site.members`) bisa mengubahnya, termasuk mengganti/menghapus foto (foto
+  lama dibuang kalau tidak dipakai aplikasi mana pun).
+- Tes: `test-member-forms-and-statements` 85/0 (+22), `test-site-isolation`
+  2068/0 (+rute foto), `test-members-ui` 63/0, `test-member-groups` 32/0.
+  Dev dep `pngjs` dipakai juga untuk membuat foto uji.
+- Belum: menghapus foto aplikasi yang ditolak dari bucket; foto belum tampil
+  di daftar member (hanya di profil dan antrean).
+- System Reference **tidak** diubah; bagian terdampak bila owner mau: §2
+  (kolom baru), §21 *Site members* dan *Signup forms and the approval queue*
+  (data baru, foto di bucket privat dan rutenya).
 
 ### Sesi 6 Des 2026 (lanjutan 2, permintaan owner) — logo Cosystem dikecilkan di halaman yang dilihat member
 

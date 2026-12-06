@@ -17,6 +17,7 @@ import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 import { DiscountFields } from "@/components/forms/DiscountFields";
 import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
+import { compressPhoto } from "@/lib/client/compress-photo";
 
 const inputCls = flow.field;
 const areaCls = flow.textarea;
@@ -313,13 +314,35 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(startEditing && canEditProfile);
   const [, startTransition] = useTransition();
+  // Photo: a new one shrunk in the browser, or removal of the stored one.
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const storedPhoto = member.has_photo && !removePhoto
+    ? `/api/site/${siteId}/member-photo?member=${member.id}&v=${photoVersion}` : null;
+  const resetPhoto = () => { if (photo) URL.revokeObjectURL(photo.url); setPhoto(null); setRemovePhoto(false); };
+
+  async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file) return;
+    try {
+      const blob = await compressPhoto(file);
+      if (photo) URL.revokeObjectURL(photo.url);
+      setPhoto({ blob, url: URL.createObjectURL(blob) }); setRemovePhoto(false); setError("");
+    } catch (err) { setError(err instanceof Error ? err.message : "Foto tidak bisa diproses."); }
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(""); setNote(""); setSaved(false); setBusy(true);
-    const res = await updateSiteMember(siteId, member.id, new FormData(e.currentTarget));
+    const fd = new FormData(e.currentTarget);
+    if (photo) fd.set("photo", photo.blob, "foto.jpg");
+    else if (removePhoto) fd.set("remove_photo", "1");
+    const res = await updateSiteMember(siteId, member.id, fd);
     setBusy(false);
     if ("error" in res) { setError(res.error ?? "Gagal menyimpan."); return; }
+    resetPhoto(); setPhotoVersion((v) => v + 1);
     setSaved(true);
     setEditing(false);
     if (res.note) setNote(res.note);
@@ -329,8 +352,32 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
   const ro = !editing;
   return (
     <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="sm:col-span-2 flex items-center gap-4" data-member-photo>
+        <div className="w-20 h-20 shrink-0 rounded-full bg-canvas border border-line overflow-hidden flex items-center justify-center">
+          {photo || storedPhoto
+            // eslint-disable-next-line @next/next/no-img-element -- a local preview or a private, access-checked photo
+            ? <img src={photo?.url ?? storedPhoto!} alt={`Foto ${member.name ?? "member"}`} className="w-full h-full object-cover" />
+            : <span aria-hidden className="material-symbols-outlined text-4xl text-ink-3">person</span>}
+        </div>
+        {!ro && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`${smallBtn} cursor-pointer`}>
+              {photo || storedPhoto ? "Ganti foto" : "Unggah foto"}
+              <input type="file" accept="image/*" onChange={pickPhoto} className="sr-only" aria-label="Foto profil" />
+            </label>
+            {(photo || storedPhoto) && (
+              <button type="button" className={smallBtn} onClick={() => { resetPhoto(); setRemovePhoto(member.has_photo); }}>
+                Hapus foto
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       <Field label="Nama lengkap">
         <input name="name" defaultValue={member.name ?? ""} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Nama panggilan">
+        <input name="nickname" defaultValue={member.nickname ?? ""} maxLength={100} disabled={ro} className={inputCls} />
       </Field>
       <Field label="Email" hint="Alamat masuk akun — tidak diubah dari sini">
         <input value={member.email ?? ""} disabled readOnly className={`${inputCls} bg-canvas text-ink-3`} />
@@ -353,6 +400,13 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
       </Field>
       <Field label="Profesi">
         <input name="profession" defaultValue={member.profession ?? ""} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Tahun lahir">
+        <input name="birth_year" type="number" min={1900} max={new Date().getFullYear()} step={1}
+          defaultValue={member.birth_year ?? ""} disabled={ro} className={inputCls} />
+      </Field>
+      <Field label="Akun media sosial">
+        <input name="social_media" defaultValue={member.social_media ?? ""} maxLength={200} disabled={ro} className={inputCls} />
       </Field>
       <Field label="Grup / perusahaan" hint="Membership grup dikelola dari halaman grup">
         <select name="group_id" defaultValue={member.group?.id ?? ""} disabled={ro} className={inputCls}>
@@ -383,7 +437,7 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
                 <button type="submit" disabled={busy} className={pill.primarySm}>
                   {busy ? "Menyimpan…" : "Simpan perubahan"}
                 </button>
-                <button type="button" onClick={(e) => { e.currentTarget.form?.reset(); setEditing(false); setError(""); }} className={smallBtn}>
+                <button type="button" onClick={(e) => { e.currentTarget.form?.reset(); resetPhoto(); setEditing(false); setError(""); }} className={smallBtn}>
                   Batal
                 </button>
               </>

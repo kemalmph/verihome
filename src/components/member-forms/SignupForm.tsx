@@ -3,15 +3,64 @@
 import { useState } from "react";
 import { submitMemberApplication } from "@/lib/actions/member-form-actions";
 import type { FormField } from "@/lib/coworking/member-forms";
+import { compressPhoto } from "@/lib/client/compress-photo";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className={flow.label}>{label}{required && <span className="text-brand-ink"> *</span>}</span>
       {children}
+      {hint && <span className="block text-xs text-ink-3 mt-1">{hint}</span>}
     </label>
+  );
+}
+
+export type SignupGroup = { id: string; name: string };
+
+/** Profile photo: shrunk in the browser, shown as a round preview, sent as "photo". */
+function PhotoField({ photo, onChange }: {
+  photo: { blob: Blob; url: string } | null; onChange: (p: { blob: Blob; url: string } | null) => void;
+}) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file) return;
+    setError(""); setBusy(true);
+    try {
+      const blob = await compressPhoto(file);
+      if (photo) URL.revokeObjectURL(photo.url);
+      onChange({ blob, url: URL.createObjectURL(blob) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Foto tidak bisa diproses.");
+    } finally { setBusy(false); }
+  }
+  return (
+    <div>
+      <span className={flow.label}>Foto profil</span>
+      <div className="flex items-center gap-4 mt-1">
+        <div className="w-16 h-16 shrink-0 rounded-full bg-canvas border border-line overflow-hidden flex items-center justify-center">
+          {photo
+            // eslint-disable-next-line @next/next/no-img-element -- a local blob preview, not a remote image
+            ? <img src={photo.url} alt="Pratinjau foto profil" className="w-full h-full object-cover" data-photo-preview />
+            : <span aria-hidden className="material-symbols-outlined text-3xl text-ink-3">person</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-canvas cursor-pointer">
+            {busy ? "Memproses…" : photo ? "Ganti foto" : "Pilih foto"}
+            <input type="file" accept="image/*" onChange={pick} className="sr-only" aria-label="Foto profil" data-photo-input />
+          </label>
+          {photo && (
+            <button type="button" onClick={() => { URL.revokeObjectURL(photo.url); onChange(null); }}
+              className="text-sm text-ink-3 hover:text-ink-2 underline">Hapus</button>
+          )}
+        </div>
+      </div>
+      {error && <p role="alert" className={`${flow.error} mt-2`}>{error}</p>}
+    </div>
   );
 }
 
@@ -20,9 +69,11 @@ function Field({ label, required, children }: { label: string; required?: boolea
  * nothing is sent: the button only checks the fields the way the browser
  * would, and says so.
  */
-export function SignupForm({ token, fields, siteName, preview = false }: {
-  token: string; fields: FormField[]; siteName: string; preview?: boolean;
+export function SignupForm({ token, fields, siteName, groups = [], preview = false }: {
+  token: string; fields: FormField[]; siteName: string; groups?: SignupGroup[]; preview?: boolean;
 }) {
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const thisYear = new Date().getFullYear();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -32,7 +83,9 @@ export function SignupForm({ token, fields, siteName, preview = false }: {
     e.preventDefault();
     if (preview) { setTried(true); return; }
     setError(""); setBusy(true);
-    const res = await submitMemberApplication(token, new FormData(e.currentTarget));
+    const fd = new FormData(e.currentTarget);
+    if (photo) fd.set("photo", photo.blob, "foto.jpg");
+    const res = await submitMemberApplication(token, fd);
     setBusy(false);
     if ("error" in res) { setError(res.error ?? "Gagal mengirim."); return; }
     setDone(true);
@@ -49,20 +102,41 @@ export function SignupForm({ token, fields, siteName, preview = false }: {
 
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4" data-signup-form={preview ? "preview" : ""}>
-      <Field label="Nama lengkap" required><input name="name" required maxLength={200} autoComplete="name" className={flow.field} /></Field>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Nama lengkap" required><input name="name" required maxLength={200} autoComplete="name" className={flow.field} /></Field>
+        <Field label="Nama panggilan" required><input name="nickname" required maxLength={100} autoComplete="nickname" className={flow.field} /></Field>
+      </div>
       <Field label="Email" required><input name="email" type="email" required maxLength={320} autoComplete="email" className={flow.field} /></Field>
       <Field label="Nomor WhatsApp"><input name="phone" type="tel" maxLength={40} autoComplete="tel" placeholder="0812…" className={flow.field} /></Field>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Tahun lahir" required>
+          <input name="birth_year" type="number" inputMode="numeric" required min={1900} max={thisYear} step={1}
+            placeholder="1995" className={flow.field} />
+        </Field>
+        <Field label="Jenis kelamin">
+          <select name="gender" defaultValue="" className={flow.field}>
+            <option value="">—</option>
+            <option value="male">Laki-laki</option>
+            <option value="female">Perempuan</option>
+          </select>
+        </Field>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="Perusahaan"><input name="company_name" maxLength={200} autoComplete="organization" className={flow.field} /></Field>
         <Field label="Profesi"><input name="profession" maxLength={200} className={flow.field} /></Field>
       </div>
-      <Field label="Jenis kelamin">
-        <select name="gender" defaultValue="" className={flow.field}>
-          <option value="">—</option>
-          <option value="male">Laki-laki</option>
-          <option value="female">Perempuan</option>
-        </select>
+      {groups.length > 0 && (
+        <Field label="Grup" hint={`Grup atau perusahaan yang sudah terdaftar di ${siteName}.`}>
+          <select name="group_id" defaultValue="" className={flow.field}>
+            <option value="">— tidak ada / belum terdaftar —</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </Field>
+      )}
+      <Field label="Akun media sosial">
+        <input name="social_media" maxLength={200} placeholder="Mis. @namaanda (Instagram)" className={flow.field} />
       </Field>
+      <PhotoField photo={photo} onChange={setPhoto} />
 
       {fields.map((f) => (
         f.type === "checkbox" ? (
@@ -107,8 +181,9 @@ export function SignupForm({ token, fields, siteName, preview = false }: {
 }
 
 /** The white card of the public page: site, title, intro, then the form. */
-export function SignupCard({ token, siteName, title, intro, fields, open, preview = false }: {
-  token: string; siteName: string; title: string; intro: string | null; fields: FormField[]; open: boolean; preview?: boolean;
+export function SignupCard({ token, siteName, title, intro, fields, groups, open, preview = false }: {
+  token: string; siteName: string; title: string; intro: string | null; fields: FormField[];
+  groups?: SignupGroup[]; open: boolean; preview?: boolean;
 }) {
   return (
     <section className="bg-white rounded-3xl border border-line shadow-card p-6 md:p-8">
@@ -116,7 +191,7 @@ export function SignupCard({ token, siteName, title, intro, fields, open, previe
       <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-ink mt-1">{title}</h1>
       {intro && <p className="text-sm text-ink-2 mt-2 whitespace-pre-line">{intro}</p>}
       {open ? (
-        <SignupForm token={token} fields={fields} siteName={siteName} preview={preview} />
+        <SignupForm token={token} fields={fields} siteName={siteName} groups={groups} preview={preview} />
       ) : (
         <p className="mt-6 rounded-2xl border border-line bg-canvas px-4 py-3 text-sm text-ink-2" data-form-closed>
           Formulir ini sudah ditutup. Hubungi {siteName} untuk mendaftar.
