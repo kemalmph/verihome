@@ -5,7 +5,7 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (aturan rumah / house rules per site —
-branch `claude/funny-hamilton-u1nq2q`, PR belum dibuat, migration
+branch `claude/funny-hamilton-u1nq2q`, **PR #53**, migration
 `20261213090000` **belum** di produksi menunggu persetujuan owner, lihat "Sesi
 6 Des 2026 (lanjutan 15)") · sebelumnya (jenis site workspace/hunian, batch
 fasilitas dan jenis unit per kelompok — branch
@@ -50,7 +50,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 15, permintaan owner) — aturan rumah (house rules)
+### Sesi 6 Des 2026 (lanjutan 15, permintaan owner) — aturan rumah (house rules) — **PR #53**
 
 Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #52).
 
