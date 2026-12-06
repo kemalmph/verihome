@@ -7,7 +7,7 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-06 ("Aturan rumah" jadi "Peraturan"; peraturan
 di formulir pendaftaran publik, lembar cetak A4 + lampiran kontrak,
 direktori publik `/tempat` dengan filter putra/putri, pasutri, hewan —
-branch `claude/funny-hamilton-u1nq2q`, **PR #__PR__**, migration
+branch `claude/funny-hamilton-u1nq2q`, **PR #54**, migration
 `20261214090000` — **belum di produksi, menunggu persetujuan owner**; lihat
 "Sesi 6 Des 2026 (lanjutan 16)") · sebelumnya (aturan rumah / house rules per site —
 branch `claude/funny-hamilton-u1nq2q`, **PR #53**, migration
@@ -55,7 +55,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 16, permintaan owner) — "Peraturan", formulir, cetak, direktori publik — **PR #__PR__**
+### Sesi 6 Des 2026 (lanjutan 16, permintaan owner) — "Peraturan", formulir, cetak, direktori publik — **PR #54**
 
 Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #53).
 
