@@ -6,7 +6,7 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (aturan rumah / house rules per site —
 branch `claude/funny-hamilton-u1nq2q`, **PR #53**, migration
-`20261213090000` **belum** di produksi menunggu persetujuan owner, lihat "Sesi
+`20261213090000` di produksi sebagai versi `20261206143931`, lihat "Sesi
 6 Des 2026 (lanjutan 15)") · sebelumnya (jenis site workspace/hunian, batch
 fasilitas dan jenis unit per kelompok — branch
 `claude/facility-type-add-edit-w8my5s`, **PR #52**, migration
@@ -60,7 +60,9 @@ Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #52).
 - Migration **`20261213090000_site_house_rules.sql`**:
   - `sites.occupant_gender` (`male`/`female`/`mixed` = putra/putri/campur,
     NULL = belum ditentukan; di UI hanya untuk hunian) dan `sites.pets_policy`
-    (`allowed`/`not_allowed`/`on_request`, NULL = belum ditentukan).
+    (`allowed`/`not_allowed`/`on_request`, NULL = belum ditentukan), serta
+    `sites.couples_allowed` (boolean, "pasutri boleh"; NULL = belum
+    ditentukan; di UI hanya untuk hunian) — usulan disetujui owner.
   - `house_rules` (vocabulary): `site_id` NULL = standar (migration saja),
     terisi = milik site; `category` (`guests` Tamu & jam, `conduct`
     Ketertiban, `space` Penggunaan ruang, `safety` Keamanan, `other`);
@@ -71,8 +73,9 @@ Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #52).
   - Trigger: aturan tidak bisa pindah site; `site_house_rules` menolak aturan
     milik site lain. RLS on, REVOKE dari anon/authenticated, hanya
     service_role.
-  - 34 aturan standar: 12 semua, 8 workspace, 14 hunian. Hewan dan
-    putra/putri **bukan** centangan (kolom di `sites`).
+  - 34 aturan standar: 12 semua, 8 workspace, 14 hunian — **daftar
+    disetujui owner**. Hewan, putra/putri, dan pasutri **bukan** centangan
+    (kolom di `sites`).
 - `src/lib/actions/house-rule-actions.ts`: `getHouseRules` (site.view),
   `saveSiteHouseRules` (centang + catatan + dua pilihan tetap, satu simpan;
   site.settings), `createHouseRuleType`/`updateHouseRuleType`/
@@ -82,14 +85,28 @@ Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #52).
   (`HouseRulesPanel.tsx`) — tampilan baca untuk semua yang bisa melihat
   dashboard; Ubah dan "Aturan milik site" untuk site.settings. Yang
   ditawarkan = kelompoknya + `all` + milik site + yang sudah dicentang.
-- Tes: `scripts/test-house-rules.js` baru (browser + DB) — **47/47**
+- Tes: `scripts/test-house-rules.js` baru (browser + DB) — **51/51**
   (nilai CHECK baru dibuktikan dengan menulis baris, §19.9);
   `test-site-isolation.js` + 8 aksi lintas-site, 5 baris matriks, 2 tabel di
   snapshot B — **2400/2400**; `test-amenity-types` 34/34;
   `check-migration-completeness` OK. Migration diuji dengan
-  `npx supabase migration up --local` di atas skema yang sudah ada.
+  `npx supabase migration up --local` di atas skema yang sudah ada, lalu
+  (setelah kolom pasutri ditambah) `supabase db reset` dari nol + semua tes
+  diulang.
+- Migration **diterapkan ke produksi sebelum merge** lewat MCP
+  `apply_migration` setelah owner setuju, versi **`20261206143931`**.
+  Dicek dulu: belum ada objek baru, migration terakhir `20261206141051`.
+  Sesudahnya: 12 all / 8 workspace / 14 residence, tiga kolom baru di
+  `sites`, RLS on, dua trigger terpasang, anon/authenticated tidak punya
+  SELECT dan tidak bisa mengeksekusi fungsi trigger. CHECK dan trigger
+  dibuktikan dengan menulis baris di produksi dalam transaksi yang di-ROLLBACK
+  (tidak ada data tertinggal).
+- System Reference (tidak diubah): perlu mencatat `house_rules`,
+  `site_house_rules`, tiga kolom baru di `sites`, guard trigger lintas-site,
+  dan lima aksi baru di matriks isolasi.
 - **Belum dibangun (usulan):** tampil di formulir pendaftaran publik
-  (`/daftar/...`) dan di kontrak/cetak; filter publik putra/putri/hewan.
+  (`/daftar/...`) dan di kontrak/cetak; filter publik putra/putri/hewan/
+  pasutri.
 
 ### Sesi 6 Des 2026 (lanjutan 14, permintaan owner) — workspace dan hunian — **PR #52**
 

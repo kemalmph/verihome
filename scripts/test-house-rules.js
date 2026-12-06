@@ -51,7 +51,10 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
   }
   check(await refuses("update sites set occupant_gender='both' where id=$1", [K.id]), "unknown occupant_gender refused");
   check(await refuses("update sites set pets_policy='yes' where id=$1", [K.id]), "unknown pets_policy refused");
-  await q("update sites set occupant_gender=null, pets_policy=null where id=$1", [K.id]);
+  for (const c of [true, false]) {
+    check(!(await refuses("update sites set couples_allowed=$1 where id=$2", [c, K.id])), `couples_allowed ${c} accepted`);
+  }
+  await q("update sites set occupant_gender=null, pets_policy=null, couples_allowed=null where id=$1", [K.id]);
   for (const c of ["guests", "conduct", "space", "safety", "other"]) {
     check(!(await refuses("insert into house_rules(site_id, code, label, category) values ($1,$2,$3,$4)", [K.id, `t_${c}_${RUN}`, `Uji ${c}`, c])), `category '${c}' accepted`);
   }
@@ -84,7 +87,8 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
       await panel.getByRole("button", { name: "Ubah", exact: true }).click();
       const labels = await panel.locator("[data-rule-option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-rule-option")));
       const gender = await panel.locator('select[name="occupant_gender"]').count();
-      return { labels, gender };
+      const couples = await panel.locator('select[name="couples_allowed"]').count();
+      return { labels, gender, couples };
     };
 
     // ── batches ──
@@ -92,13 +96,13 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     check(o.labels.includes("Patuhi quiet zone: tidak menelepon atau bicara keras") && o.labels.includes("Dilarang merokok di dalam gedung"),
       "coworking site is offered workspace rules and rules for both");
     check(!o.labels.includes("Jam malam (pintu / gerbang dikunci)"), "...but not residence-only rules");
-    check(o.gender === 0, "...and no occupant (putra/putri) choice");
+    check(o.gender === 0 && o.couples === 0, "...and no occupant (putra/putri) or pasutri choice");
 
     o = await options(K.slug);
     check(o.labels.includes("Jam malam (pintu / gerbang dikunci)") && o.labels.includes("Tamu wajib lapor ke resepsionis / pengelola"),
       "kos site is offered residence rules and rules for both");
     check(!o.labels.includes("Makan hanya di pantry / area makan"), "...but not workspace-only rules");
-    check(o.gender === 1, "...and the occupant choice");
+    check(o.gender === 1 && o.couples === 1, "...and the occupant and pasutri choices");
 
     // ── tick with a note, set the fixed choices ──
     const form = panel.locator('[data-form="house-rules"]');
@@ -107,16 +111,24 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await form.locator('[data-rule-option="Dilarang merokok di dalam gedung"] input[type="checkbox"]').check();
     await form.locator('select[name="occupant_gender"]').selectOption("female");
     await form.locator('select[name="pets_policy"]').selectOption("on_request");
+    await form.locator('select[name="couples_allowed"]').selectOption("no");
     await form.getByRole("button", { name: "Simpan aturan" }).click();
     await settle();
     let rows = await q("select r.code, s.notes from site_house_rules s join house_rules r on r.id=s.rule_id where s.site_id=$1 order by r.code", [K.id]);
     check(JSON.stringify(rows) === JSON.stringify([{ code: "curfew", notes: "22.00" }, { code: "no_smoking", notes: null }]),
       `rules ticked, note trimmed, empty note stored as null (${JSON.stringify(rows)})`);
-    let site = await one("select occupant_gender, pets_policy from sites where id=$1", [K.id]);
-    check(site.occupant_gender === "female" && site.pets_policy === "on_request", "occupants and pets saved");
+    let site = await one("select occupant_gender, pets_policy, couples_allowed from sites where id=$1", [K.id]);
+    check(site.occupant_gender === "female" && site.pets_policy === "on_request" && site.couples_allowed === false, "occupants, pets and pasutri saved");
     check(await panel.locator('[data-house-rule="Jam malam (pintu / gerbang dikunci)"]').getByText("22.00").isVisible(), "rule shown with its note");
     check(await panel.locator("[data-house-gender]").getByText("Putri").isVisible(), "occupants shown");
     check(await panel.locator("[data-house-pets]").getByText("Boleh dengan izin pengelola").isVisible(), "pets shown");
+    check(await panel.locator("[data-house-couples]").getByText("Pasutri tidak boleh").isVisible(), "pasutri shown");
+    // Back to "not stated": null, not false.
+    await panel.getByRole("button", { name: "Ubah", exact: true }).click();
+    await form.locator('select[name="couples_allowed"]').selectOption("");
+    await form.getByRole("button", { name: "Simpan aturan" }).click();
+    await settle();
+    check((await one("select couples_allowed from sites where id=$1", [K.id])).couples_allowed === null, "pasutri back to not stated (null)");
 
     // ── untick one, change a note: the rest stays ──
     await panel.getByRole("button", { name: "Ubah", exact: true }).click();
@@ -198,13 +210,13 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     check((await q("select 1 from house_rules where id=$1", [ownId])).length === 0, "unticked own rule deleted");
 
     // A workspace site saving its rules leaves occupant_gender alone.
-    await q("update sites set occupant_gender='male' where id=$1", [W.id]);
+    await q("update sites set occupant_gender='male', couples_allowed=true where id=$1", [W.id]);
     await page.goto(`${BASE}/site/${W.slug}`, { waitUntil: "networkidle" });
     await panel.getByRole("button", { name: "Ubah", exact: true }).click();
     await form.getByRole("button", { name: "Simpan aturan" }).click();
     await settle();
-    site = await one("select occupant_gender from sites where id=$1", [W.id]);
-    check(site.occupant_gender === "male", "workspace form leaves occupant_gender as stored");
+    site = await one("select occupant_gender, couples_allowed from sites where id=$1", [W.id]);
+    check(site.occupant_gender === "male" && site.couples_allowed === true, "workspace form leaves occupant_gender and couples_allowed as stored");
 
     check(errors.length === 0, `no page errors or 5xx (${errors.join(" | ")})`);
   } finally {

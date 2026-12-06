@@ -29,6 +29,8 @@
 --                           stated.
 --   sites.pets_policy       allowed / not_allowed / on_request. NULL = not
 --                           stated.
+--   sites.couples_allowed   married couples may live together (kos pasutri).
+--                           Residence only in the app; NULL = not stated.
 --
 -- The lists live in src/lib/coworking/taxonomy.ts (OCCUPANT_GENDERS,
 -- PET_POLICIES, HOUSE_RULE_CATEGORIES) and change with these CHECKs (§19.9).
@@ -42,12 +44,15 @@ ALTER TABLE public.sites
     CHECK (occupant_gender IS NULL OR occupant_gender = ANY (ARRAY['male'::text, 'female'::text, 'mixed'::text])),
   ADD COLUMN pets_policy text
     CONSTRAINT sites_pets_policy_check
-    CHECK (pets_policy IS NULL OR pets_policy = ANY (ARRAY['allowed'::text, 'not_allowed'::text, 'on_request'::text]));
+    CHECK (pets_policy IS NULL OR pets_policy = ANY (ARRAY['allowed'::text, 'not_allowed'::text, 'on_request'::text])),
+  ADD COLUMN couples_allowed boolean;
 
 COMMENT ON COLUMN public.sites.occupant_gender IS
   'Who may live here: male (putra), female (putri) or mixed (campur). Residence sites; NULL = not stated. A public filter, so a fixed choice rather than a house rule tick.';
 COMMENT ON COLUMN public.sites.pets_policy IS
   'Pets: allowed, not_allowed, or on_request (with the manager''s permission). NULL = not stated. A public filter, so a fixed choice rather than a house rule tick.';
+COMMENT ON COLUMN public.sites.couples_allowed IS
+  'Married couples may live together (kos pasutri). Residence sites; NULL = not stated. A public filter, so a fixed choice rather than a house rule tick.';
 
 -- ─── the rules ──────────────────────────────────────────────────────────────
 
@@ -132,9 +137,10 @@ REVOKE ALL ON FUNCTION public.site_house_rules_guard() FROM PUBLIC, anon, authen
 
 -- ─── the standard rules ─────────────────────────────────────────────────────
 --
--- Pets and who may live here are not here: they are sites.pets_policy and
--- sites.occupant_gender. Rules that take a value (curfew, visiting hours,
--- meeting-room limit) take it in site_house_rules.notes.
+-- Pets, who may live here and married couples are not here: they are
+-- sites.pets_policy, sites.occupant_gender and sites.couples_allowed. Rules
+-- that take a value (curfew, visiting hours, meeting-room limit) take it in
+-- site_house_rules.notes.
 
 INSERT INTO public.house_rules (code, label, category, audience) VALUES
   -- both batches

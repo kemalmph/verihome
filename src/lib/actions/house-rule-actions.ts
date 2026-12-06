@@ -39,6 +39,8 @@ export interface SiteHouseRules {
   ticked: { id: string; notes: string | null }[];
   occupantGender: string | null;
   petsPolicy: string | null;
+  /** Married couples may live together (kos pasutri); null = not stated. */
+  couplesAllowed: boolean | null;
 }
 
 const LABEL_MAX = 120;
@@ -49,7 +51,7 @@ export async function getHouseRules(siteId: string): Promise<SiteHouseRules> {
   const admin = createAdminClient();
 
   const [{ data: site }, { data: all }, { data: rows }] = await Promise.all([
-    admin.from("sites").select("site_type, occupant_gender, pets_policy").eq("id", siteId).maybeSingle(),
+    admin.from("sites").select("site_type, occupant_gender, pets_policy, couples_allowed").eq("id", siteId).maybeSingle(),
     admin.from("house_rules").select("id, label, category, site_id, audience")
       .or(`site_id.is.null,site_id.eq.${siteId}`)
       .order("category").order("label"),
@@ -70,18 +72,21 @@ export async function getHouseRules(siteId: string): Promise<SiteHouseRules> {
     ticked: (rows ?? []).map((r) => ({ id: r.rule_id as string, notes: (r.notes as string | null) ?? null })),
     occupantGender: (site?.occupant_gender as string | null) ?? null,
     petsPolicy: (site?.pets_policy as string | null) ?? null,
+    couplesAllowed: (site?.couples_allowed as boolean | null) ?? null,
   };
 }
 
 /**
  * Replace the whole set the operator can see, with each rule's note, and the
- * two fixed choices. Idempotent, like setSiteAmenities. occupantGender left
- * undefined is left as it is (a workspace site's form has no such field).
+ * fixed choices. Idempotent, like setSiteAmenities. occupantGender and
+ * couplesAllowed left undefined are left as they are (a workspace site's form
+ * has no such fields).
  */
 export async function saveSiteHouseRules(siteId: string, input: {
   rules: { id: string; notes?: string | null }[];
   occupantGender?: string | null;
   petsPolicy: string | null;
+  couplesAllowed?: boolean | null;
 }) {
   try { await requireSiteAccess(siteId, "site.settings"); } catch { return { error: "Not found." }; }
   const admin = createAdminClient();
@@ -95,6 +100,8 @@ export async function saveSiteHouseRules(siteId: string, input: {
   }
   const gender = input?.occupantGender;
   if (gender !== undefined && gender !== null && !isOccupantGender(gender)) return { error: "Pilihan penghuni tidak dikenal." };
+  const couples = input?.couplesAllowed;
+  if (couples !== undefined && couples !== null && typeof couples !== "boolean") return { error: "Pilihan pasutri tidak dikenal." };
   const pets = input?.petsPolicy ?? null;
   if (pets !== null && !isPetPolicy(pets)) return { error: "Pilihan hewan peliharaan tidak dikenal." };
 
@@ -127,7 +134,11 @@ export async function saveSiteHouseRules(siteId: string, input: {
     if (error) return { error: error.message };
   }
   const { error: siteErr } = await admin.from("sites")
-    .update({ pets_policy: pets, ...(gender !== undefined ? { occupant_gender: gender } : {}) })
+    .update({
+      pets_policy: pets,
+      ...(gender !== undefined ? { occupant_gender: gender } : {}),
+      ...(couples !== undefined ? { couples_allowed: couples } : {}),
+    })
     .eq("id", siteId);
   if (siteErr) return { error: siteErr.message };
 

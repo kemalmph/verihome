@@ -342,7 +342,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["deleteAmenityType(A, typeB)", "deleteAmenityType", [A.id, B.amenType]],
     // House rules (20261213090000).
     ["getHouseRules(B)", "getHouseRules", [B.id]],
-    ["saveSiteHouseRules(B)", "saveSiteHouseRules", [B.id, { rules: [], occupantGender: "male", petsPolicy: "allowed" }]],
+    ["saveSiteHouseRules(B)", "saveSiteHouseRules", [B.id, { rules: [], occupantGender: "male", petsPolicy: "allowed", couplesAllowed: true }]],
     ["saveSiteHouseRules(A, ruleB)", "saveSiteHouseRules", [A.id, { rules: [{ id: B.houseRule, notes: "HACK" }], petsPolicy: null }]],
     ["createHouseRuleType(B)", "createHouseRuleType", [B.id, { label: "HACK", category: "other" }]],
     ["updateHouseRuleType(B, ruleB)", "updateHouseRuleType", [B.id, B.houseRule, { label: "HACK", category: "other" }]],

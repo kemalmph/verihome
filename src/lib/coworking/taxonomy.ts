@@ -211,6 +211,9 @@ export const PET_POLICIES = [
   { value: "not_allowed", label: "Tidak boleh bawa hewan" },
   { value: "on_request",  label: "Boleh dengan izin pengelola" },
 ] as const;
+/** sites.couples_allowed (kos pasutri), residence only; null = not stated. */
+export const couplesAllowedLabel = (v: boolean | null | undefined) =>
+  v === true ? "Pasutri boleh" : v === false ? "Pasutri tidak boleh" : null;
 export type OccupantGender = (typeof OCCUPANT_GENDERS)[number]["value"];
 export type PetPolicy      = (typeof PET_POLICIES)[number]["value"];
 export const isOccupantGender = (v: unknown): v is OccupantGender =>

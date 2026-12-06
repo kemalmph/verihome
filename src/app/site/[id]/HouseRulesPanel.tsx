@@ -8,7 +8,7 @@ import {
 } from "@/lib/actions/house-rule-actions";
 import {
   HOUSE_RULE_CATEGORIES, HOUSE_RULE_CATEGORY_LABEL, OCCUPANT_GENDERS, PET_POLICIES, SITE_GROUP_LABEL,
-  occupantGenderLabel, petPolicyLabel, type HouseRuleCategory,
+  occupantGenderLabel, petPolicyLabel, couplesAllowedLabel, type HouseRuleCategory,
 } from "@/lib/coworking/taxonomy";
 
 /**
@@ -42,11 +42,13 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
   const [checked, setChecked] = useState<Map<string, string>>(new Map());
   const [gender, setGender] = useState("");
   const [pets, setPets] = useState("");
+  const [couples, setCouples] = useState("");
 
   function open() {
     setChecked(new Map(data.ticked.map((t) => [t.id, t.notes ?? ""])));
     setGender(data.occupantGender ?? "");
     setPets(data.petsPolicy ?? "");
+    setCouples(data.couplesAllowed === null ? "" : data.couplesAllowed ? "yes" : "no");
     setEditing(true); setTypesOpen(false); setSaved(false); setError("");
   }
 
@@ -56,7 +58,7 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
     const r = await saveSiteHouseRules(siteId, {
       rules: [...checked].map(([id, notes]) => ({ id, notes })),
       // A workspace site has no such field; leave whatever is stored.
-      ...(residence ? { occupantGender: gender || null } : {}),
+      ...(residence ? { occupantGender: gender || null, couplesAllowed: couples === "" ? null : couples === "yes" } : {}),
       petsPolicy: pets || null,
     });
     setBusy(false);
@@ -67,6 +69,7 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
 
   const genderText = occupantGenderLabel(data.occupantGender);
   const petsText = petPolicyLabel(data.petsPolicy);
+  const couplesText = couplesAllowedLabel(data.couplesAllowed);
   const notesOf = (id: string) => data.ticked.find((t) => t.id === id)?.notes;
 
   return (
@@ -110,6 +113,12 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
                 <dd className="mt-1 text-sm text-ink">{genderText ?? <span className="text-ink-3">—</span>}</dd>
               </div>
             )}
+            {(residence || couplesText) && (
+              <div data-house-couples>
+                <dt className="text-xs font-semibold text-ink-3">Pasangan suami-istri</dt>
+                <dd className="mt-1 text-sm text-ink">{couplesText ?? <span className="text-ink-3">—</span>}</dd>
+              </div>
+            )}
             <div data-house-pets>
               <dt className="text-xs font-semibold text-ink-3">Hewan peliharaan</dt>
               <dd className="mt-1 text-sm text-ink">{petsText ?? <span className="text-ink-3">—</span>}</dd>
@@ -150,6 +159,17 @@ export function HouseRulesPanel({ siteId, data, canEdit }: {
                 <select name="occupant_gender" value={gender} onChange={(e) => setGender(e.target.value)} className={inputCls}>
                   <option value="">— belum ditentukan —</option>
                   {OCCUPANT_GENDERS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                </select>
+                <span className="block text-xs text-ink-3 mt-1">Dipakai sebagai filter di halaman publik.</span>
+              </label>
+            )}
+            {residence && (
+              <label className="block">
+                <span className="block text-sm font-medium text-ink mb-1">Pasangan suami-istri</span>
+                <select name="couples_allowed" value={couples} onChange={(e) => setCouples(e.target.value)} className={inputCls}>
+                  <option value="">— belum ditentukan —</option>
+                  <option value="yes">Pasutri boleh</option>
+                  <option value="no">Pasutri tidak boleh</option>
                 </select>
                 <span className="block text-xs text-ink-3 mt-1">Dipakai sebagai filter di halaman publik.</span>
               </label>
