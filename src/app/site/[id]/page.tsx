@@ -8,6 +8,8 @@ import { listSitePhotos } from "@/lib/actions/site-photo-actions";
 import { SITE_PAGES } from "@/lib/nav/menu";
 import { getSite, listOwnerOptions } from "@/lib/actions/coworking-actions";
 import { SiteDetailForm } from "./SiteDetailForm";
+import { HouseRulesPanel } from "./HouseRulesPanel";
+import { getHouseRules } from "@/lib/actions/house-rule-actions";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { unitTypeLabel, paymentStatusLabel } from "@/lib/coworking/taxonomy";
 
@@ -53,11 +55,12 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
 
   // Site details (moved here from Facilities, owner 6 Dec 2026): the full
   // row from getSite; the owner list for a superadmin only, who alone sets it.
-  const [d, photos, detail, owners] = await Promise.all([
+  const [d, photos, detail, owners, houseRules] = await Promise.all([
     getSiteDashboard(id),
     listSitePhotos(id),
     getSite(id),
     access.actor.isSuperadmin ? listOwnerOptions() : Promise.resolve(null),
+    getHouseRules(id),
   ]);
   if (!d || !detail) notFound();
 
@@ -260,6 +263,9 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
 
         {/* ── site details (owner, 6 Dec 2026; was on Facilities) ───────── */}
         <SiteDetailForm site={detail.site} owners={owners} canEdit={hasSitePermission(access.perms, "site.settings")} />
+
+        {/* ── house rules (owner, 6 Dec 2026): site-wide, beside the site's details ── */}
+        <HouseRulesPanel siteId={id} data={houseRules} canEdit={hasSitePermission(access.perms, "site.settings")} />
 
         {instalments && (
           <p className="text-sm text-ink-3">

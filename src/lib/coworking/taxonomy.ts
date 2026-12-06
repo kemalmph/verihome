@@ -181,3 +181,46 @@ export const AMENITY_CATEGORY_LABEL: Record<AmenityCategory, string> = {
 export const SITE_TYPE_GROUPS = (["workspace", "residence"] as const).map((g) => ({
   group: g, label: SITE_GROUP_LABEL[g], types: SITE_TYPES.filter((t) => t.group === g),
 }));
+
+// ─── house rules (20261213090000, owner 6 Dec 2026) ─────────────────────────
+
+/** House rule categories; mirrors house_rules_category_check. */
+export const HOUSE_RULE_CATEGORIES = ["guests", "conduct", "space", "safety", "other"] as const;
+export type HouseRuleCategory = (typeof HOUSE_RULE_CATEGORIES)[number];
+export const HOUSE_RULE_CATEGORY_LABEL: Record<HouseRuleCategory, string> = {
+  guests: "Tamu & jam",
+  conduct: "Ketertiban",
+  space: "Penggunaan ruang",
+  safety: "Keamanan",
+  other: "Lainnya",
+};
+
+/**
+ * Fixed choices rather than ticks, because a public listing filters on them
+ * (owner, 6 Dec 2026). Mirror sites_occupant_gender_check and
+ * sites_pets_policy_check; NULL in the database is "not stated".
+ * Occupant gender is shown for residence sites only.
+ */
+export const OCCUPANT_GENDERS = [
+  { value: "male",   label: "Putra" },
+  { value: "female", label: "Putri" },
+  { value: "mixed",  label: "Campur" },
+] as const;
+export const PET_POLICIES = [
+  { value: "allowed",     label: "Boleh bawa hewan" },
+  { value: "not_allowed", label: "Tidak boleh bawa hewan" },
+  { value: "on_request",  label: "Boleh dengan izin pengelola" },
+] as const;
+/** sites.couples_allowed (kos pasutri), residence only; null = not stated. */
+export const couplesAllowedLabel = (v: boolean | null | undefined) =>
+  v === true ? "Pasutri boleh" : v === false ? "Pasutri tidak boleh" : null;
+export type OccupantGender = (typeof OCCUPANT_GENDERS)[number]["value"];
+export type PetPolicy      = (typeof PET_POLICIES)[number]["value"];
+export const isOccupantGender = (v: unknown): v is OccupantGender =>
+  typeof v === "string" && OCCUPANT_GENDERS.some((g) => g.value === v);
+export const isPetPolicy = (v: unknown): v is PetPolicy =>
+  typeof v === "string" && PET_POLICIES.some((p) => p.value === v);
+export const occupantGenderLabel = (v: string | null | undefined) =>
+  OCCUPANT_GENDERS.find((g) => g.value === v)?.label ?? null;
+export const petPolicyLabel = (v: string | null | undefined) =>
+  PET_POLICIES.find((p) => p.value === v)?.label ?? null;
