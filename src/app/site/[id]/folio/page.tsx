@@ -6,6 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listFolios } from "@/lib/actions/folio-actions";
 import { getFolioStatementAuto } from "@/lib/actions/statement-actions";
 import { AutoStatementToggle } from "./AutoStatementToggle";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,9 @@ export default async function FoliosPage({ params }: { params: Promise<{ id: str
           <span className="mx-2">/</span>
           <span className="text-ink-2">Folio</span>
         </nav>
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site!.name} brand={await getSiteBrand(access.siteId)} />
+
         <header className="mb-6">
           <h1 className="text-3xl font-bold text-ink">Folio member</h1>
           <p className="text-ink-2 mt-1">

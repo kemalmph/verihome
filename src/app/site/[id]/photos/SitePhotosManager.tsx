@@ -80,10 +80,10 @@ export function SitePhotosManager({ siteId, photos }: {
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 items-start">
           <div>
-            <div className="w-28 h-28 rounded-2xl border border-line bg-canvas flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full border border-line bg-canvas flex items-center justify-center overflow-hidden" data-logo-slot>
               {photos.logo
                 // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-                ? <img src={src(`brand=logo&v=${photos.logo}`)} alt="Logo site" className="w-full h-full object-contain" data-brand-image="logo" />
+                ? <img src={src(`brand=logo&v=${photos.logo}`)} alt="Logo site" className="w-full h-full object-contain p-1.5 bg-white" data-brand-image="logo" />
                 : <span className="material-symbols-outlined text-4xl text-ink-3" aria-hidden>storefront</span>}
             </div>
             <div className="flex flex-wrap gap-1.5 mt-2">

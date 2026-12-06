@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (menu Back office "Foto & Denah", foto unit &
+Terakhir diperbarui: 2026-12-06 (banner site — foto header + logo bulat di
+tengah — di semua panel dan halaman detail; placeholder logo bulat — branch
+`claude/zen-hypatia-sjdjdc`, **PR #47**, lihat "Sesi 6 Des 2026 (lanjutan 9)";
+tanpa migration; System Reference versi 49) · sebelumnya (menu Back office "Foto & Denah", foto unit &
 fasilitas di dalam form-nya, layout dashboard site baru — branch
 `claude/sharp-knuth-xhw8z1`, **PR #46**, lihat "Sesi 6 Des 2026
 (lanjutan 8)"; tanpa migration; System Reference versi 48) · sebelumnya (Telegram untuk undangan/tagihan/pengingat,
@@ -26,6 +29,31 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 9, permintaan owner) — banner site di semua panel, logo bulat — **PR #47**
+
+Branch `claude/zen-hypatia-sjdjdc`. Tanpa migration.
+
+- Session ini mula-mula mengerjakan permintaan yang sama dengan PR #46 secara
+  paralel; setelah #46 ter-merge, branch ini dibangun ulang di atas `main`
+  (versi #46 yang sudah dites dipakai) dan hanya membawa permintaan baru:
+- **Placeholder logo bulat**, bukan kotak: di Foto & Denah (slot logo) dan di
+  banner (inisial site dalam lingkaran).
+- **`SiteBanner`** (`src/components/site/SiteBanner.tsx`, `data-site-cover`):
+  foto header sebagai cover, logo bulat di **tengah** tepi bawahnya. Dipakai
+  di Dashboard (cover lebih tinggi, nama site besar di tengah di bawahnya,
+  tautan "Tambah …" ke Foto & Denah untuk `site.settings` tetap ada) dan di
+  Front office, Member, Facilities, Kalender, Finance, Folio, Staff, Prices,
+  Foto & Denah, profil member, team, folio per member — di sana **tanpa**
+  nama site besar; judul panel ("Front office", "Facilities", …) di bawah
+  banner. Facilities tidak lagi punya logo kecil di judul dan foto header
+  sendiri. Tagihan cetak dan poster QR A4 tidak diubah (dokumen cetak).
+- `getSiteBrand()` baru di `site-photo-actions.ts` (logo/header/hero saja,
+  cek `site.view` — semua peran site memilikinya).
+- Tes: `test-member-forms-and-statements` bagian D + cek banner & judul di
+  `/front-office`, `/members`, `/facilities`. **Tes browser belum dijalankan**
+  — Docker tidak bisa dijalankan di session ini; `tsc`, `eslint`, `next
+  build` lulus.
 
 ### Sesi 6 Des 2026 (lanjutan 8, permintaan owner) — "Foto & Denah" di Back office, foto di form unit/fasilitas, dashboard baru — **PR #46**
 

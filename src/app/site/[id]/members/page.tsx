@@ -13,6 +13,8 @@ import { NewGroupForm } from "./GroupForms";
 import { listApplications, listMemberForms } from "@/lib/actions/member-form-actions";
 import { ApplicationsPanel, FormsPanel } from "./SignupForms";
 import { telegramBotUsername } from "@/lib/telegram/login";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +73,9 @@ export default async function MembersPage({ params, searchParams }: {
           <span className="mx-2">/</span>
           <span className="text-ink-2">Member</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>

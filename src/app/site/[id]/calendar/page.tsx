@@ -10,6 +10,8 @@ import { NewBookingForm } from "./BookingForm";
 import { listMemberships } from "@/lib/actions/membership-actions";
 import { listBundles } from "@/lib/actions/bundle-actions";
 import { toBookingBundle } from "@/lib/coworking/bundle-cost";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +83,9 @@ export default async function SiteCalendarPage({
           <span className="mx-2">/</span>
           <span className="text-ink-2">Kalender</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-6 flex items-end justify-between gap-6 flex-wrap">
           <div>

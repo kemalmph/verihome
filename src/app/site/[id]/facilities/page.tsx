@@ -9,6 +9,7 @@ import { UnitManager } from "./UnitManager";
 import { AmenityManager } from "./AmenityManager";
 import { getAmenityAssignments } from "@/lib/actions/amenity-actions";
 import { listSitePhotos } from "@/lib/actions/site-photo-actions";
+import { SiteBanner } from "@/components/site/SiteBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -58,25 +59,15 @@ export default async function FacilitiesPage({ params }: Props) {
           <span className="text-ink-2">Facilities</span>
         </nav>
 
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={photos} />
+
         <header className="mb-8">
-          <h1 className="text-3xl font-bold text-ink flex items-center gap-3">
-            {photos.logo && (
-              // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-              <img src={`/api/site/${site.id}/photo?brand=logo&v=${photos.logo}`} alt={`Logo ${site.name}`}
-                className="h-10 w-10 rounded-xl object-contain bg-white border border-line" data-site-logo />
-            )}
-            Facilities
-          </h1>
+          <h1 className="text-3xl font-bold text-ink">Facilities</h1>
           <p className="text-ink-2 mt-1">
             Data gedung, {units.length} unit · {lettable.length} tersedia · kapasitas {seats}, dan amenity.
           </p>
         </header>
-
-        {photos.header && (
-          // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-          <img src={`/api/site/${site.id}/photo?brand=header&v=${photos.header}`} alt={`Foto ${site.name}`}
-            className="w-full h-40 md:h-56 object-cover rounded-2xl border border-line mb-8" data-site-header />
-        )}
 
         <SiteDetailForm site={site} owners={owners} canEdit={can("site.settings")} />
 

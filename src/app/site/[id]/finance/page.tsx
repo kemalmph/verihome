@@ -14,6 +14,8 @@ import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
 import { SaleControls } from "../front-office/SaleForms";
 import { listFolios } from "@/lib/actions/folio-actions";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +78,9 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
           <span className="mx-2">/</span>
           <span className="text-ink-2">Finance</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Finance</h1>

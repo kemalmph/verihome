@@ -672,6 +672,16 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(await dash.p.locator("[data-site-cover] a[href$='/photos']").count() === 0, "…with no 'add photos' link once all three are set, and none for the front desk");
     check(await dash.p.locator("[data-panel='site-photos'] input[type=file]").count() === 0, "…and the front desk cannot upload (no editor there)");
     await dash.ctx.close();
+    check(await dash.p.locator("h1").first().innerText() === `Forms ${RUN}`, "…with the site's name, large, under the banner");
+    // Every other page: the same banner, and only the page's own title below it (owner, 6 Dec 2026).
+    for (const [sub, title] of [["/front-office", "Front office"], ["/members", "Member"], ["/facilities", "Facilities"]]) {
+      const pg = await open(fo, `/site/${slug}${sub}`);
+      const logoOk = await pg.p.locator("[data-site-cover] img[data-site-logo]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false);
+      const h1 = (await pg.p.locator("h1").first().innerText()).trim();
+      check(logoOk && await pg.p.locator("[data-site-cover] img[data-site-header]").count() === 1 && h1 === title,
+        `${sub} has the site banner and its own title "${title}" (got "${h1}")`);
+      await pg.ctx.close();
+    }
     await db.query("update site_member_forms set status='open' where id=$1", [form.id]);
     const pubf = await open(null, `/daftar/${form.public_token}`);
     check(await pubf.p.locator("img[data-site-logo]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false)
