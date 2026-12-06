@@ -584,8 +584,10 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     const am = await one("select id, label from amenities where code='wifi'");
     await db.query("insert into site_amenities(site_id, amenity_id) values ($1,$2) on conflict do nothing", [site.id, am.id]);
 
-    const { ctx, p } = await open(bo, `/site/${slug}/facilities`);
-    check(await p.locator("[data-panel='site-photos']").count() === 1, "Facilities has a photos & floor plans section");
+    // Back office → Foto & Denah (7 Dec 2026): logo, header, hero, floor plans.
+    const { ctx, p } = await open(bo, `/site/${slug}/photos`);
+    check(await p.locator("[data-panel='site-photos']").count() === 1, "Back office has a Foto & Denah page");
+    check(await p.locator("[data-app-sidebar] a[href$='/photos']").count() >= 1, "…linked from the sidebar");
     const upload = async (scope, label) => {
       await scope.getByLabel(label, { exact: true }).setInputFiles(photoFile);
       await p.waitForTimeout(3000);
@@ -601,21 +603,64 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(logoFile[0] === 0xff && logoFile.length < photoFile.buffer.length, `the logo was shrunk to JPEG in the browser (${logoFile.length} bytes)`);
     await p.locator("[data-panel='floor-plans'] input[aria-label='Keterangan denah']").fill("Lantai 1");
     await upload(p.locator("[data-panel='floor-plans']"), "Tambah denah");
-    await upload(p.locator(`[data-unit-photos="Ruang Foto ${RUN}"]`), "Tambah foto");
-    await upload(p.locator(`[data-amenity-photos="${am.label}"]`), "Tambah foto");
-    const ph = await all("select kind, unit_id, amenity_id, caption, storage_key from site_photos where site_id=$1 order by kind", [site.id]);
-    check(ph.length === 3 && ph.some((x) => x.kind === "floor_plan" && x.caption === "Lantai 1")
-      && ph.some((x) => x.kind === "unit" && x.unit_id === unit.id) && ph.some((x) => x.kind === "amenity" && x.amenity_id === am.id),
-      `a floor plan (captioned), a unit photo and a facility photo saved (${ph.map((x) => x.kind)})`);
     await p.reload();
-    // Thumbnails load lazily: bring each into view first.
     for (const img of await p.locator("[data-site-photo] img, img[data-brand-image]").all()) {
       await img.scrollIntoViewIfNeeded();
       await img.evaluate((e) => e.complete ? null : new Promise((r) => { e.onload = e.onerror = r; }));
     }
-    const shown = await p.locator("[data-site-photo] img, img[data-brand-image]").evaluateAll((els) => els.map((e) => e.complete && e.naturalWidth > 0));
-    check(shown.length >= 6 && shown.every(Boolean), `the facilities page shows all six images (${shown.length})`);
+    const shownBo = await p.locator("[data-site-photo] img, img[data-brand-image]").evaluateAll((els) => els.map((e) => e.complete && e.naturalWidth > 0));
+    check(shownBo.length === 4 && shownBo.every(Boolean), `Foto & Denah shows logo, header, hero and the floor plan (${shownBo.length})`);
     await ctx.close();
+
+    // Facilities: no separate photo section; photos go in the unit and facility forms.
+    const fac = await open(bo, `/site/${slug}/facilities`);
+    const fp = fac.p;
+    const up = async (scope) => {
+      await scope.getByLabel("Tambah foto", { exact: true }).setInputFiles(photoFile);
+      await fp.waitForTimeout(3000);
+    };
+    check(await fp.locator("[data-panel='site-photos']").count() === 0, "Facilities no longer has its own photo section");
+    // An existing unit: the photo is sent as soon as it is picked.
+    await fp.locator(`[data-unit-row="Ruang Foto ${RUN}"]`).getByRole("button", { name: "Ubah" }).click();
+    await up(fp.locator(`[data-unit-photos="Ruang Foto ${RUN}"]`));
+    check(!!(await one("select 1 x from site_photos where unit_id=$1", [unit.id])), "the unit form uploads a photo of an existing unit at once");
+    await fp.locator("[data-unit-form='edit']").getByRole("button", { name: "Batal" }).click();
+    // A new unit: the photo waits in the browser and is sent after the unit is created.
+    await fp.getByRole("button", { name: "Tambah unit" }).click();
+    const cf = fp.locator("[data-unit-form='create']");
+    await cf.locator("input[name='name']").fill(`Unit Baru ${RUN}`);
+    await up(fp.locator(`[data-unit-photos="baru"]`));
+    check(await fp.locator("[data-queued-photo]").count() === 1, "a photo picked while creating a unit is held as a preview");
+    await cf.getByRole("button", { name: "Tambah", exact: true }).click();
+    await fp.waitForTimeout(4000);
+    const newUnit = await one("select id from lettable_units where site_id=$1 and name=$2", [site.id, `Unit Baru ${RUN}`]);
+    check(!!newUnit && !!(await one("select 1 x from site_photos where unit_id=$1", [newUnit.id])), "…and sent once the unit exists");
+    // Building facilities: photos inside the facility form; a facility ticked
+    // now gets its photo after saving.
+    const am2 = await one("select id, label from amenities where code<>'wifi' and id not in (select amenity_id from site_amenities where site_id=$1) order by code limit 1", [site.id]);
+    const sa = fp.locator("[data-panel='site-amenities']");
+    await sa.getByRole("button", { name: "Ubah" }).click();
+    await up(sa.locator(`[data-amenity-photos="${am.label}"]`));
+    check(!!(await one("select 1 x from site_photos where amenity_id=$1 and site_id=$2", [am.id, site.id])), "the facility form uploads a photo of a saved facility at once");
+    await sa.getByLabel(am2.label, { exact: true }).check();
+    await up(sa.locator(`[data-amenity-photos="${am2.label}"]`));
+    check(!(await one("select 1 x from site_photos where amenity_id=$1 and site_id=$2", [am2.id, site.id])), "a newly ticked facility's photo waits for saving");
+    await sa.getByRole("button", { name: "Simpan fasilitas" }).click();
+    await fp.waitForTimeout(4000);
+    check(!!(await one("select 1 x from site_amenities where amenity_id=$1 and site_id=$2", [am2.id, site.id]))
+      && !!(await one("select 1 x from site_photos where amenity_id=$1 and site_id=$2", [am2.id, site.id])), "…and is sent after the facility is saved");
+    const ph = await all("select kind, unit_id, amenity_id, caption, storage_key from site_photos where site_id=$1 order by kind", [site.id]);
+    check(ph.length === 5 && ph.some((x) => x.kind === "floor_plan" && x.caption === "Lantai 1")
+      && ph.some((x) => x.kind === "unit" && x.unit_id === unit.id) && ph.some((x) => x.kind === "amenity" && x.amenity_id === am.id),
+      `a floor plan (captioned), two unit photos and two facility photos saved (${ph.map((x) => x.kind)})`);
+    await fp.reload();
+    for (const img of await fp.locator("[data-unit-thumb] img, [data-amenity-gallery] img").all()) {
+      await img.scrollIntoViewIfNeeded();
+      await img.evaluate((e) => e.complete ? null : new Promise((r) => { e.onload = e.onerror = r; }));
+    }
+    const shown = await fp.locator("[data-unit-thumb] img, [data-amenity-gallery] img").evaluateAll((els) => els.map((e) => e.complete && e.naturalWidth > 0));
+    check(shown.length === 4 && shown.every(Boolean), `Facilities shows each unit's and facility's photos (${shown.length})`);
+    await fac.ctx.close();
 
     // The dashboard shows logo and header; the public form shows them too.
     const dash = await open(fo, `/site/${slug}`);
@@ -623,6 +668,8 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
       && await dash.p.locator("img[data-site-header]").count() === 1
       && await dash.p.locator("img[data-site-hero]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false),
       "the site dashboard shows the logo, header and hero");
+    check(await dash.p.locator("[data-site-cover]").count() === 1, "…in the cover layout");
+    check(await dash.p.locator("[data-site-cover] a[href$='/photos']").count() === 0, "…with no 'add photos' link once all three are set, and none for the front desk");
     check(await dash.p.locator("[data-panel='site-photos'] input[type=file]").count() === 0, "…and the front desk cannot upload (no editor there)");
     await dash.ctx.close();
     await db.query("update site_member_forms set status='open' where id=$1", [form.id]);
@@ -634,8 +681,12 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
 
     // Who may: the front desk cannot change images; another site's ids are not-found.
     const fd = await open(fo, `/site/${slug}/facilities`);
-    check(await fd.p.locator("[data-panel='site-photos'] input[type=file]").count() === 0, "front office sees the photos but has no upload");
+    check(await fd.p.locator("input[type=file]").count() === 0 && await fd.p.locator("[data-unit-thumb] img").count() === 2,
+      "front office sees the unit photos but has no upload");
     await fd.ctx.close();
+    const foPhotos = await open(fo, `/site/${slug}/photos`);
+    check(foPhotos.status === 404, `front office cannot open Foto & Denah (HTTP ${foPhotos.status})`);
+    await foPhotos.ctx.close();
     const unitPhoto = ph.find((x) => x.kind === "unit");
     const pid = (await one("select id from site_photos where storage_key=$1", [unitPhoto.storage_key])).id;
     for (const [who, url, want, what] of [
@@ -661,7 +712,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(/site_photos_unit_fkey/.test(fk), "a photo of another site's unit is refused by the database");
     // Removing the facility from the site removes its photos.
     await db.query("delete from site_amenities where site_id=$1 and amenity_id=$2", [site.id, am.id]);
-    check(!(await one("select 1 x from site_photos where site_id=$1 and kind='amenity'", [site.id])), "taking a facility off the site removes its photos");
+    check(!(await one("select 1 x from site_photos where site_id=$1 and kind='amenity' and amenity_id=$2", [site.id, am.id])), "taking a facility off the site removes its photos");
   }
 
   // ── Locked down ──────────────────────────────────────────────────────────

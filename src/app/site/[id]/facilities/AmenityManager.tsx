@@ -8,6 +8,8 @@ import {
   type Amenity, type AmenityAssignments,
 } from "@/lib/actions/amenity-actions";
 import { unitTypeLabel } from "@/lib/coworking/taxonomy";
+import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
+import { PhotoField, Thumbs, flushQueue, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 
 const CATEGORY_LABEL: Record<string, string> = {
   comfort: "Kenyamanan",
@@ -18,9 +20,15 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 export function AmenityManager({
-  siteId, units, assignments, canEditSite = true, canEditUnits = true, canMemberRules = false,
+  siteId, units, assignments, canEditSite = true, canEditUnits = true, canMemberRules = false, photos = [],
 }: {
   siteId: string;
+  /**
+   * Photos of the site's facilities (site_photos kind 'amenity'). Added and
+   * removed inside the "Seluruh gedung" form (owner, 7 Dec 2026); a facility
+   * must be saved on the site before a photo can belong to it.
+   */
+  photos?: SitePhotoRow[];
   units: { id: string; name: string; unit_type: string }[];
   assignments: AmenityAssignments;
   /** site.settings — the site's own amenities. */
@@ -33,6 +41,10 @@ export function AmenityManager({
   const router = useRouter();
   const [openUnit, setOpenUnit] = useState<string | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
+  // While the building form is open: what is ticked, and photos picked for
+  // facilities not saved on the site yet (sent after saving).
+  const [siteChecked, setSiteChecked] = useState<string[]>([]);
+  const [queues, setQueues] = useState<Record<string, QueuedPhoto[]>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
@@ -43,6 +55,8 @@ export function AmenityManager({
   }, {});
 
   const labelOf = (id: string) => assignments.all.find((a) => a.id === id)?.label ?? id;
+  const photosOf = (id: string) => photos.filter((p) => p.amenity_id === id);
+  const refresh = () => startTransition(() => router.refresh());
 
   async function save(fn: () => Promise<{ error?: string }>, close: () => void) {
     setBusy(true); setError("");
@@ -73,11 +87,11 @@ export function AmenityManager({
       )}
 
       {/* ── site-wide ──────────────────────────────────────────────── */}
-      <div className="px-6 pb-5 border-b border-[#e8e3e0]">
+      <div className="px-6 pb-5 border-b border-[#e8e3e0]" data-panel="site-amenities">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-ink mb-1">Seluruh gedung</h3>
-            {assignments.site.length ? (
+            {assignments.site.length ? (<>
               <ul className="flex flex-wrap gap-2 mt-1">
                 {assignments.site.map((id) => {
                   const members = assignments.siteMembersOnly.includes(id);
@@ -97,13 +111,23 @@ export function AmenityManager({
                   );
                 })}
               </ul>
-            ) : (
+              {!siteOpen && photos.length > 0 && (
+                <div className="mt-4 space-y-3" data-panel="amenity-photos">
+                  {assignments.site.filter((id) => photosOf(id).length).map((id) => (
+                    <div key={id} data-amenity-gallery={labelOf(id)}>
+                      <div className="text-xs font-medium text-ink-2 mb-1.5">{labelOf(id)}</div>
+                      <Thumbs siteId={siteId} list={photosOf(id)} canEdit={false} small />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>) : (
               <p className="text-sm text-ink-3">Belum ada</p>
             )}
           </div>
           {canEditSite && !siteOpen && (
             <button
-              onClick={() => { setSiteOpen(true); setOpenUnit(null); }}
+              onClick={() => { setSiteOpen(true); setOpenUnit(null); setSiteChecked(assignments.site); setQueues({}); }}
               className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
             >
               Ubah
@@ -117,11 +141,51 @@ export function AmenityManager({
             onSubmit={(e) => {
               e.preventDefault();
               const ids = picked(e.currentTarget);
-              save(() => setSiteAmenities(siteId, ids), () => setSiteOpen(false));
+              save(async () => {
+                const res = await setSiteAmenities(siteId, ids);
+                if (res?.error) return res;
+                // Facilities just added to the site can now hold their photos.
+                for (const id of ids) {
+                  const q = queues[id] ?? [];
+                  if (!q.length) continue;
+                  const err = await flushQueue(siteId, "amenity", { amenity_id: id }, q);
+                  if (err) return { error: `Fasilitas tersimpan, tapi foto ${labelOf(id)} gagal diunggah: ${err}` };
+                }
+                return {};
+              }, () => { setSiteOpen(false); setQueues({}); });
             }}
           >
-            <Picker byCategory={byCategory} checked={assignments.site} />
-            <Buttons busy={busy} onCancel={() => { setSiteOpen(false); setError(""); }} />
+            <Picker byCategory={byCategory} checked={assignments.site}
+              onChange={(id, on) => setSiteChecked((c) => on ? [...c, id] : c.filter((x) => x !== id))} />
+
+            <div className="mt-6 pt-5 border-t border-line" data-panel="amenity-photos">
+              <h4 className="text-sm font-semibold text-ink">Foto fasilitas</h4>
+              <p className="text-xs text-ink-3 mb-3">
+                Foto tiap fasilitas yang dicentang. Foto fasilitas yang sudah tersimpan langsung diunggah; untuk
+                fasilitas yang baru dicentang, foto diunggah saat disimpan. Mencabut fasilitas ikut menghapus fotonya.
+              </p>
+              {siteChecked.length === 0 && <p className="text-sm text-ink-3">Centang fasilitas di atas untuk menambah fotonya.</p>}
+              <ul className="space-y-4">
+                {assignments.all.filter((a) => siteChecked.includes(a.id)).map((a) => {
+                  const saved = assignments.site.includes(a.id);
+                  return (
+                    <li key={a.id} data-amenity-photos={a.label}>
+                      {saved
+                        ? <PhotoField siteId={siteId} kind="amenity" target={{ amenity_id: a.id }} photos={photosOf(a.id)} onChanged={refresh} label={a.label} />
+                        : <PhotoField siteId={siteId} kind="amenity" photos={[]} label={`${a.label} (baru)`}
+                            queue={queues[a.id] ?? []} onQueue={(q) => setQueues((all) => ({ ...all, [a.id]: q }))} />}
+                    </li>
+                  );
+                })}
+              </ul>
+              {assignments.site.filter((id) => !siteChecked.includes(id) && photosOf(id).length).map((id) => (
+                <p key={id} className="mt-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                  {labelOf(id)} tidak dicentang: {photosOf(id).length} fotonya ikut terhapus bila disimpan.
+                </p>
+              ))}
+            </div>
+
+            <Buttons busy={busy} onCancel={() => { setSiteOpen(false); setQueues({}); setError(""); }} />
           </form>
         )}
       </div>
@@ -215,10 +279,11 @@ function AmenityMembersOnly({ siteId, amenityId, label, initial, onDone, onError
 }
 
 function Picker({
-  byCategory, checked,
+  byCategory, checked, onChange,
 }: {
   byCategory: Record<string, Amenity[]>;
   checked: string[];
+  onChange?: (id: string, on: boolean) => void;
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
@@ -235,6 +300,7 @@ function Picker({
                   name="amenity"
                   value={a.id}
                   defaultChecked={checked.includes(a.id)}
+                  onChange={onChange ? (e) => onChange(a.id, e.target.checked) : undefined}
                   className="rounded border-line-strong"
                 />
                 {a.label}

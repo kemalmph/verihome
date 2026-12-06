@@ -287,7 +287,7 @@ export async function updateSite(fd: FormData): Promise<{ error?: string }> {
 
 // ─── Units ──────────────────────────────────────────────────────────────────
 
-export async function createUnit(fd: FormData): Promise<{ error?: string }> {
+export async function createUnit(fd: FormData): Promise<{ error?: string; id?: string }> {
   const siteId = text(fd, "site_id");
   try { await requireSiteAccess(siteId, "site.units"); } catch { return { error: "Not found." }; }
 
@@ -312,7 +312,9 @@ export async function createUnit(fd: FormData): Promise<{ error?: string }> {
   if (sizeSqm === "invalid") return { error: "Luas harus angka dan tidak negatif." };
 
   const admin = createAdminClient();
-  const { error } = await admin.from("lettable_units").insert({
+  // The new id goes back to the form, which then sends the photos picked
+  // while creating (they need a unit to belong to).
+  const { data: created, error } = await admin.from("lettable_units").insert({
     site_id: siteId,
     name,
     unit_type: unitType,
@@ -323,7 +325,7 @@ export async function createUnit(fd: FormData): Promise<{ error?: string }> {
     price,
     cost_price: Math.round(costPrice ?? 0),
     notes: optionalText(fd, "notes"),
-  });
+  }).select("id").single();
 
   if (error) {
     // The (site_id, name) unique constraint is the likely one, and "duplicate
@@ -336,7 +338,7 @@ export async function createUnit(fd: FormData): Promise<{ error?: string }> {
 
   revalidatePath(`/site/${siteId}`);
   revalidatePath("/site");
-  return {};
+  return { id: created.id as string };
 }
 
 export async function updateUnit(fd: FormData): Promise<{ error?: string }> {
