@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ManagedBy } from "@/components/brand/ManagedBy";
+import { PoweredBy } from "@/components/brand/PoweredBy";
 import { publicMemberForm } from "@/lib/actions/member-form-actions";
 import { SignupCard } from "@/components/member-forms/SignupForm";
 
@@ -24,7 +24,7 @@ export default async function SignupPage({ params }: { params: Promise<{ token: 
         <p className="text-xs text-ink-3 mt-4 text-center">
           Data Anda disimpan oleh {form.site.name} untuk keperluan keanggotaan.
         </p>
-        <div className="mt-6 text-center"><ManagedBy /></div>
+        <div className="mt-6 text-center"><PoweredBy /></div>
       </div>
     </main>
   );

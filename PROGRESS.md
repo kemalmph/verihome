@@ -5,7 +5,7 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (data standar tambahan formulir — migration
-`20261208090000` **belum di produksi**; pratinjau formulir; logo "Managed by" —
+`20261208090000` **belum di produksi**; pratinjau formulir; logo "Powered by" —
 ketiganya belum di-PR, lihat "Sesi 6 Des 2026 (lanjutan)" s.d. "(lanjutan 3)"; sebelumnya kode QR formulir — **PR #43**,
 lihat "Sesi 6 Des 2026"; System Reference versi 45) · sebelumnya 2026-12-05, branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
@@ -18,6 +18,13 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 4, permintaan owner) — "Managed by" jadi "Powered by"
+
+Permintaan owner: ganti "managed by cosystem" jadi "powered by cosystem".
+Komponen di-rename `ManagedBy` → `src/components/brand/PoweredBy.tsx`
+(`data-powered-by`); dipakai di `/daftar/[token]` dan poster QR. Tampilan
+lain sama. Tes `test-member-forms-and-statements` 85/0.
 
 ### Sesi 6 Des 2026 (lanjutan 3, permintaan owner) — data standar tambahan di formulir pendaftaran
 

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ManagedBy } from "@/components/brand/ManagedBy";
+import { PoweredBy } from "@/components/brand/PoweredBy";
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
 
@@ -97,7 +97,7 @@ export default async function SignupFormQrPage({ params }: {
         <p className="mt-10 text-xs text-ink-3">Atau buka tautan ini:</p>
         <p className="mt-1 text-sm font-semibold text-ink break-all" data-qr-url>{url}</p>
         <p className="mt-6 text-xs text-ink-3">Staf kami akan meninjau pendaftaran Anda.</p>
-        <ManagedBy className="mt-12" />
+        <PoweredBy className="mt-12" />
       </article>
     </main>
   );

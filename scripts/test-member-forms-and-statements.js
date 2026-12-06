@@ -108,8 +108,8 @@ const fs = require("fs"), path = require("path");
     check((await p.locator("[data-qr-url]").textContent()).endsWith(`/daftar/${form.public_token}`), "QR poster shows the form's public link");
     check(await p.locator("[data-qr] svg path").count() > 0, "QR poster draws the code");
     check(await p.locator("[data-qr-closed]").count() === 0, "an open form has no closed warning");
-    check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-managed-by] img").count() === 1,
-      "the poster carries Cosystem only as a small 'Managed by' credit");
+    check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-powered-by] img").count() === 1,
+      "the poster carries Cosystem only as a small 'Powered by' credit");
     const png = await p.locator("[data-qr-png]").getAttribute("href");
     let decoded = null;
     try {
@@ -150,8 +150,8 @@ const fs = require("fs"), path = require("path");
   const newEmail = `baru-${RUN}@test.invalid`;
   {
     const { ctx, p, status } = await open(null, `/daftar/${form.public_token}`);
-    check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-managed-by] img").count() === 1,
-      "the public form carries Cosystem only as a small 'Managed by' credit");
+    check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-powered-by] img").count() === 1,
+      "the public form carries Cosystem only as a small 'Powered by' credit");
     check(status === 200 && /Daftar/.test(await p.textContent("h1")), "the form opens without logging in");
     check(/noindex/.test(await p.locator('meta[name="robots"]').getAttribute("content") ?? ""), "not indexed");
     const offered = await p.locator('select[name="group_id"] option').allTextContents();
