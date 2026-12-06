@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const notFound = () => new Response("Not found.", { status: 404 });
 
 /**
- * The logo or header photo of a site on the public directory /tempat
+ * The logo or header photo of a site on the public directory /search-site
  * (20261214090000): ?which=logo|header. Only for a site that is listed
  * publicly and active — the same two images its signup form already shows;
  * no unit photo, no floor plan. Any other site reads as not-found.

@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 ("Aturan rumah" jadi "Peraturan"; peraturan
+Terakhir diperbarui: 2026-12-06 (direktori publik pindah dari `/tempat` ke
+`/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
+**PR #__PR__**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)") ·
+sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
 di formulir pendaftaran publik, lembar cetak A4 + lampiran kontrak,
 direktori publik `/tempat` dengan filter putra/putri, pasutri, hewan —
 branch `claude/funny-hamilton-u1nq2q`, **PR #54**, migration
@@ -54,6 +57,24 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 17, permintaan owner) — `/tempat` jadi `/search-site` — **PR #__PR__**
+
+Branch `claude/funny-hamilton-u1nq2q` (dibuat ulang dari `main` setelah PR #54).
+
+- Owner: "Can you change from /tempat to /search-site". Halaman jadi
+  `src/app/search-site/`, route gambar jadi
+  `/api/search-site/[slug]/brand`; tautan footer, Detail site, test ikut.
+- `/tempat` sempat tayang sejak PR #54, jadi dialihkan permanen (308) ke
+  `/search-site` di `next.config.ts`, query string ikut — pola yang sama
+  dengan `/admin/coworking` dan `/dashboard`. Dicek di
+  `test-house-rules-public`.
+- Nama parameter filter tetap (`jenis`, `penghuni`, `pasutri`, `hewan`).
+- Komentar kolom `sites.listed_publicly` di database (migration
+  `20261214090000`) masih menyebut `/tempat`; migration yang sudah
+  diterapkan tidak diubah. Sekadar komentar, tidak memengaruhi apa pun.
+- System Reference tidak diubah; bila owner memperbarui §21 untuk PR #54,
+  pakai `/search-site`.
 
 ### Sesi 6 Des 2026 (lanjutan 16, permintaan owner) — "Peraturan", formulir, cetak, direktori publik — **PR #54**
 

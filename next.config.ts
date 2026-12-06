@@ -11,6 +11,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       /**
+       * The public directory of sites moved from /tempat to /search-site
+       * (owner, 6 Dec 2026), the day it shipped. Same reasoning as below:
+       * a link already shared keeps working, query string included.
+       */
+      {
+        source: "/tempat",
+        destination: "/search-site",
+        permanent: true,
+      },
+      /**
        * The coworking pages moved from /admin/coworking to /site.
        *
        * Permanent, so browsers and search engines stop asking, but the old

@@ -684,7 +684,7 @@ export const STRINGS = {
   "rules.cat.other":        { id: "Lainnya",                   en: "Other" },
   "rules.signupNote":       { id: "Dengan mendaftar, Anda setuju mengikuti peraturan ini.", en: "By signing up you agree to follow these house rules." },
 
-  // ── Public directory of sites (/tempat) ───────────────────────────────────
+  // ── Public directory of sites (/search-site) ───────────────────────────────────
   "dir.title":              { id: "Cari tempat",               en: "Find a space" },
   "dir.subtitle":           { id: "Coworking, creative hub, kos, coliving, dan apartemen sewa yang dikelola dengan Cosystem.", en: "Coworking spaces, creative hubs, boarding houses, coliving and rental apartments run on Cosystem." },
   "dir.type":               { id: "Jenis tempat",              en: "Type of space" },
