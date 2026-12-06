@@ -9,12 +9,17 @@
  *   B. Group memberships to the company folio in bulk
  *      (charge_group_memberships_to_folio): at creation and afterwards, all
  *      or nothing, credit limit counted across the batch.
- *   C. Folio statements by email / WhatsApp (folio_statement_sends): sent
- *      from the statement page, linked to /tagihan/<token>, sent monthly by
- *      the cron once per folio, switchable per site.
+ *   C. Folio statements and reminders by email / Telegram
+ *      (folio_statement_sends): sent from the statement page, linked to
+ *      /tagihan/<token>, sent monthly by the cron once per folio, switchable
+ *      per site. Telegram (20261209090000) by the bot to a connected member,
+ *      or as a share link.
+ *   D. (owner, 6 Dec 2026) username + password on the signup form, sign in
+ *      by username; site logo, header, unit and facility photos, floor plans.
  *
- * Needs the app started with EMAIL_DELIVERY=log and CRON_SECRET set, so no
- * email leaves the machine. Env: SERVICE, ANON, CRON_SECRET.
+ * Needs the app started with EMAIL_DELIVERY=log, TELEGRAM_DELIVERY=log,
+ * PRIVATE_STORAGE=local and CRON_SECRET set, so nothing leaves the machine.
+ * Env: SERVICE, ANON, CRON_SECRET.
  */
 const { chromium } = require("playwright");
 const { Client } = require("pg");
@@ -54,6 +59,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
   }
 
   const slug = `forms-${RUN}`;
+  let sariMemberId = null;
   const site = await one("insert into sites(name, slug, status, opening_time, closing_time) values ($1,$2,'active','07:00','22:00') returning id", [`Forms ${RUN}`, slug]);
   const other = await one("insert into sites(name, slug, status) values ($1,$2,'active') returning id", [`Other ${RUN}`, `other-${RUN}`]);
   const fo = await person("fo", site.id, "front_office");
@@ -96,6 +102,9 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     await pv.locator('input[name="email"]').fill(`pv-${RUN}@test.invalid`);
     await pv.locator('input[name="nickname"]').fill("Coba");
     await pv.locator('input[name="birth_year"]').fill("1990");
+    await pv.locator('input[name="username"]').fill("coba.pratinjau");
+    await pv.locator('input[name="password"]').fill("Rahasia#2468");
+    await pv.locator('input[name="password_confirm"]').fill("Rahasia#2468");
     await pv.getByLabel(/Nomor KTP/).fill("123");
     await pv.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await pv.locator("[data-preview-sent]").waitFor({ timeout: 5000 }).catch(() => {});
@@ -139,8 +148,14 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
   for (let i = 0; i < big.data.length; i += 4) { big.data[i] = 240; big.data[i + 1] = 120; big.data[i + 2] = 40; big.data[i + 3] = 255; }
   const photoFile = { name: "foto.png", mimeType: "image/png", buffer: PNG.sync.write(big) };
 
-  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, telegram, tgAuth, photo }) => {
+  const uname = (email) => `u${email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(0, 30);
+  const signupPw = "Rahasia#2468";
+  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, telegram, tgAuth, photo,
+    username = uname(email), password = signupPw, confirm = password }) => {
     await p.locator('input[name="name"]').fill(name);
+    await p.locator('input[name="username"]').fill(username);
+    await p.locator('input[name="password"]').fill(password);
+    await p.locator('input[name="password_confirm"]').fill(confirm);
     await p.locator('input[name="nickname"]').fill(nickname);
     await p.locator('input[name="birth_year"]').fill(birth);
     if (group) await p.locator('select[name="group_id"]').selectOption(group);
@@ -161,6 +176,8 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
   };
 
   const newEmail = `baru-${RUN}@test.invalid`;
+  // Someone already holds this username.
+  { const t = await person("taken", null, null); await db.query("update users set username=$2 where id=$1", [t.id, "taken_" + RUN.toLowerCase()]); }
   {
     const { ctx, p, status } = await open(null, `/daftar/${form.public_token}`);
     check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-powered-by] img").count() === 1,
@@ -184,6 +201,8 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(app && app.nickname === "Sari" && app.birth_year === 1995 && app.group_id === formGroup.id
       && app.social_media === "@sari.cowork (Instagram)" && /^member-photos\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(app.photo_key ?? ""),
       `nickname, birth year, group, social media and photo stored — ${app?.photo_key}`);
+    check(app?.username === uname(newEmail) && /^\$2[aby]\$10\$/.test(app?.password_hash ?? "") && !JSON.stringify(app).includes(signupPw),
+      `the chosen username is kept and the password only as a bcrypt hash (${app?.username})`);
     check(app?.telegram === "Sari_Cowork" && Number(app?.telegram_id) === 777000111,
       `the Telegram button's verified login is stored: username and id (${app?.telegram}, ${app?.telegram_id})`);
 
@@ -202,7 +221,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     await again.p.waitForTimeout(1500);
     check(/sudah kami terima/.test(await again.p.textContent("main")), "a second submission with the same email is refused");
     // Required question missing: the server refuses even past the browser.
-    await again.p.evaluate(() => document.querySelectorAll("[required], [min], [max]").forEach((e) => { e.removeAttribute("required"); e.removeAttribute("min"); e.removeAttribute("max"); }));
+    await again.p.evaluate(() => document.querySelectorAll("[required], [min], [max], [pattern], [minlength]").forEach((e) => { for (const a of ["required", "min", "max", "pattern", "minlength"]) e.removeAttribute(a); }));
     for (const [what, patch, msg] of [
       ["no nickname", { nickname: "" }, /Nama panggilan harus diisi/],
       ["no birth year", { birth: "" }, /Tahun lahir harus diisi/],
@@ -211,6 +230,10 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
       ["a Telegram username too short", { telegram: "@abc" }, /Username Telegram tidak valid/],
       ["a Telegram username with a space", { telegram: "sari cowork" }, /Username Telegram tidak valid/],
       ["a Telegram login signed with another token", { telegram: "", tgAuth: tgSign({ id: 5, username: "Palsu_Saja", auth_date: Math.floor(Date.now() / 1000) }, "123:not-our-bot") }, /Verifikasi Telegram gagal/],
+      ["a username with a space", { username: "sari cowork" }, /Username tidak valid/],
+      ["a username taken by another account", { username: "taken_" + RUN.toLowerCase() }, /sudah dipakai/],
+      ["a password of 5 characters", { password: "abc12", confirm: "abc12" }, /Password minimal 8 karakter/],
+      ["a password confirmation that differs", { confirm: "Lain#2468xx" }, /Konfirmasi password tidak sama/],
       ["a Telegram login two days old", { telegram: "", tgAuth: tgSign({ id: 6, username: "Lama_Sekali", auth_date: Math.floor(Date.now() / 1000) - 2 * 86400 }) }, /kedaluwarsa/],
     ]) {
       await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", ...patch });
@@ -224,7 +247,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", group: otherGroup.id, telegram: "" });
     await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await again.p.waitForTimeout(1200);
-    check(/Grup tidak dikenal/.test(await again.p.textContent("main")), "another site's group is refused");
+    check(/Team tidak dikenal/.test(await again.p.textContent("main")), "another site's team is refused");
     await again.p.locator('select[name="group_id"]').selectOption("");
     // Not an image: the browser refuses it before anything is sent.
     await again.p.locator("[data-photo-input]").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("not an image at all") });
@@ -274,12 +297,46 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
       && sm.group_id === formGroup.id && sm.photo_key === app.photo_key && sm.telegram === "Sari_Cowork" && Number(sm.telegram_id) === 777000111,
       "…with nickname, birth year, social media, Telegram, photo, and placed in the chosen group");
     check(app.status === "approved" && app.site_member_id === sm?.id && !!app.reviewed_at, "application approved and linked to the member");
+    sariMemberId = sm?.id;
+    const acct = await one("select username from users where lower(email)=$1", [newEmail]);
+    check(acct?.username === uname(newEmail) && app.password_hash === null,
+      `the new account got the chosen username, and the hash was cleared from the application (${acct?.username})`);
+    // Sign in with the username and the password chosen on the form.
+    {
+      const lc = await browser.newContext();
+      const lp = await lc.newPage();
+      await lp.goto(`${BASE}/auth/login`);
+      await lp.locator("#email").fill(uname(newEmail));
+      await lp.locator("#password").fill(signupPw);
+      await lp.locator("form:has(#password) button[type=submit]").click();
+      await lp.waitForURL((u) => !/\/auth\/login/.test(u.pathname), { timeout: 10000 }).catch(() => {});
+      check(!/\/auth\/login/.test(new URL(lp.url()).pathname) && (await lc.cookies()).some((c) => /auth-token/.test(c.name)),
+        `signs in with the username and the form's password (${new URL(lp.url()).pathname})`);
+      await lp.goto(`${BASE}/auth/login`);
+      await lc.clearCookies();
+      await lp.goto(`${BASE}/auth/login`);
+      await lp.locator("#email").fill(uname(newEmail));
+      await lp.locator("#password").fill("salah-sekali-1");
+      await lp.locator("form:has(#password) button[type=submit]").click();
+      await lp.waitForTimeout(2000);
+      const wrong = await lp.textContent("main");
+      await lp.locator("#email").fill("tidak_ada_" + RUN.toLowerCase());
+      await lp.locator("#password").fill(signupPw);
+      await lp.locator("form:has(#password) button[type=submit]").click();
+      await lp.waitForTimeout(2000);
+      check(/Invalid login credentials/.test(wrong) && /Invalid login credentials/.test(await lp.textContent("main")),
+        "a wrong password and an unknown username get the same answer");
+      await lc.close();
+    }
 
     await p.locator(`[data-application="${existing.email}"]`).getByRole("button", { name: "Terima" }).click();
     await p.waitForTimeout(2500);
     const n = await one("select count(*)::int n from site_members where site_id=$1 and user_id=$2", [site.id, existing.id]);
     const ea = await one("select site_member_id, status from site_member_applications where email=$1", [existing.email]);
     check(n.n === 1 && ea.site_member_id === existingSm.id && ea.status === "approved", "an existing member is linked, not added twice");
+    check(/password lamanya tetap berlaku/.test(await p.textContent("main")), "accepting an existing account says its old password stays");
+    const ep = await existing.sb.auth.signInWithPassword({ email: existing.email, password: pw });
+    check(!ep.error, "…and it does: the existing account still signs in with its own password");
     const et = await one("select telegram, telegram_id from site_members where id=$1", [existingSm.id]);
     check(et.telegram === "Ada_Typed" && et.telegram_id === null, `a typed t.me link fills the blank as a bare, unverified username (${et.telegram})`);
 
@@ -287,6 +344,8 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     await p.waitForTimeout(2000);
     const ra = await one("select status, review_note from site_member_applications where email=$1", [`tolak-${RUN}@test.invalid`]);
     check(ra.status === "rejected" && ra.review_note === "Data tidak lengkap", "rejected with the reason kept");
+    check((await one("select password_hash from site_member_applications where email=$1", [`tolak-${RUN}@test.invalid`])).password_hash === null,
+      "…and its password hash is thrown away");
     check(!(await one("select 1 x from users where email=$1", [`tolak-${RUN}@test.invalid`])), "…and no account made for them");
     await ctx.close();
 
@@ -401,7 +460,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     const { ctx, p } = await open(fo, groupPage);
     for (const i of [0, 1, 2]) await p.getByRole("checkbox", { name: `Pilih MB-B${i}-${RUN}` }).check();
     await p.getByRole("checkbox", { name: `Pilih MB-BP-${RUN}` }).check();
-    const btn = p.getByRole("button", { name: /Tagihkan ke folio grup/ });
+    const btn = p.getByRole("button", { name: /Tagihkan ke folio team/ });
     check(/Rp750\.000/.test(await btn.textContent()), "the button totals only the chargeable ones (paid one left out)");
     await btn.click();
     await p.waitForTimeout(2500);
@@ -428,7 +487,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(/membership_not_found/.test(foreign), "another site's group cannot take this site's memberships");
   }
 
-  // ── C. statements by email / WhatsApp ────────────────────────────────────
+  // ── C. statements by email / Telegram ────────────────────────────────────
   await db.query("select post_due_folio_membership_periods(null)");
   const owed = Number((await one("select coalesce(sum(amount-paid_amount-adjusted_amount),0) s from folio_charges where group_id=$1 and status='open'", [group.id])).s);
   check(owed > 0, `served months posted: the group folio owes Rp${owed.toLocaleString("id-ID")}`);
@@ -443,16 +502,33 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
       `email to the group's PIC recorded as sent with the amount owed (${s?.status}, ${s?.error ?? ""})`);
     check(/Tagihan terkirim/.test(await p.textContent("main")), "the page says it was sent");
 
-    // wa.me is outside this machine: answer it locally and read the URL asked for.
-    await ctx.route(/wa\.me/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>wa</p>" }));
-    const [popup] = await Promise.all([ctx.waitForEvent("page"), p.getByRole("button", { name: "WhatsApp" }).click()]);
-    await popup.waitForURL(/wa\.me/, { timeout: 10000 }).catch(() => {});
-    const waUrl = popup.url();
-    const w = await one("select * from folio_statement_sends where group_id=$1 and channel='whatsapp'", [group.id]);
-    check(/wa\.me\/6281234567890|phone=6281234567890/.test(decodeURIComponent(waUrl)) && w?.status === "prepared",
-      `WhatsApp opens with the PIC's number, recorded as prepared (${waUrl.slice(0, 60)})`);
-    check(/tagihan%2F|tagihan\//.test(waUrl), "the WhatsApp message carries the statement link");
+    check(await p.getByRole("button", { name: /WhatsApp/ }).count() === 0, "WhatsApp is no longer offered");
+    // t.me is outside this machine: answer it locally and read the URL asked for.
+    await ctx.route(/t\.me/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<p>tg</p>" }));
+    const [popup] = await Promise.all([ctx.waitForEvent("page"), p.getByRole("button", { name: "Bagikan ke Telegram" }).click()]);
+    await popup.waitForURL(/t\.me/, { timeout: 10000 }).catch(() => {});
+    const tgUrl = popup.url();
+    const w = await one("select * from folio_statement_sends where group_id=$1 and channel='telegram'", [group.id]);
+    check(/^https:\/\/t\.me\/share\/url\?url=/.test(tgUrl) && w?.status === "prepared" && w?.purpose === "statement",
+      `a team's statement opens Telegram's share page, recorded as prepared (${tgUrl.slice(0, 60)})`);
+    check(/tagihan%2F|tagihan\//.test(tgUrl), "the Telegram message carries the statement link");
+    // A payment reminder by email.
+    await p.locator("[data-send-purpose]").selectOption("reminder");
+    await p.getByRole("button", { name: "Email" }).click();
+    await p.waitForTimeout(2500);
+    const rem = await one("select * from folio_statement_sends where group_id=$1 and purpose='reminder'", [group.id]);
+    check(rem?.channel === "email" && rem?.status === "sent" && /Pengingat terkirim/.test(await p.textContent("main")),
+      `a payment reminder is sent by email and recorded as a reminder (${rem?.status})`);
     await ctx.close();
+    // A member who connected Telegram: the bot sends it to them.
+    const mp = await open(fin, `/site/${slug}/folio/m-${sariMemberId}/tagihan`);
+    check(await mp.p.locator("[data-send-telegram='bot']").count() === 1, "for a connected member the button is the bot");
+    await mp.p.locator("[data-send-telegram]").click();
+    await mp.p.waitForTimeout(2500);
+    const tb = await one("select * from folio_statement_sends where site_member_id=$1 and channel='telegram'", [sariMemberId]);
+    check(tb?.status === "sent" && tb?.recipient === "@Sari_Cowork" && /terkirim lewat Telegram/.test(await mp.p.textContent("main")),
+      `the bot sent the statement to @Sari_Cowork (${tb?.status} ${tb?.error ?? ""})`);
+    await mp.ctx.close();
 
     // The link: no login, the amount, unknown and expired tokens are 404.
     const pub = await open(null, `/tagihan/${s.token}`);
@@ -488,6 +564,10 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     } else {
       check(r1 && /only on days/.test(JSON.stringify(r1.notes)), "outside days 1–7 the cron step does nothing and says so");
     }
+    const rem = (await (await fetch(`${BASE}/api/cron/daily`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } })).json())
+      .steps.find((s) => s.step === "send-folio-reminders");
+    if (day >= 15 && day <= 21) check(rem && rem.candidates > 0, `cron sends payment reminders mid-month (${JSON.stringify(rem)})`);
+    else check(rem && /only on days 15-21/.test(JSON.stringify(rem.notes)), "outside days 15–21 the reminder step does nothing and says so");
     // Per-site switch off: finance unticks it; the site is left out.
     const { ctx, p } = await open(fin, `/site/${slug}/folio`);
     await p.locator('input[name="folio_statement_auto"]').uncheck();
@@ -496,16 +576,100 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     await ctx.close();
   }
 
+  // ── D. site logo, header, unit and facility photos, floor plans ─────────
+  {
+    const bo = await person("bo", site.id, "back_office");
+    const unit = await one("insert into lettable_units(site_id, name, unit_type, letting_mode, capacity, price) values ($1,$2,'meeting_room','hourly',6,150000) returning id", [site.id, `Ruang Foto ${RUN}`]);
+    const otherUnit = await one("insert into lettable_units(site_id, name, unit_type, letting_mode, capacity, price) values ($1,$2,'meeting_room','hourly',6,150000) returning id", [other.id, `Ruang Lain ${RUN}`]);
+    const am = await one("select id, label from amenities where code='wifi'");
+    await db.query("insert into site_amenities(site_id, amenity_id) values ($1,$2) on conflict do nothing", [site.id, am.id]);
+
+    const { ctx, p } = await open(bo, `/site/${slug}/facilities`);
+    check(await p.locator("[data-panel='site-photos']").count() === 1, "Facilities has a photos & floor plans section");
+    const upload = async (scope, label) => {
+      await scope.getByLabel(label, { exact: true }).setInputFiles(photoFile);
+      await p.waitForTimeout(3000);
+    };
+    await upload(p.locator("[data-panel='site-brand']"), "Unggah logo");
+    await upload(p.locator("[data-panel='site-brand']"), "Unggah foto header");
+    const keys = await one("select logo_key, header_key from sites where id=$1", [site.id]);
+    check(/^site-photos\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(keys.logo_key ?? "") && /^site-photos\//.test(keys.header_key ?? ""),
+      `logo and header stored in the private bucket (${keys.logo_key})`);
+    const logoFile = fs.readFileSync(path.join(process.cwd(), ".local-private", keys.logo_key));
+    check(logoFile[0] === 0xff && logoFile.length < photoFile.buffer.length, `the logo was shrunk to JPEG in the browser (${logoFile.length} bytes)`);
+    await p.locator("[data-panel='floor-plans'] input[aria-label='Keterangan denah']").fill("Lantai 1");
+    await upload(p.locator("[data-panel='floor-plans']"), "Tambah denah");
+    await upload(p.locator(`[data-unit-photos="Ruang Foto ${RUN}"]`), "Tambah foto");
+    await upload(p.locator(`[data-amenity-photos="${am.label}"]`), "Tambah foto");
+    const ph = await all("select kind, unit_id, amenity_id, caption, storage_key from site_photos where site_id=$1 order by kind", [site.id]);
+    check(ph.length === 3 && ph.some((x) => x.kind === "floor_plan" && x.caption === "Lantai 1")
+      && ph.some((x) => x.kind === "unit" && x.unit_id === unit.id) && ph.some((x) => x.kind === "amenity" && x.amenity_id === am.id),
+      `a floor plan (captioned), a unit photo and a facility photo saved (${ph.map((x) => x.kind)})`);
+    await p.reload();
+    // Thumbnails load lazily: bring each into view first.
+    for (const img of await p.locator("[data-site-photo] img, img[data-brand-image]").all()) {
+      await img.scrollIntoViewIfNeeded();
+      await img.evaluate((e) => e.complete ? null : new Promise((r) => { e.onload = e.onerror = r; }));
+    }
+    const shown = await p.locator("[data-site-photo] img, img[data-brand-image]").evaluateAll((els) => els.map((e) => e.complete && e.naturalWidth > 0));
+    check(shown.length >= 5 && shown.every(Boolean), `the facilities page shows all five images (${shown.length})`);
+    await ctx.close();
+
+    // The dashboard shows logo and header; the public form shows them too.
+    const dash = await open(fo, `/site/${slug}`);
+    check(await dash.p.locator("img[data-site-logo]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false)
+      && await dash.p.locator("img[data-site-header]").count() === 1, "the site dashboard shows the logo and header");
+    check(await dash.p.locator("[data-panel='site-photos'] input[type=file]").count() === 0, "…and the front desk cannot upload (no editor there)");
+    await dash.ctx.close();
+    await db.query("update site_member_forms set status='open' where id=$1", [form.id]);
+    const pubf = await open(null, `/daftar/${form.public_token}`);
+    check(await pubf.p.locator("img[data-site-logo]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false)
+      && await pubf.p.locator("img[data-site-header]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false),
+      "the public signup form shows the site's logo and header");
+    await pubf.ctx.close();
+
+    // Who may: the front desk cannot change images; another site's ids are not-found.
+    const fd = await open(fo, `/site/${slug}/facilities`);
+    check(await fd.p.locator("[data-panel='site-photos'] input[type=file]").count() === 0, "front office sees the photos but has no upload");
+    await fd.ctx.close();
+    const unitPhoto = ph.find((x) => x.kind === "unit");
+    const pid = (await one("select id from site_photos where storage_key=$1", [unitPhoto.storage_key])).id;
+    for (const [who, url, want, what] of [
+      [fo, `/api/site/${slug}/photo?photo=${pid}`, 200, "this site's staff open a unit photo"],
+      [fo, `/api/site/${slug}/photo?brand=logo`, 200, "…and the logo"],
+      [outsider, `/api/site/${slug}/photo?photo=${pid}`, 404, "another site's staff cannot, via this site"],
+      [outsider, `/api/site/other-${RUN}/photo?photo=${pid}`, 404, "…nor via their own site"],
+      [null, `/api/site/${slug}/photo?brand=logo`, 404, "the public cannot use the staff route"],
+      [null, `/api/daftar/${form.public_token}/brand?which=logo`, 200, "the public form's token opens the logo"],
+      [null, `/api/daftar/${form.public_token}/brand?which=floor_plan`, 404, "…but nothing else of the site"],
+    ]) {
+      const c = await browser.newContext(); if (who) await c.addCookies(who.cookies);
+      const r2 = await c.request.get(`${BASE}${url}`, { maxRedirects: 0 });
+      check(r2.status() === want && (want !== 200 || /^image\//.test(r2.headers()["content-type"] ?? "")), `${what} (${r2.status()})`);
+      await c.close();
+    }
+    // In the database: a photo cannot point at another site's unit.
+    let fk = "";
+    try { await db.query("insert into site_photos(site_id, kind, unit_id, storage_key) values ($1,'unit',$2,$3)", [site.id, otherUnit.id, `x-${RUN}`]); } catch (e) { fk = e.message; }
+    check(/site_photos_unit_fkey/.test(fk), "a photo of another site's unit is refused by the database");
+    // Removing the facility from the site removes its photos.
+    await db.query("delete from site_amenities where site_id=$1 and amenity_id=$2", [site.id, am.id]);
+    check(!(await one("select 1 x from site_photos where site_id=$1 and kind='amenity'", [site.id])), "taking a facility off the site removes its photos");
+  }
+
   // ── Locked down ──────────────────────────────────────────────────────────
   {
     const anon = createClient(SUPA, process.env.ANON, { auth: { persistSession: false } });
-    for (const t of ["site_member_forms", "site_member_applications", "folio_statement_sends"]) {
+    for (const t of ["site_member_forms", "site_member_applications", "folio_statement_sends", "site_photos"]) {
       const a = await anon.from(t).select("*").limit(1);
       const u = await fo.sb.from(t).select("*").limit(1);
       check(!!a.error && !!u.error, `${t}: anon and signed-in users cannot read it`);
     }
-    const rls = await all("select relname from pg_class where relname in ('site_member_forms','site_member_applications','folio_statement_sends') and relrowsecurity");
-    check(rls.length === 3, "RLS on for all three tables");
+    const rls = await all("select relname from pg_class where relname in ('site_member_forms','site_member_applications','folio_statement_sends','site_photos') and relrowsecurity");
+    check(rls.length === 4, "RLS on for all four tables");
+    const own = await fo.sb.from("users").select("username").eq("id", fo.id).maybeSingle();
+    const upd = await fo.sb.from("users").update({ username: "hacked_" + RUN.toLowerCase() }).eq("id", fo.id).select("id");
+    check(!own.error && (upd.error || !(upd.data ?? []).length), "a signed-in user cannot set their own username through the API");
     const g = await one("select has_function_privilege('authenticated', 'charge_group_memberships_to_folio(uuid, uuid[], uuid)', 'execute') a, has_function_privilege('anon', 'charge_group_memberships_to_folio(uuid, uuid[], uuid)', 'execute') b");
     check(!g.a && !g.b, "charge_group_memberships_to_folio: service_role only");
   }

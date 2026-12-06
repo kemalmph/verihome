@@ -244,11 +244,35 @@ export async function postFolioMembershipMonths(): Promise<StepResult> {
 export const STATEMENT_DAYS = 7;
 
 export async function sendMonthlyFolioStatements(): Promise<StepResult> {
-  const r = empty("send-folio-statements");
-  const { emailStatement, jakartaToday, monthlyWindow } = await import("@/lib/coworking/folio-statements");
+  return sendFolioMessages("send-folio-statements", "statement", 1, STATEMENT_DAYS);
+}
+
+// ── 2g. Payment reminders (email and Telegram) ──────────────────────────────
+//
+// Owner, 6 Dec 2026 (20261209090000): a folio still owing in the middle of
+// the month gets a reminder — by email, and by the Telegram bot when the
+// member connected Telegram. Days 15-21 (Jakarta), retried daily like the
+// statement; once per folio, month and channel.
+export const REMINDER_DAYS = [15, 21] as const;
+
+export async function sendFolioReminders(): Promise<StepResult> {
+  return sendFolioMessages("send-folio-reminders", "reminder", REMINDER_DAYS[0], REMINDER_DAYS[1]);
+}
+
+/**
+ * Every folio with a balance owed, on sites with automatic statements on,
+ * gets the message by email and — for a member with a connected Telegram —
+ * by the bot. A folio counts as done when at least one channel went out.
+ */
+async function sendFolioMessages(
+  step: string, purpose: "statement" | "reminder", firstDay: number, lastDay: number,
+): Promise<StepResult> {
+  const r = empty(step);
+  const { emailStatement, telegramStatement, jakartaToday, monthlyWindow } = await import("@/lib/coworking/folio-statements");
   const today = jakartaToday();
-  if (Number(today.slice(8, 10)) > STATEMENT_DAYS) {
-    r.notes = { skipped: `only on days 1-${STATEMENT_DAYS} of the month` };
+  const day = Number(today.slice(8, 10));
+  if (day < firstDay || day > lastDay) {
+    r.notes = { skipped: `only on days ${firstDay}-${lastDay} of the month` };
     return r;
   }
   const admin = createAdminClient();
@@ -274,18 +298,27 @@ export async function sendMonthlyFolioStatements(): Promise<StepResult> {
 
   const w = monthlyWindow(today);
   const skipped: Record<string, number> = {};
+  let telegram = 0;
   for (const f of owed.values()) {
     if (f.owed <= 0) continue;
     r.candidates++;
-    const res = await emailStatement({
+    const input = {
       siteId: f.siteId, holder: { kind: f.kind, id: f.id },
-      from: w.from, to: w.to, trigger: "auto", periodMonth: w.periodMonth,
-    });
-    if (res.ok) r.succeeded++;
-    else if ("skipped" in res && res.skipped) skipped[res.error] = (skipped[res.error] ?? 0) + 1;
-    else { r.failed++; r.errors.push({ id: `${f.kind}:${f.id}`, error: res.error }); }
+      from: w.from, to: w.to, trigger: "auto" as const, periodMonth: w.periodMonth, purpose,
+    };
+    const results = [await emailStatement(input)];
+    if (f.kind === "member") results.push(await telegramStatement(input));
+    if (results[1]?.ok) telegram++;
+    const failures = results.filter((x) => !x.ok && !("skipped" in x && x.skipped));
+    if (results.some((x) => x.ok)) r.succeeded++;
+    else if (failures.length) r.failed++;
+    for (const x of results) {
+      if (x.ok) continue;
+      if ("skipped" in x && x.skipped) skipped[x.error] = (skipped[x.error] ?? 0) + 1;
+      else r.errors.push({ id: `${f.kind}:${f.id}`, error: x.error });
+    }
   }
-  if (Object.keys(skipped).length) r.notes = { skipped };
+  r.notes = { ...(Object.keys(skipped).length ? { skipped } : {}), telegram };
   return r;
 }
 
@@ -369,6 +402,7 @@ export const DAILY_STEPS = [
   recogniseMembershipPeriods,
   postFolioMembershipMonths,
   sendMonthlyFolioStatements,
+  sendFolioReminders,
   sendDueReminders,
   expireLapsedCredits,
 ] as const;

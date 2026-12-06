@@ -82,7 +82,7 @@ export default async function MemberGroupPage({ params }: {
         <nav className="text-sm text-ink-3 mb-4">
           <Link href={`/site/${site.slug}`} className="hover:underline">{site.name}</Link>
           <span className="mx-2">/</span>
-          <Link href={`${base}?tab=grup`} className="hover:underline">Grup</Link>
+          <Link href={`${base}?tab=grup`} className="hover:underline">Team</Link>
           <span className="mx-2">/</span>
           <span className="text-ink-2">{group.name}</span>
         </nav>
@@ -119,7 +119,7 @@ export default async function MemberGroupPage({ params }: {
 
         {can("site.members") && (
           <details className="bg-white border border-line rounded-3xl shadow-card overflow-hidden">
-            <summary className="px-6 py-4 text-base font-bold text-ink cursor-pointer">Data grup</summary>
+            <summary className="px-6 py-4 text-base font-bold text-ink cursor-pointer">Data team</summary>
             <div className="px-6 pb-6">
               <EditGroupForm siteId={site.id} group={group} />
             </div>
@@ -127,10 +127,10 @@ export default async function MemberGroupPage({ params }: {
         )}
 
         <p className="text-xs text-ink-3 mt-8 max-w-3xl">
-          Membership grup tetap satu per orang: kuota jam rapat dan day pass dihitung per orang, dan
-          booking unit khusus member memakai membership orangnya. Grup menentukan siapa yang ditagih dan
+          Membership team tetap satu per orang: kuota jam rapat dan day pass dihitung per orang, dan
+          booking unit khusus member memakai membership orangnya. Team menentukan siapa yang ditagih dan
           memungkinkan membuat, memperpanjang, dan melunasi banyak membership sekaligus. Perpanjangan
-          memakai harga dan isi paket saat ini, dengan periode berikutnya setelah membership grup terakhir.
+          memakai harga dan isi paket saat ini, dengan periode berikutnya setelah membership team terakhir.
         </p>
       </main>
     </div>

@@ -22,7 +22,7 @@ export function InviteForm({ siteId, roles }: { siteId: string; roles: SiteRole[
     <form action={action} className="bg-white rounded-2xl border border-line shadow-card p-6">
       <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink mb-1">Undang staf</h2>
       <p className="text-sm text-ink-3 mb-5">
-        Email belum terhubung: Anda menerima tautan untuk dikirim sendiri, misalnya lewat WhatsApp.
+        Undangan dikirim ke email, dan Anda juga menerima tautan untuk dikirim lewat Telegram.
         Yang diundang harus masuk dengan email yang sama.
       </p>
       <input type="hidden" name="site_id" value={siteId} />
@@ -38,9 +38,9 @@ export function InviteForm({ siteId, roles }: { siteId: string; roles: SiteRole[
             {roles.map((r) => <option key={r} value={r}>{SITE_ROLE_LABELS[r]}</option>)}
           </select>
         </label>
-        <label className="block">
-          <span className="block text-xs font-semibold text-ink-3 mb-1.5">No. WhatsApp (opsional)</span>
-          <input name="phone" inputMode="tel" className={inputCls} placeholder="62812…" />
+        <label className="flex items-center gap-2 self-end h-12 text-sm text-ink-2">
+          <input type="checkbox" name="send_email" defaultChecked className="accent-brand" />
+          Kirim lewat email
         </label>
       </div>
 
@@ -51,8 +51,14 @@ export function InviteForm({ siteId, roles }: { siteId: string; roles: SiteRole[
         <div className="mt-4 rounded-2xl bg-brand-soft border border-brand-light p-4 text-sm">
           <p className="font-semibold text-ink">Undangan dibuat. Tautan ini hanya tampil sekali.</p>
           <p className="mt-2 break-all font-mono text-xs text-ink-2" data-invite-url>{state.invite.url}</p>
-          <a href={state.invite.whatsappUrl} target="_blank" rel="noreferrer" className={`${pill.primarySm} mt-3`}>
-            Kirim lewat WhatsApp
+          {state.invite.email?.status === "sent" && (
+            <p className="mt-2 text-success-ink" data-invite-email="sent">Undangan juga sudah dikirim ke email.</p>
+          )}
+          {state.invite.email?.status === "failed" && (
+            <p className="mt-2 text-red-700" data-invite-email="failed">Email tidak terkirim: {state.invite.email.error}</p>
+          )}
+          <a href={state.invite.telegramUrl} target="_blank" rel="noreferrer" className={`${pill.primarySm} mt-3`} data-invite-telegram>
+            Kirim lewat Telegram
           </a>
         </div>
       )}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSiteDashboard } from "@/lib/actions/coworking-dashboard";
+import { listSitePhotos } from "@/lib/actions/site-photo-actions";
 import { SITE_PAGES } from "@/lib/nav/menu";
 import { unitTypeLabel, paymentStatusLabel } from "@/lib/coworking/taxonomy";
 
@@ -45,7 +46,7 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
   // by the same permissions.
   const shortcuts = SITE_PAGES.filter((p) => p.path !== "" && hasSitePermission(access.perms, p.requires));
 
-  const d = await getSiteDashboard(id);
+  const [d, photos] = await Promise.all([getSiteDashboard(id), listSitePhotos(id)]);
   if (!d) notFound();
 
   // instalments: null without site.billing. committed_monthly: null without
@@ -79,9 +80,22 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
           <span className="text-ink-2">{site.name}</span>
         </nav>
 
-        <header className="mb-8">
-          <h1 className="text-3xl font-bold text-ink">{site.name}</h1>
-          {site.address && <p className="text-ink-2 mt-1">{site.address}</p>}
+        {/* The site's own header photo and logo (20261209090000), set in Facilities. */}
+        {photos.header && (
+          // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+          <img src={`/api/site/${id}/photo?brand=header&v=${photos.header}`} alt={`Foto ${site.name}`}
+            className="w-full h-40 md:h-56 object-cover rounded-2xl border border-line mb-6" data-site-header />
+        )}
+        <header className="mb-8 flex items-center gap-4">
+          {photos.logo && (
+            // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+            <img src={`/api/site/${id}/photo?brand=logo&v=${photos.logo}`} alt={`Logo ${site.name}`}
+              className="h-14 w-14 rounded-2xl object-contain bg-white border border-line shrink-0" data-site-logo />
+          )}
+          <div>
+            <h1 className="text-3xl font-bold text-ink">{site.name}</h1>
+            {site.address && <p className="text-ink-2 mt-1">{site.address}</p>}
+          </div>
         </header>
 
         {/* ── the numbers ─────────────────────────────────────────────── */}

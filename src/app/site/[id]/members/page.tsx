@@ -76,13 +76,13 @@ export default async function MembersPage({ params, searchParams }: {
           <div>
             <h1 className="text-3xl font-bold text-ink">Member</h1>
             <p className="text-ink-2 mt-1">
-              Pengguna Cosystem yang menjadi member {site.name}, dan grup perusahaannya.
+              Pengguna Cosystem yang menjadi member {site.name}, dan team perusahaannya.
             </p>
           </div>
           <div className="flex gap-1 rounded-full bg-white border border-line p-1 w-fit max-w-full overflow-x-auto" role="tablist">
             {([
               ["members", base, `Member (${members.length})`],
-              ["groups", `${base}?tab=grup`, `Grup (${groups.length})`],
+              ["groups", `${base}?tab=grup`, `Team (${groups.length})`],
               ["forms", `${base}?tab=formulir`, waiting ? `Formulir (${waiting} baru)` : "Formulir"],
             ] as const).map(([v, href, label]) => (
               <Link key={v} href={href} role="tab" aria-selected={view === v}
@@ -215,9 +215,9 @@ function GroupsTab({ siteId, base, groups, canEdit }: {
       )}
       {groups.length === 0 ? (
         <div className="bg-white border border-line rounded-2xl shadow-card p-10 text-center">
-          <p className="text-ink font-semibold">Belum ada grup</p>
+          <p className="text-ink font-semibold">Belum ada team</p>
           <p className="text-ink-3 text-sm mt-1 max-w-md mx-auto">
-            Grup mengumpulkan member dari satu perusahaan, supaya membership mereka bisa
+            Team mengumpulkan member dari satu perusahaan, supaya membership mereka bisa
             dibuat, diperpanjang, dan dilunasi sekaligus — tetap satu membership per orang.
           </p>
         </div>
@@ -227,7 +227,7 @@ function GroupsTab({ siteId, base, groups, canEdit }: {
             <table className="w-full min-w-max text-sm">
               <thead className="text-left">
                 <tr className="border-b border-line">
-                  {["Grup", "Kontak", "Anggota", "Membership aktif", ...(groups[0].unpaid_memberships !== null ? ["Belum lunas"] : []), "Status"].map((h) => (
+                  {["Team", "Kontak", "Anggota", "Membership aktif", ...(groups[0].unpaid_memberships !== null ? ["Belum lunas"] : []), "Status"].map((h) => (
                     <th key={h} className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3">{h}</th>
                   ))}
                 </tr>

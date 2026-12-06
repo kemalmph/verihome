@@ -84,12 +84,14 @@ export function LoginModal({ onClose }: LoginModalProps) {
               </div>
             )}
             <div>
-              <label className="text-xs font-medium text-ink-2 block mb-1">{t("login.email")}</label>
+              <label className="text-xs font-medium text-ink-2 block mb-1">{emailMode === "signin" ? t("login.emailOrUsername") : t("login.email")}</label>
               <input
                 name="email"
-                type="email"
+                type={emailMode === "signin" ? "text" : "email"}
                 required
-                placeholder="you@example.com"
+                autoCapitalize="none"
+                autoComplete={emailMode === "signin" ? "username" : "email"}
+                placeholder={emailMode === "signin" ? "you@example.com / username" : "you@example.com"}
                 className="w-full h-11 border border-line-strong rounded-lg px-3 text-sm focus:outline-none focus:border-brand"
               />
             </div>

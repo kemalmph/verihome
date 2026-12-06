@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (pratinjau formulir, "Powered by", data
+Terakhir diperbarui: 2026-12-06 (Telegram untuk undangan/tagihan/pengingat,
+login username, username+password di formulir, "team", foto site/unit/
+fasilitas/denah — lihat "Sesi 6 Des 2026 (lanjutan 7)", migration
+`20261209090000` belum di produksi, belum ada PR) · sebelumnya (pratinjau formulir, "Powered by", data
 standar tambahan, akun & tombol Telegram — **PR #44**, lihat "Sesi 6 Des 2026
 (lanjutan)" s.d. "(lanjutan 6)"; migration `20261208090000` di produksi
 sebagai versi `20261206035907`; System Reference versi 46; sebelumnya kode QR formulir — **PR #43**,
@@ -19,6 +22,95 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 7, permintaan owner) — Telegram untuk undangan/tagihan/pengingat, login username, foto site — belum ada PR
+
+Branch `claude/happy-franklin-e9z3ub`. Permintaan owner (8 butir): undangan,
+tagihan dan pengingat lewat Telegram (WhatsApp ditinggalkan); login bisa
+dengan username; username + password di formulir pendaftaran member; istilah
+"grup" jadi "team"; foto profil member; logo + foto header per site; foto
+tiap unit dan fasilitas; gambar denah.
+
+Migration **`20261209090000_usernames_photos_telegram.sql`** (diuji lokal
+dengan `supabase db reset`; **belum diterapkan ke produksi**):
+
+- `users.username` (CHECK `^[a-z][a-z0-9_.]{2,29}$`, unique). Hanya
+  service_role yang menulis (tidak ada policy UPDATE; dites: user login
+  tidak bisa mengubah username sendiri lewat API).
+- `site_member_applications.username`, `.password_hash` (CHECK bcrypt
+  `$2a/b/y$`). Password **tidak pernah disimpan**, hanya hash bcrypt
+  (`bcryptjs`, dependensi baru); saat diterima, hash diberikan ke
+  `auth.admin.createUser({ password_hash })` lalu dikosongkan; ditolak →
+  dikosongkan juga.
+- `folio_statement_sends`: channel boleh `telegram` (baris `whatsapp` lama
+  tetap sebagai riwayat), kolom `purpose` (`statement`/`reminder`), indeks
+  `auto_once` kini per folio+bulan+kanal+purpose, CHECK `auto_month` boleh
+  email atau telegram.
+- `sites.logo_key`, `sites.header_key`; tabel baru **`site_photos`** (kind
+  `unit`/`amenity`/`floor_plan`, caption, FK komposit ke unit site yang sama
+  dan ke `site_amenities(site_id, amenity_id)` — `ON DELETE CASCADE`, jadi
+  mencabut fasilitas dari site ikut menghapus fotonya). RLS on, service_role
+  saja.
+
+Kode:
+
+- **Login username**: `signInWithEmail` menerima email atau username
+  (`src/lib/auth/username.ts`, dicari ke email di server); username tak
+  dikenal dijawab sama dengan password salah ("Invalid login credentials").
+  Form `/auth/login`, LoginModal, `/admin-login`: "Email atau username".
+- **Formulir pendaftaran**: fieldset "Akun untuk masuk" (username, password,
+  ulangi password — wajib). Server: format, min 8/maks 72, username yang
+  sudah dipakai akun lain ditolak. Terima: akun baru langsung aktif
+  (email_confirm) dengan password pilihannya + username; email yang sudah
+  punya akun → password lama tetap, catatan tampil ke staf. "Nomor WhatsApp"
+  jadi "Nomor telepon".
+- **Tambah member (staf)**: foto profil, username, password (opsional; hanya
+  untuk akun baru). Profil member: username bisa diubah staf (hanya member
+  biasa, bukan staf/pemilik). Daftar member: avatar foto + @username.
+- **Team**: semua label "grup/Grup" di UI member, membership, folio, formulir,
+  dan pesan error jadi "team/Team". URL tetap `/members/grup/...` dan
+  `?tab=grup`; nama tabel/kolom tidak berubah.
+- **Telegram** (`src/lib/telegram/bot.ts`, `share.ts`): bot @cosystemcobot
+  mengirim `sendMessage` ke member yang menghubungkan Telegram (telegram_id
+  terverifikasi); selain itu tautan `t.me/share/url` yang dikirim staf sendiri
+  (dicatat `prepared`). `TELEGRAM_DELIVERY=log` hanya untuk tes lokal.
+  - Halaman tagihan: pilih "Tagihan ini"/"Pengingat pembayaran", tombol Email
+    dan "Telegram (bot)"/"Bagikan ke Telegram". **Tombol WhatsApp dihapus.**
+  - Cron: `send-folio-statements` (tgl 1–7) kini email **dan** Telegram bot;
+    langkah baru **`send-folio-reminders`** (tgl 15–21 WIB): folio yang masih
+    terutang dikirimi pengingat lewat email + bot. Sekali per folio/bulan/
+    kanal. Sakelar "otomatis" per site berlaku untuk keduanya.
+  - Undangan staf: dikirim lewat **email** (centang, default on; Resend,
+    `deliverEmail` dipindah ke `src/lib/email/deliver.ts`) + tombol "Kirim
+    lewat Telegram"; field No. WhatsApp dihapus. Formulir pendaftaran: tombol
+    "Bagikan ke Telegram" di samping Kode QR.
+  - Undangan **pemilik properti** (`/admin/owners`, marketplace lama) masih
+    WhatsApp — di luar coworking, tidak diubah.
+- **Foto site** (`site-photo-actions.ts`, bucket R2 privat
+  `site-photos/<site>/`, dibaca lewat `/api/site/[id]/photo?brand=|photo=`
+  dengan cek `site.view`): Facilities punya bagian "Foto & denah" — logo &
+  header (`site.settings`), denah dengan keterangan (`site.settings`), foto per
+  unit (`site.units`), foto per fasilitas gedung (`site.settings`); maks 12
+  per target; diperkecil di browser (logo 512 px, header 1600, denah 1800,
+  foto 1400). Dashboard site & Facilities menampilkan logo + header; formulir
+  publik `/daftar/[token]` juga, lewat `/api/daftar/[token]/brand?which=`
+  (token hanya membuka logo/header site itu).
+- Tes: `test-member-forms-and-statements` 129/0 (+bagian D: username/password,
+  login username, Telegram bot & share, pengingat, foto site & rutenya),
+  `test-site-isolation` 2200/0 (+aksi Telegram & foto, rute foto lintas
+  site, `site_photos` di snapshot B), `test-member-groups` 32/0 (teks team),
+  `test-members-ui` 63/0, `test-folio` 42/0, `test-staff-permissions` 612/0,
+  `test-login-no-js` 22/0, `test-account-redirect` 45/0.
+  `test-language-switch` 106/2: dua cek footer "Syarat & Ketentuan" gagal
+  karena `page.content()` menulis `&amp;` — bug tes lama, tidak terkait.
+- **Belum**: migration ke produksi (lewat MCP `apply_migration`, sebelum
+  merge); PR; foto yang terlepas karena fasilitas dicabut tetap di bucket
+  (yatim, privat); member lama menghubungkan Telegram dari akunnya sendiri.
+- System Reference **tidak** diubah. Bagian terdampak bila owner mau: §2
+  (kolom & tabel baru), §17 (langkah cron `send-folio-reminders`, kini
+  sepuluh langkah), §21 (*Signup forms*: username/password; *Member folios*:
+  Telegram & pengingat, WhatsApp dihapus; istilah team; foto site & denah),
+  site staff invites (email + Telegram).
 
 ### Sesi 6 Des 2026 (lanjutan 6, permintaan owner) — tombol "Hubungkan Telegram" — PR #44
 

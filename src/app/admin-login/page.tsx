@@ -42,11 +42,13 @@ export default function AdminLoginPage() {
           JavaScript siap. */}
           <form method="post" onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="text-xs font-medium text-ink-2 block mb-1">Email</label>
+              <label className="text-xs font-medium text-ink-2 block mb-1">Email atau username</label>
               <input
                 name="email"
-                type="email"
+                type="text"
                 required
+                autoCapitalize="none"
+                autoComplete="username"
                 placeholder="admin@cosystem.co"
                 className="w-full h-11 border border-line-strong rounded-lg px-3 text-sm focus:outline-none focus:border-brand"
               />

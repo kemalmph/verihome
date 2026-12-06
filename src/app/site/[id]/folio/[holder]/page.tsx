@@ -63,8 +63,8 @@ export default async function FolioPage({ params }: { params: Promise<{ id: stri
           </p>
           <h1 className="text-3xl font-bold text-ink">{folio.name}</h1>
           <p className="text-ink-2 mt-1">
-            {folio.sub && <>{holder.kind === "member" ? "Grup: " : "Tagihan: "}{folio.sub} · </>}
-            <Link href={profile} className="text-brand-ink hover:underline">{holder.kind === "member" ? "Profil member" : "Halaman grup"}</Link>
+            {folio.sub && <>{holder.kind === "member" ? "Team: " : "Tagihan: "}{folio.sub} · </>}
+            <Link href={profile} className="text-brand-ink hover:underline">{holder.kind === "member" ? "Profil member" : "Halaman team"}</Link>
             {" · "}
             <Link href={`${base}/folio/${raw}/tagihan`} className="text-brand-ink hover:underline" data-statement-link>Cetak tagihan</Link>
           </p>

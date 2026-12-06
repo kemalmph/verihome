@@ -159,7 +159,7 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
               </table>
             </div>
           )}
-          <Foot>Lunasi dari halaman member (satu per satu) atau halaman grup (sekaligus).</Foot>
+          <Foot>Lunasi dari halaman member (satu per satu) atau halaman team (sekaligus).</Foot>
         </Card>
 
         {/* ── front-office bookings ───────────────────────────────────── */}

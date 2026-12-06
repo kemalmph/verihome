@@ -65,7 +65,7 @@ export default async function FolioStatementPage({ params, searchParams }: {
 
       {canSend && contact && (
         <SendStatement siteId={access.siteId} holder={holder} from={from} to={to}
-          email={contact.email} phone={contact.phone} history={history} />
+          email={contact.email} telegram={contact.telegram} telegramBot={!!contact.telegramId} history={history} />
       )}
 
       <StatementSheet site={site!} st={st} holder={holder} from={from} to={to} today={today} />

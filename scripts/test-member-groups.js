@@ -74,13 +74,13 @@ const RUN = Date.now().toString(36);
 
   // ── create a group ──────────────────────────────────────────────────────
   await page.goto(`${base}?tab=grup`, { waitUntil: "domcontentloaded" });
-  check(await page.getByText("Belum ada grup").isVisible(), "groups tab: empty state");
-  await page.getByRole("button", { name: "Tambah grup" }).click();
+  check(await page.getByText("Belum ada team").isVisible(), "groups tab: empty state");
+  await page.getByRole("button", { name: "Tambah team" }).click();
   const gf = page.locator("form").filter({ has: page.locator('input[name="billing_name"]') });
   await gf.locator('input[name="name"]').fill("Kopi Uji");
   await gf.locator('input[name="billing_name"]').fill("PT Kopi Uji Sejahtera");
   await gf.locator('input[name="contact_name"]').fill("Ani Grup");
-  await gf.getByRole("button", { name: "Simpan grup" }).click();
+  await gf.getByRole("button", { name: "Simpan team" }).click();
   await page.waitForURL(/\/members\/grup\/[0-9a-f-]{36}/, { timeout: 10000 }).catch(() => {});
   const group = await one(`select * from site_member_groups where site_id = $1`, [site.id]);
   check(group?.name === "Kopi Uji" && group?.billing_name === "PT Kopi Uji Sejahtera", "group created");
@@ -89,22 +89,22 @@ const RUN = Date.now().toString(36);
 
   // The same name again, different case, is refused.
   await page.goto(`${base}?tab=grup`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Tambah grup" }).click();
+  await page.getByRole("button", { name: "Tambah team" }).click();
   const gf2 = page.locator("form").filter({ has: page.locator('input[name="billing_name"]') });
   await gf2.locator('input[name="name"]').fill("  kopi uji ");
-  await gf2.getByRole("button", { name: "Simpan grup" }).click();
+  await gf2.getByRole("button", { name: "Simpan team" }).click();
   await page.waitForTimeout(1200);
-  check(await page.getByText("Sudah ada grup dengan nama itu").isVisible(), "duplicate group name (case, spaces) refused");
+  check(await page.getByText("Sudah ada team dengan nama itu").isVisible(), "duplicate group name (case, spaces) refused");
 
   // ── add two members ─────────────────────────────────────────────────────
   await page.goto(gpage, { waitUntil: "domcontentloaded" });
   const add = page.locator('details[data-panel="add-to-group"]');
   await add.locator("summary").click();
-  await add.getByLabel("Cari member untuk grup").fill("grup");
+  await add.getByLabel("Cari member untuk team").fill("grup");
   await add.locator("label", { hasText: "Ani Grup" }).locator("input").check();
   await add.locator("label", { hasText: "Budi Grup" }).locator("input").check();
   check(await add.locator("label", { hasText: "Cici Solo" }).count() === 0, "search narrows the candidates");
-  await add.getByRole("button", { name: /Tambahkan 2 ke grup/ }).click();
+  await add.getByRole("button", { name: /Tambahkan 2 ke team/ }).click();
   await page.waitForTimeout(1500);
   const inGroup = await q(`select id from site_members where group_id = $1 order by id`, [group.id]);
   check(inGroup.length === 2 && [ani, budi].every((id) => inGroup.some((r) => r.id === id)), "two members added to the group");
@@ -185,7 +185,7 @@ const RUN = Date.now().toString(36);
 
   // ── an individual membership for a grouped member is billed to the group ─
   await page.goto(`${base}/${ani}`, { waitUntil: "domcontentloaded" });
-  check(await page.getByText("Anggota grup").isVisible(), "member page names the group");
+  check(await page.getByText("Anggota team").isVisible(), "member page names the group");
   await page.getByRole("button", { name: "Buat membership" }).click();
   const one1 = page.locator("form").filter({ has: page.locator('input[name="site_member_id"]') });
   await one1.locator('input[name="starts_on"]').fill("2032-01-01");
@@ -215,9 +215,9 @@ const RUN = Date.now().toString(36);
 
   // ── archive: no bulk actions ────────────────────────────────────────────
   await page.goto(gpage, { waitUntil: "domcontentloaded" });
-  await page.locator("summary", { hasText: "Data grup" }).click();
+  await page.locator("summary", { hasText: "Data team" }).click();
   await page.locator('select[name="status"]').last().selectOption("archived");
-  await page.getByRole("button", { name: "Simpan grup" }).click();
+  await page.getByRole("button", { name: "Simpan team" }).click();
   await page.waitForTimeout(1500);
   await page.goto(gpage, { waitUntil: "domcontentloaded" });
   check((await one(`select status from site_member_groups where id = $1`, [group.id])).status === "archived", "group archived");

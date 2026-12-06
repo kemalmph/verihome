@@ -161,7 +161,7 @@ export async function createSiteSale(siteId: string, fd: FormData) {
       const { data: u } = await admin.from("users").select("name, email").eq("id", m.user_id).maybeSingle();
       buyer = buyer ?? u?.name ?? u?.email ?? null;
       if (folio === "group") {
-        if (!m.group_id) return { error: "Member ini tidak tergabung dalam grup." };
+        if (!m.group_id) return { error: "Member ini tidak tergabung dalam team." };
         folioGroup = m.group_id as string;
       }
     }
