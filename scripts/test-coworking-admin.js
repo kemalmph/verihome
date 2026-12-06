@@ -173,6 +173,10 @@ const RUN_ID = Date.now().toString(36);
   check(typed[0]?.site_type === "coworking", `site created with site_type coworking (got ${typed[0]?.site_type})`);
 
   // Detail site is shown as data first (1 Dec 2026); the form opens on Ubah.
+  // It lives on the dashboard since 6 Dec 2026, no longer on Facilities.
+  check(await page.getByRole("heading", { name: "Detail site" }).count() === 0, "Facilities no longer carries the site details");
+  check(await page.locator("[data-panel='facility-floor-plans']").count() === 1, "Facilities has a place for the floor plans");
+  await page.goto(`${BASE}/site/${site.id}`, { waitUntil: "domcontentloaded" });
   check(await page.locator('form select[name="site_type"]').count() === 0, "site details are read-only until Ubah");
   await page.locator("section", { has: page.getByRole("heading", { name: "Detail site" }) })
     .getByRole("button", { name: "Ubah" }).click();

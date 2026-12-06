@@ -6,6 +6,8 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSiteDashboard } from "@/lib/actions/coworking-dashboard";
 import { listSitePhotos } from "@/lib/actions/site-photo-actions";
 import { SITE_PAGES } from "@/lib/nav/menu";
+import { getSite, listOwnerOptions } from "@/lib/actions/coworking-actions";
+import { SiteDetailForm } from "./SiteDetailForm";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { unitTypeLabel, paymentStatusLabel } from "@/lib/coworking/taxonomy";
 
@@ -38,6 +40,8 @@ const waktu = (iso: string) =>
  * The site's own page: its dashboard. Panels and short facts, and a way into
  * every other part of the site (owner's order, 1 Dec 2026). The detail lives
  * on those pages — payment schedules on Finance, unit editing on Facilities.
+ * Site details (name, address, hours, payment methods…) are kept here since
+ * 6 Dec 2026, at the foot of the page.
  */
 export default async function SiteDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: param } = await params;
@@ -47,8 +51,15 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
   // by the same permissions.
   const shortcuts = SITE_PAGES.filter((p) => p.path !== "" && hasSitePermission(access.perms, p.requires));
 
-  const [d, photos] = await Promise.all([getSiteDashboard(id), listSitePhotos(id)]);
-  if (!d) notFound();
+  // Site details (moved here from Facilities, owner 6 Dec 2026): the full
+  // row from getSite; the owner list for a superadmin only, who alone sets it.
+  const [d, photos, detail, owners] = await Promise.all([
+    getSiteDashboard(id),
+    listSitePhotos(id),
+    getSite(id),
+    access.actor.isSuperadmin ? listOwnerOptions() : Promise.resolve(null),
+  ]);
+  if (!d || !detail) notFound();
 
   // instalments: null without site.billing. committed_monthly: null without
   // site.revenue (global finance only, §20.7). Tiles are drawn only for what
@@ -247,6 +258,9 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
             )}
           </section>
         </div>
+
+        {/* ── site details (owner, 6 Dec 2026; was on Facilities) ───────── */}
+        <SiteDetailForm site={detail.site} owners={owners} canEdit={hasSitePermission(access.perms, "site.settings")} />
 
         {instalments && (
           <p className="text-sm text-ink-3">

@@ -287,8 +287,9 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 
   // ── a method the site does not accept is refused ─────────────────────────
   {
-    const { ctx, p } = await open(sup, `/site/${slug}/facilities`);
-    await p.getByRole("button", { name: "Ubah" }).first().click();
+    // Site details, payment methods included, are on the dashboard (6 Dec 2026).
+    const { ctx, p } = await open(sup, `/site/${slug}`);
+    await p.locator("section", { has: p.getByRole("heading", { name: "Detail site" }) }).getByRole("button", { name: "Ubah" }).click();
     await p.locator('[data-payment-methods] input[value="ewallet"]').uncheck();
     await p.getByRole("button", { name: "Simpan perubahan" }).click();
     await p.waitForTimeout(2000);

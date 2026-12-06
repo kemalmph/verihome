@@ -614,6 +614,13 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
 
     // Facilities: no separate photo section; photos go in the unit and facility forms.
     const fac = await open(bo, `/site/${slug}/facilities`);
+    // The floor plan added on Foto & Denah has its place on Facilities (6 Dec 2026).
+    const planImg = fac.p.locator("[data-panel='facility-floor-plans'] img");
+    await planImg.first().scrollIntoViewIfNeeded().catch(() => {});
+    await planImg.first().evaluate((e) => e.complete ? null : new Promise((r) => { e.onload = e.onerror = r; })).catch(() => {});
+    check(await planImg.count() === 1 && await planImg.first().evaluate((e) => e.naturalWidth > 0).catch(() => false)
+      && /Lantai 1/.test(await fac.p.locator("[data-panel='facility-floor-plans']").innerText()),
+      "Facilities shows the floor plan, with its caption");
     const fp = fac.p;
     const up = async (scope) => {
       await scope.getByLabel("Tambah foto", { exact: true }).setInputFiles(photoFile);
