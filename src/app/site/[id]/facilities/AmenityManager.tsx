@@ -7,17 +7,12 @@ import {
   setSiteAmenities, setUnitAmenities,
   type Amenity, type AmenityAssignments,
 } from "@/lib/actions/amenity-actions";
-import { unitTypeLabel } from "@/lib/coworking/taxonomy";
+import { unitTypeLabel, AMENITY_CATEGORY_LABEL } from "@/lib/coworking/taxonomy";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
 import { PhotoField, Thumbs, flushQueue, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
+import { AmenityTypeManager } from "./AmenityTypeManager";
 
-const CATEGORY_LABEL: Record<string, string> = {
-  comfort: "Kenyamanan",
-  tech: "Teknis",
-  service: "Layanan",
-  safety: "Keamanan",
-  other: "Lainnya",
-};
+const CATEGORY_LABEL: Record<string, string> = AMENITY_CATEGORY_LABEL;
 
 export function AmenityManager({
   siteId, units, assignments, canEditSite = true, canEditUnits = true, canMemberRules = false, photos = [],
@@ -41,6 +36,7 @@ export function AmenityManager({
   const router = useRouter();
   const [openUnit, setOpenUnit] = useState<string | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
+  const [typesOpen, setTypesOpen] = useState(false);
   // While the building form is open: what is ticked, and photos picked for
   // facilities not saved on the site yet (sent after saving).
   const [siteChecked, setSiteChecked] = useState<string[]>([]);
@@ -72,13 +68,28 @@ export function AmenityManager({
 
   return (
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mt-8">
-      <div className="p-6 pb-4">
-        <h2 className="text-lg font-semibold text-ink">Fasilitas</h2>
-        <p className="text-sm text-ink-3 mt-0.5">
-          Apa yang melekat pada gedung dan pada tiap ruangan. Bukan barang
-          sekali pakai seperti air mineral — itu dicatat per booking.
-        </p>
+      <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Fasilitas</h2>
+          <p className="text-sm text-ink-3 mt-0.5">
+            Apa yang melekat pada gedung dan pada tiap ruangan. Bukan barang
+            sekali pakai seperti air mineral — itu dicatat per booking.
+          </p>
+        </div>
+        {canEditSite && !typesOpen && (
+          <button
+            onClick={() => { setTypesOpen(true); setSiteOpen(false); setOpenUnit(null); setError(""); }}
+            className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap inline-flex items-center gap-1"
+          >
+            <span aria-hidden className="material-symbols-outlined text-base">tune</span>
+            Jenis fasilitas
+          </button>
+        )}
       </div>
+
+      {typesOpen && (
+        <AmenityTypeManager siteId={siteId} all={assignments.all} onChanged={refresh} onClose={() => setTypesOpen(false)} />
+      )}
 
       {error && (
         <p className="mx-6 mb-4 text-sm text-[#8c3a2c] bg-[#fbeeec] border border-[#e2b3ab] rounded px-3 py-2">
@@ -127,7 +138,7 @@ export function AmenityManager({
           </div>
           {canEditSite && !siteOpen && (
             <button
-              onClick={() => { setSiteOpen(true); setOpenUnit(null); setSiteChecked(assignments.site); setQueues({}); }}
+              onClick={() => { setSiteOpen(true); setOpenUnit(null); setTypesOpen(false); setSiteChecked(assignments.site); setQueues({}); }}
               className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
             >
               Ubah
@@ -216,7 +227,7 @@ export function AmenityManager({
                   </div>
                   {canEditUnits && !isOpen && (
                     <button
-                      onClick={() => { setOpenUnit(u.id); setSiteOpen(false); setError(""); }}
+                      onClick={() => { setOpenUnit(u.id); setSiteOpen(false); setTypesOpen(false); setError(""); }}
                       className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
                     >
                       Ubah

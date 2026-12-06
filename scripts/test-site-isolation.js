@@ -196,6 +196,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.docContract = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'contract',$2,$3,'k.pdf','application/pdf',10) returning id", [S.res, `KONTRAK-${tag}-${RUN}`, `iso/${tag}/c-${RUN}`])).id;
     S.docInvoice = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'invoice',$2,$3,'i.pdf','application/pdf',10) returning id", [S.res, `INVOICE-${tag}-${RUN}`, `iso/${tag}/i-${RUN}`])).id;
     await q("insert into site_amenities(site_id, amenity_id) values ($1,$2)", [S.id, amen[0]]);
+    // The site's own facility type (20261211090000), ticked on the building.
+    S.amenType = (await one("insert into amenities(site_id, code, label) values ($1,$2,$3) returning id", [S.id, `site_iso_${tag}_${RUN}`, `Rooftop ${tag}`])).id;
+    await q("insert into site_amenities(site_id, amenity_id) values ($1,$2)", [S.id, S.amenType]);
     S.photo = (await one("insert into site_photos(site_id, kind, storage_key, caption) values ($1,'floor_plan',$2,'Lantai') returning id", [S.id, `site-photos/iso-${tag}-${RUN}.jpg`])).id;
     await q("insert into unit_amenities(unit_id, amenity_id) values ($1,$2)", [S.unit, amen[1]]);
     S.invite = (await one("insert into site_staff_invites(site_id, role, email, token_hash, expires_at) values ($1,'finance',$2,$3, now() + interval '1 day') returning id",
@@ -306,6 +309,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from site_member_applications where site_id=$1 order by id", [B.id]),
       q("select * from folio_statement_sends where site_id=$1 order by id", [B.id]),
       q("select folio_statement_auto from sites where id=$1", [B.id]),
+      q("select id, label, category from amenities where site_id=$1 order by id", [B.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -326,6 +330,11 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["setSiteAmenities(B)", "setSiteAmenities", [B.id, []]],
     ["setUnitAmenities(B, uB)", "setUnitAmenities", [B.id, B.unit, []]],
     ["setUnitAmenities(A, uB)", "setUnitAmenities", [A.id, B.unit, []]],
+    ["createAmenityType(B)", "createAmenityType", [B.id, { label: "HACK", category: "other" }]],
+    ["updateAmenityType(B, typeB)", "updateAmenityType", [B.id, B.amenType, { label: "HACK", category: "other" }]],
+    ["updateAmenityType(A, typeB)", "updateAmenityType", [A.id, B.amenType, { label: "HACK", category: "other" }]],
+    ["deleteAmenityType(B, typeB)", "deleteAmenityType", [B.id, B.amenType]],
+    ["deleteAmenityType(A, typeB)", "deleteAmenityType", [A.id, B.amenType]],
     ["createUnit(B)", "createUnit", [F({ site_id: B.id, name: "HACK", unit_type: "private_room", letting_mode: "monthly" })]],
     ["updateUnit(uB, site B)", "updateUnit", [F(unitForm(B))]],
     ["updateUnit(uB, site A)", "updateUnit", [F(unitForm(B, { site_id: A.id }))]],
@@ -510,7 +519,12 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["listItems", [A.id], ["site.reservations", "site.catalog"]],
     ["listSiteStaff", [A.id], ["site.staff"]],
     ["updateSite", [F({ id: A.id })], ["site.settings"]],
-    ["setSiteAmenities", [A.id, [amen[0]]], ["site.settings"]],
+    ["setSiteAmenities", [A.id, [amen[0], A.amenType]], ["site.settings"]],
+    // Empty label: validation after the guard. The type is ticked on the
+    // building, so delete is refused after the guard; nothing written.
+    ["createAmenityType", [A.id, { label: "", category: "other" }], ["site.settings"]],
+    ["updateAmenityType", [A.id, A.amenType, { label: "", category: "other" }], ["site.settings"]],
+    ["deleteAmenityType", [A.id, A.amenType], ["site.settings"]],
     ["createUnit", [F({ site_id: A.id })], ["site.units"]],
     ["updateUnit", [F({ id: A.unit, site_id: A.id })], ["site.units"]],
     ["retireUnit", [F({ id: A.retired, site_id: A.id })], ["site.units"]],
