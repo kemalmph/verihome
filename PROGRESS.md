@@ -6,8 +6,8 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (menu Back office "Foto & Denah", foto unit &
 fasilitas di dalam form-nya, layout dashboard site baru — branch
-`claude/sharp-knuth-xhw8z1`, **belum ada PR**, lihat "Sesi 6 Des 2026
-(lanjutan 8)") · sebelumnya (Telegram untuk undangan/tagihan/pengingat,
+`claude/sharp-knuth-xhw8z1`, **PR #46**, lihat "Sesi 6 Des 2026
+(lanjutan 8)"; tanpa migration; System Reference versi 48) · sebelumnya (Telegram untuk undangan/tagihan/pengingat,
 login username, username+password di formulir, "team", foto site/unit/
 fasilitas/denah/hero — **PR #45**, lihat "Sesi 6 Des 2026 (lanjutan 7)";
 migration `20261209090000` di produksi sebagai versi `20261206052200`;
@@ -27,7 +27,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 8, permintaan owner) — "Foto & Denah" di Back office, foto di form unit/fasilitas, dashboard baru — belum ada PR
+### Sesi 6 Des 2026 (lanjutan 8, permintaan owner) — "Foto & Denah" di Back office, foto di form unit/fasilitas, dashboard baru — **PR #46**
 
 Branch `claude/sharp-knuth-xhw8z1`. Permintaan owner (2 butir): (1) form
 Foto & Denah jadi submenu sendiri di Back office; khusus foto unit dan
@@ -75,11 +75,14 @@ dashboard baru yang menampilkan foto header, logo, dan foto utama (hero).
   `test-front-office-booking` 81/0, `test-pricing` 46/0. `test-admin-nav`
   686/2: dua cek "listing data on /admin" (dashboard marketplace, tidak
   disentuh perubahan ini) gagal — belum dicek apakah juga gagal di `main`.
-- **System Reference tidak diubah** (AGENTS.md). Yang kini tidak akurat:
-  §21 *Usernames, Telegram and site images* — menyebut foto diatur di bagian
-  "Foto & denah" Facilities; sekarang logo/header/hero/denah di Back office →
-  Foto & Denah (`site.settings`), foto unit/fasilitas di form-nya, dan
-  dashboard memakai layout sampul. Owner yang memutuskan.
+- **Selesai**: **PR #46** dibuat dan di-merge atas permintaan owner ("buat
+  pr, update reference, dan merge").
+- System Reference diperbarui atas permintaan owner → **versi 48**: §21
+  *The site menu* (baris Dashboard — sampul; Facilities — foto di form unit
+  dan fasilitas; baris baru Back office › Foto & Denah, `site.settings`),
+  §21 *Usernames, Telegram and site images* (butir Site images), dan catatan
+  revisi di footer. Masthead tidak berubah (tanpa migration); §20.6 tidak
+  dicek ulang.
 
 ### Sesi 6 Des 2026 (lanjutan 7, permintaan owner) — Telegram untuk undangan/tagihan/pengingat, login username, foto site — **PR #45**
 
