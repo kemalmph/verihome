@@ -6,8 +6,9 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (Telegram untuk undangan/tagihan/pengingat,
 login username, username+password di formulir, "team", foto site/unit/
-fasilitas/denah — lihat "Sesi 6 Des 2026 (lanjutan 7)", migration
-`20261209090000` belum di produksi, belum ada PR) · sebelumnya (pratinjau formulir, "Powered by", data
+fasilitas/denah/hero — **PR #45**, lihat "Sesi 6 Des 2026 (lanjutan 7)";
+migration `20261209090000` di produksi sebagai versi `20261206052200`;
+System Reference versi 47) · sebelumnya (pratinjau formulir, "Powered by", data
 standar tambahan, akun & tombol Telegram — **PR #44**, lihat "Sesi 6 Des 2026
 (lanjutan)" s.d. "(lanjutan 6)"; migration `20261208090000` di produksi
 sebagai versi `20261206035907`; System Reference versi 46; sebelumnya kode QR formulir — **PR #43**,
@@ -23,7 +24,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 7, permintaan owner) — Telegram untuk undangan/tagihan/pengingat, login username, foto site — belum ada PR
+### Sesi 6 Des 2026 (lanjutan 7, permintaan owner) — Telegram untuk undangan/tagihan/pengingat, login username, foto site — **PR #45**
 
 Branch `claude/happy-franklin-e9z3ub`. Permintaan owner (8 butir): undangan,
 tagihan dan pengingat lewat Telegram (WhatsApp ditinggalkan); login bisa
@@ -32,7 +33,10 @@ dengan username; username + password di formulir pendaftaran member; istilah
 tiap unit dan fasilitas; gambar denah.
 
 Migration **`20261209090000_usernames_photos_telegram.sql`** (diuji lokal
-dengan `supabase db reset`; **belum diterapkan ke produksi**):
+dengan `supabase db reset`; **diterapkan ke produksi** sebelum merge lewat
+MCP `apply_migration`, tercatat sebagai versi `20261206052200`; diverifikasi:
+7 kolom baru ada, RLS on di `site_photos`, tidak ada grant ke anon/
+authenticated, `folio_statement_sends` kosong saat itu):
 
 - `users.username` (CHECK `^[a-z][a-z0-9_.]{2,29}$`, unique). Hanya
   service_role yang menulis (tidak ada policy UPDATE; dites: user login
@@ -48,7 +52,7 @@ dengan `supabase db reset`; **belum diterapkan ke produksi**):
   email atau telegram.
 - `sites.logo_key`, `sites.header_key`, `sites.hero_key` (foto utama/hero,
   mis. eksterior — permintaan susulan owner di sesi yang sama, dimasukkan ke
-  migration ini karena belum di produksi); tabel baru **`site_photos`** (kind
+  migration ini karena waktu itu belum di produksi); tabel baru **`site_photos`** (kind
   `unit`/`amenity`/`floor_plan`, caption, FK komposit ke unit site yang sama
   dan ke `site_amenities(site_id, amenity_id)` — `ON DELETE CASCADE`, jadi
   mencabut fasilitas dari site ikut menghapus fotonya). RLS on, service_role
@@ -108,14 +112,16 @@ Kode:
   `test-login-no-js` 22/0, `test-account-redirect` 45/0.
   `test-language-switch` 106/2: dua cek footer "Syarat & Ketentuan" gagal
   karena `page.content()` menulis `&amp;` — bug tes lama, tidak terkait.
-- **Belum**: migration ke produksi (lewat MCP `apply_migration`, sebelum
-  merge); PR; foto yang terlepas karena fasilitas dicabut tetap di bucket
+- **Selesai**: migration di produksi (versi `20261206052200`), **PR #45**
+  dibuat dan di-merge atas permintaan owner ("buat pr, update reference, dan
+  merge").
+- **Belum**: foto yang terlepas karena fasilitas dicabut tetap di bucket
   (yatim, privat); member lama menghubungkan Telegram dari akunnya sendiri.
-- System Reference **tidak** diubah. Bagian terdampak bila owner mau: §2
-  (kolom & tabel baru), §17 (langkah cron `send-folio-reminders`, kini
-  sepuluh langkah), §21 (*Signup forms*: username/password; *Member folios*:
-  Telegram & pengingat, WhatsApp dihapus; istilah team; foto site & denah),
-  site staff invites (email + Telegram).
+- System Reference diperbarui atas permintaan owner → **versi 47**: masthead
+  (34 migration), §2 (`site_photos`, kolom username/gambar site, `purpose` &
+  kanal Telegram, baris RLS), §17 (langkah 8 `send-folio-reminders`, kini
+  sepuluh langkah), §21 (bagian baru *Usernames, Telegram and site images*;
+  *Member folios* dan *Signup forms*: Team, Telegram), footer.
 
 ### Sesi 6 Des 2026 (lanjutan 6, permintaan owner) — tombol "Hubungkan Telegram" — PR #44
 

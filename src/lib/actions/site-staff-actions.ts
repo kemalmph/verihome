@@ -22,9 +22,8 @@ import {
  *     superstaff, and never the owner (who is not a site_staff row at all).
  * Global operate_all staff (admin_general) do not manage site staff.
  *
- * Delivery mirrors owner invites: email is not connected, so the action
- * returns a link and a prefilled WhatsApp link for the inviter to send. The
- * raw token is returned once and never stored — only its SHA-256 hash.
+ * Delivery: the action returns the link and a Telegram share link for the
+ * inviter to send, and emails the invite when asked. The raw token is returned once and never stored — only its SHA-256 hash.
  */
 
 const INVITE_DAYS = 7;
