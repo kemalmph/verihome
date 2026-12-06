@@ -6,9 +6,9 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (jenis site workspace/hunian, batch
 fasilitas dan jenis unit per kelompok — branch
-`claude/facility-type-add-edit-w8my5s`, **PR belum dibuat**, migration
-`20261212090000` **belum di produksi**, lihat "Sesi 6 Des 2026 (lanjutan
-14)") · sebelumnya (jenis fasilitas bisa ditambah dan diedit
+`claude/facility-type-add-edit-w8my5s`, **PR #52**, migration
+`20261212090000` di produksi sebagai versi `20261206141051`, lihat "Sesi 6
+Des 2026 (lanjutan 14)") · sebelumnya (jenis fasilitas bisa ditambah dan diedit
 per site — branch `claude/facility-type-add-edit-w8my5s`, **PR #51**,
 migration `20261211090000` di produksi sebagai versi `20261206105502`, lihat "Sesi 6 Des 2026
 (lanjutan 13)") · sebelumnya (poster QR dibuat pas satu halaman A4 —
@@ -47,7 +47,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 14, permintaan owner) — workspace dan hunian — **PR belum dibuat**
+### Sesi 6 Des 2026 (lanjutan 14, permintaan owner) — workspace dan hunian — **PR #52**
 
 Branch `claude/facility-type-add-edit-w8my5s` (dari `main` setelah PR #51).
 
@@ -85,8 +85,16 @@ Branch `claude/facility-type-add-edit-w8my5s` (dari `main` setelah PR #51).
   hunian (putra/putri, hewan, jam malam), dan `requires_membership` /
   `exclusive_use` yang hanya mengenal tipe workspace — tipe hunian tidak
   wajib member dan eksklusif.
-- **Sebelum merge:** migration diterapkan ke produksi lebih dulu (kode
-  memilih `amenities.audience`).
+- Migration **diterapkan ke produksi sebelum merge** lewat MCP
+  `apply_migration`, versi **`20261206141051`** (kode memilih
+  `amenities.audience`). Dicek dulu: `parking` belum dicentang, tipe site/unit
+  yang terpakai (coworking; hot_desk, meeting_room, private_room, studio)
+  masih valid, kode baru belum terpakai. Sesudahnya: 25 all / 10 workspace /
+  10 residence, label baru terpasang, CHECK baru aktif, centangan lama utuh
+  (2 gedung, 11 unit).
+- Berikutnya (keputusan owner): **house rules** di PR terpisah — pola sama
+  dengan fasilitas (standar per kelompok + milik site), plus pilihan tetap
+  untuk yang perlu jadi filter (putra/putri/campur, hewan).
 
 ### Sesi 6 Des 2026 (lanjutan 13, permintaan owner) — jenis fasilitas bisa ditambah/diedit — **PR #51**
 
