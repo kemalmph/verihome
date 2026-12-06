@@ -10,6 +10,7 @@ import {
 import { FIELD_TYPES, FIELD_TYPE_LABEL, MAX_FIELDS, type FieldType, type FormField } from "@/lib/coworking/member-forms";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
+import { SignupCard } from "@/components/member-forms/SignupForm";
 
 const inputCls = flow.field;
 const areaCls = flow.textarea;
@@ -43,8 +44,21 @@ const toDraft = (f: FormField): Draft => ({ ...f, optionsText: (f.options ?? [])
 let seq = 0;
 const blank = (): Draft => ({ id: `n${Date.now().toString(36)}${seq++}`, label: "", type: "text", required: false, optionsText: "" });
 
-function FormBuilder({ siteId, form, onDone }: { siteId: string; form?: MemberFormRow; onDone: (msg: string) => void }) {
+/** The draft as a visitor would see it: unsaved labels and options included. */
+const previewFields = (fields: Draft[]): FormField[] => fields.map((f, i) => ({
+  id: f.id, type: f.type, required: f.required,
+  label: f.label.trim() || `Pertanyaan ${i + 1} (belum diberi judul)`,
+  options: f.type === "select" ? [...new Set(f.optionsText.split("\n").map((o) => o.trim()).filter(Boolean))] : undefined,
+}));
+
+function FormBuilder({ siteId, siteName, groups, telegramBot, form, onDone }: {
+  siteId: string; siteName: string; groups: { id: string; name: string }[]; telegramBot: string | null;
+  form?: MemberFormRow; onDone: (msg: string) => void;
+}) {
   const [fields, setFields] = useState<Draft[]>((form?.fields ?? []).map(toDraft));
+  const [title, setTitle] = useState(form?.title ?? "Pendaftaran member");
+  const [intro, setIntro] = useState(form?.intro ?? "");
+  const [status, setStatus] = useState(form?.status ?? "open");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (i: number, patch: Partial<Draft>) => setFields((fs) => fs.map((f, j) => (j === i ? { ...f, ...patch } : f)));
@@ -69,22 +83,23 @@ function FormBuilder({ siteId, form, onDone }: { siteId: string; form?: MemberFo
   }
 
   return (
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] gap-6 items-start">
     <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card" data-form-builder>
       <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">{form ? "Ubah formulir" : "Formulir baru"}</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <label className="block sm:col-span-2">
           <span className={flow.label}>Judul</span>
-          <input name="title" required defaultValue={form?.title ?? "Pendaftaran member"} className={inputCls} />
+          <input name="title" required value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
         </label>
         <label className="block sm:col-span-2">
           <span className={flow.label}>Pengantar</span>
-          <textarea name="intro" rows={2} defaultValue={form?.intro ?? ""} className={areaCls}
+          <textarea name="intro" rows={2} value={intro} onChange={(e) => setIntro(e.target.value)} className={areaCls}
             placeholder="Mis. Isi data berikut untuk bergabung sebagai member." />
         </label>
         {form && (
           <label className="block">
             <span className={flow.label}>Status</span>
-            <select name="status" defaultValue={form.status} className={inputCls}>
+            <select name="status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={inputCls}>
               <option value="open">Dibuka (bisa diisi)</option>
               <option value="closed">Ditutup</option>
             </select>
@@ -95,7 +110,7 @@ function FormBuilder({ siteId, form, onDone }: { siteId: string; form?: MemberFo
       <div className="mt-6">
         <p className="text-sm font-semibold text-ink">Data standar</p>
         <p className="text-xs text-ink-3">
-          Selalu ada di formulir: nama dan email (wajib), WhatsApp, perusahaan, profesi, jenis kelamin. Masuk ke data member saat diterima.
+          Selalu ada di formulir: nama lengkap, nama panggilan, email dan tahun lahir (wajib), WhatsApp, jenis kelamin, perusahaan, profesi, grup (pilihan dari grup aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, akun Telegram, foto profil. Masuk ke data member saat diterima.
         </p>
       </div>
 
@@ -139,12 +154,27 @@ function FormBuilder({ siteId, form, onDone }: { siteId: string; form?: MemberFo
         <button type="button" onClick={() => onDone("")} className={smallBtn}>Batal</button>
       </div>
     </form>
+
+    {/* Outside the builder's <form>: a form may not contain another. */}
+    <aside className="xl:sticky xl:top-6 rounded-3xl border border-line bg-cream-2 p-4" aria-label="Pratinjau formulir" data-form-preview>
+      <div className="flex items-center justify-between gap-2 mb-3 px-1">
+        <p className="text-sm font-semibold text-ink">Pratinjau</p>
+        <span className="text-xs rounded-full bg-brand-soft text-brand-ink px-2.5 py-0.5 font-semibold">Belum disimpan</span>
+      </div>
+      <p className="text-xs text-ink-3 mb-3 px-1">Begini formulir ini terlihat oleh calon member. Bisa dicoba diisi; tidak ada yang terkirim.</p>
+      <SignupCard token="" siteName={siteName} title={title.trim() || "(tanpa judul)"} intro={intro.trim() || null}
+        fields={previewFields(fields)} groups={groups} telegramBot={telegramBot} open={status === "open"} preview />
+    </aside>
+    </div>
   );
 }
 
 // ─── Forms list ─────────────────────────────────────────────────────────────
 
-export function FormsPanel({ siteId, forms, canEdit }: { siteId: string; forms: MemberFormRow[]; canEdit: boolean }) {
+export function FormsPanel({ siteId, siteName, groups, telegramBot = null, forms, canEdit }: {
+  siteId: string; siteName: string; groups: { id: string; name: string }[]; telegramBot?: string | null;
+  forms: MemberFormRow[]; canEdit: boolean;
+}) {
   const router = useRouter();
   const origin = useOrigin();
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -158,9 +188,9 @@ export function FormsPanel({ siteId, forms, canEdit }: { siteId: string; forms: 
     try { await navigator.clipboard.writeText(link(f)); setCopied(f.id); setTimeout(() => setCopied(""), 2000); } catch { /* shown in the field */ }
   }
 
-  if (editing === "new") return <div className="mb-6"><FormBuilder siteId={siteId} onDone={done} /></div>;
+  if (editing === "new") return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} telegramBot={telegramBot} onDone={done} /></div>;
   const current = forms.find((f) => f.id === editing);
-  if (current) return <div className="mb-6"><FormBuilder siteId={siteId} form={current} onDone={done} /></div>;
+  if (current) return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} telegramBot={telegramBot} form={current} onDone={done} /></div>;
 
   return (
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6" data-panel="member-forms">
@@ -248,13 +278,24 @@ export function ApplicationsPanel({ siteId, siteSlug, rows, canEdit }: {
           {pending.map((r) => (
             <li key={r.id} className="px-5 py-4" data-application={r.email}>
               <div className="flex flex-wrap items-start gap-3">
+                {r.has_photo && (
+                  // eslint-disable-next-line @next/next/no-img-element -- a private photo behind an access-checked route
+                  <img src={`/api/site/${siteId}/member-photo?application=${r.id}`} alt={`Foto ${r.name}`}
+                    className="w-14 h-14 rounded-full object-cover border border-line shrink-0" data-application-photo />
+                )}
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-ink">{r.name}</p>
+                  <p className="font-semibold text-ink">{r.name}{r.nickname ? <span className="font-normal text-ink-3"> ({r.nickname})</span> : null}</p>
                   <p className="text-xs text-ink-3">{r.email}{r.phone ? ` · ${r.phone}` : ""} · {r.form_title} · {when(r.created_at)}</p>
                   <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
                     {([
+                      ["Tahun lahir", r.birth_year ? String(r.birth_year) : null],
+                      ["Grup", r.group_name],
                       ["Perusahaan", r.company_name], ["Profesi", r.profession],
                       ["Jenis kelamin", r.gender ? GENDER[r.gender] : null],
+                      ["Media sosial", r.social_media],
+                      ["Telegram", r.telegram_verified
+                        ? `${r.telegram ? `@${r.telegram}` : "Akun tanpa username"} · terhubung & terverifikasi`
+                        : r.telegram ? `@${r.telegram}` : null],
                       ...r.answers.map((a) => [a.label, a.value] as const),
                     ] as const).filter(([, v]) => v).map(([k, v], i) => (
                       <div key={i} className="min-w-0">

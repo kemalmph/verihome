@@ -45,3 +45,6 @@ next-env.d.ts
 # committed-by-accident credential files (see incident notes)
 env copy.txt
 recovery-codes.txt
+
+# local stand-in for the private R2 bucket (PRIVATE_STORAGE=local, tests only)
+/.local-private/

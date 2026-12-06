@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Logo } from "@/components/brand/Logo";
+import { PoweredBy } from "@/components/brand/PoweredBy";
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
 
@@ -75,8 +75,7 @@ export default async function SignupFormQrPage({ params }: {
       )}
 
       <article className="qr-poster print-sheet max-w-[210mm] mx-auto bg-white rounded-2xl shadow-card px-10 py-14 flex flex-col items-center text-center">
-        <Logo height={30} priority />
-        <p className="mt-10 text-xs font-extrabold uppercase tracking-[0.12em] text-brand-ink">{site.name}</p>
+        <p className="text-sm font-extrabold uppercase tracking-[0.12em] text-brand-ink">{site.name}</p>
         <h1 className="mt-3 text-[40px] leading-[1.05] font-extrabold tracking-[-0.045em] text-ink">
           Daftar jadi member
         </h1>
@@ -98,6 +97,7 @@ export default async function SignupFormQrPage({ params }: {
         <p className="mt-10 text-xs text-ink-3">Atau buka tautan ini:</p>
         <p className="mt-1 text-sm font-semibold text-ink break-all" data-qr-url>{url}</p>
         <p className="mt-6 text-xs text-ink-3">Staf kami akan meninjau pendaftaran Anda.</p>
+        <PoweredBy className="mt-12" />
       </article>
     </main>
   );

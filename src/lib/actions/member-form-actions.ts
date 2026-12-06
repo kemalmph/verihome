@@ -6,7 +6,9 @@ import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { findOrCreateMemberUser } from "@/lib/coworking/member-user";
-import { parseFields, readAnswers, type Answer, type FormField } from "@/lib/coworking/member-forms";
+import { parseBirthYear, parseFields, parseTelegram, readAnswers, type Answer, type FormField } from "@/lib/coworking/member-forms";
+import { discardPhoto, readPhoto, storePhoto } from "@/lib/coworking/member-photos";
+import { verifyTelegramLogin } from "@/lib/telegram/login";
 
 /**
  * Member signup forms (20261207090000, owner 5 Dec 2026).
@@ -54,6 +56,16 @@ export interface ApplicationRow {
   company_name: string | null;
   gender: "male" | "female" | null;
   profession: string | null;
+  nickname: string | null;
+  birth_year: number | null;
+  group_id: string | null;
+  group_name: string | null;
+  social_media: string | null;
+  telegram: string | null;
+  /** Connected through the Telegram button: the id was checked with the bot token. */
+  telegram_verified: boolean;
+  /** A photo was sent; it is read through the member-photo route. */
+  has_photo: boolean;
   answers: Answer[];
   status: "pending" | "approved" | "rejected";
   site_member_id: string | null;
@@ -78,10 +90,17 @@ export async function listMemberForms(siteId: string): Promise<MemberFormRow[]> 
   }));
 }
 
-const APP_COLS = "id, form_id, name, email, phone, company_name, gender, profession, answers, status, site_member_id, review_note, reviewed_at, created_at, site_member_forms(title)";
+const APP_COLS = "id, form_id, name, email, phone, company_name, gender, profession, nickname, birth_year, group_id, social_media, telegram, telegram_id, photo_key, answers, status, site_member_id, review_note, reviewed_at, created_at, site_member_forms(title), site_member_groups(name)";
 function appRow(a: Record<string, unknown>): ApplicationRow {
-  const f = (Array.isArray(a.site_member_forms) ? a.site_member_forms[0] : a.site_member_forms) as { title: string } | null;
-  return { ...(a as unknown as ApplicationRow), answers: (a.answers ?? []) as Answer[], form_title: f?.title ?? "Formulir" };
+  const one = <T,>(v: unknown) => (Array.isArray(v) ? v[0] : v) as T | null;
+  const f = one<{ title: string }>(a.site_member_forms);
+  const g = one<{ name: string }>(a.site_member_groups);
+  const { photo_key, telegram_id, site_member_forms: _f, site_member_groups: _g, ...rest } = a;
+  void _f; void _g;
+  return {
+    ...(rest as unknown as ApplicationRow), answers: (a.answers ?? []) as Answer[], form_title: f?.title ?? "Formulir",
+    group_name: g?.name ?? null, has_photo: !!photo_key, telegram_verified: !!telegram_id,
+  };
 }
 
 /** Waiting first, then the latest decided ones. */
@@ -167,21 +186,36 @@ export async function approveApplication(siteId: string, applicationId: string) 
     if ("error" in who) return { error: who.error };
 
     const { data: existing } = await admin.from("site_members")
-      .select("id, company_name, gender, profession").eq("site_id", siteId).eq("user_id", who.userId).maybeSingle();
+      .select("id, company_name, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, group_id")
+      .eq("site_id", siteId).eq("user_id", who.userId).maybeSingle();
+    // The group they chose, if it still takes members (FK keeps it on this site).
+    let groupId: string | null = null;
+    if (app.group_id) {
+      const { data: g } = await admin.from("site_member_groups").select("id, status")
+        .eq("id", app.group_id).eq("site_id", siteId).maybeSingle();
+      if (g?.status === "active") groupId = g.id as string;
+    }
     let memberId: string;
     let already = false;
     if (existing) {
       memberId = existing.id as string;
       already = true;
-      const patch: Record<string, string> = {};
-      if (!existing.company_name && app.company_name) patch.company_name = app.company_name;
-      if (!existing.gender && app.gender) patch.gender = app.gender;
-      if (!existing.profession && app.profession) patch.profession = app.profession;
+      const patch: Record<string, string | number> = {};
+      for (const k of ["company_name", "gender", "profession", "nickname", "birth_year", "social_media", "photo_key"] as const) {
+        if (!existing[k] && app[k]) patch[k] = app[k];
+      }
+      // Telegram: username and verified id travel together. A verified
+      // connection replaces a typed username; nothing replaces a verified one.
+      if (!existing.telegram_id && app.telegram_id) { patch.telegram_id = app.telegram_id; patch.telegram = app.telegram; }
+      else if (!existing.telegram_id && !existing.telegram && app.telegram) patch.telegram = app.telegram;
+      if (!existing.group_id && groupId) patch.group_id = groupId;
       if (Object.keys(patch).length) await admin.from("site_members").update(patch).eq("id", memberId);
     } else {
       const { data: sm, error } = await admin.from("site_members").insert({
         site_id: siteId, user_id: who.userId,
         company_name: app.company_name, gender: app.gender, profession: app.profession,
+        nickname: app.nickname, birth_year: app.birth_year, social_media: app.social_media, telegram: app.telegram, telegram_id: app.telegram_id,
+        photo_key: app.photo_key, group_id: groupId,
         joined_on: jakartaToday(), added_by: access.actor.userId,
         notes: "Mendaftar lewat formulir.",
       }).select("id").single();
@@ -244,7 +278,19 @@ export async function publicMemberForm(token: string) {
     open: f.status === "open" && site.status !== "closed",
     fields: (f.fields ?? []) as FormField[],
     site: { name: site.name, address: site.address },
+    groups: await signupGroups(f.site_id as string),
   };
+}
+
+/**
+ * The site's active groups, for the form's group dropdown (owner, 6 Dec
+ * 2026). Name only: who the group's contact is, or what it is billed as,
+ * stays with staff.
+ */
+async function signupGroups(siteId: string): Promise<{ id: string; name: string }[]> {
+  const { data } = await createAdminClient().from("site_member_groups")
+    .select("id, name").eq("site_id", siteId).eq("status", "active").order("name");
+  return (data ?? []).map((g) => ({ id: g.id as string, name: g.name as string }));
 }
 
 const PER_HOUR = 60;
@@ -274,6 +320,32 @@ export async function submitMemberApplication(token: string, fd: FormData) {
   if (phone && !/^[+\d][\d\s-]{6,}$/.test(phone)) return { error: "Nomor WhatsApp tidak valid." };
   const g = txt(fd, "gender");
   const gender = g === "male" || g === "female" ? g : null;
+  const nickname = txt(fd, "nickname", 100);
+  if (!nickname) return { error: "Nama panggilan harus diisi." };
+  const by = parseBirthYear(txt(fd, "birth_year", 4), Number(jakartaToday().slice(0, 4)));
+  if (by === null) return { error: "Tahun lahir harus diisi." };
+  if (typeof by === "object") return { error: by.error };
+  const groupId = txt(fd, "group_id", 40);
+  if (groupId) {
+    const groups = await signupGroups(form.site_id as string);
+    if (!groups.some((x) => x.id === groupId)) return { error: "Grup tidak dikenal. Pilih dari daftar." };
+  }
+  // Telegram: a connection from the button (checked here with the bot
+  // token) wins over a typed username.
+  let telegram: string | null = null;
+  let telegramId: number | null = null;
+  const tgAuth = txt(fd, "telegram_auth", 4000);
+  if (tgAuth) {
+    const v = verifyTelegramLogin(tgAuth);
+    if ("error" in v) return { error: v.error };
+    telegram = v.username; telegramId = v.id;
+  } else {
+    const typed = parseTelegram(txt(fd, "telegram", 100));
+    if (typed && typeof typed === "object") return { error: typed.error };
+    telegram = typed;
+  }
+  const photo = await readPhoto(fd.get("photo"));
+  if (photo && "error" in photo) return { error: photo.error };
   const read = readAnswers((form.fields ?? []) as FormField[], (k) => (fd.get(k) as string | null) ?? null);
   if ("error" in read) return { error: read.error };
 
@@ -282,13 +354,22 @@ export async function submitMemberApplication(token: string, fd: FormData) {
     .eq("form_id", form.id).gte("created_at", since);
   if ((count ?? 0) >= PER_HOUR) return { error: "Terlalu banyak pendaftaran saat ini. Coba lagi nanti." };
 
+  // Stored before the row that points at it; thrown away if the row fails.
+  let photoKey: string | null = null;
+  if (photo) {
+    try { photoKey = await storePhoto(form.site_id as string, photo); }
+    catch { return { error: "Foto gagal diunggah. Coba lagi, atau kirim tanpa foto." }; }
+  }
+
   const { error } = await admin.from("site_member_applications").insert({
     site_id: form.site_id, form_id: form.id,
     name, email, phone,
     company_name: txt(fd, "company_name", 200), gender, profession: txt(fd, "profession", 200),
+    nickname, birth_year: by, group_id: groupId, social_media: txt(fd, "social_media", 200), telegram, telegram_id: telegramId, photo_key: photoKey,
     answers: read.answers,
   });
   if (error) {
+    if (photoKey) await discardPhoto(photoKey);
     if (error.code === "23505") return { error: "Pendaftaran dengan email ini sudah kami terima dan sedang ditinjau." };
     return { error: "Pendaftaran gagal dikirim. Coba lagi." };
   }

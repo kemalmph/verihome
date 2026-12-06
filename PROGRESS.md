@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (kode QR formulir pendaftaran — **PR #43**,
+Terakhir diperbarui: 2026-12-06 (pratinjau formulir, "Powered by", data
+standar tambahan, akun & tombol Telegram — **PR #44**, lihat "Sesi 6 Des 2026
+(lanjutan)" s.d. "(lanjutan 6)"; migration `20261208090000` di produksi
+sebagai versi `20261206035907`; System Reference versi 46; sebelumnya kode QR formulir — **PR #43**,
 lihat "Sesi 6 Des 2026"; System Reference versi 45) · sebelumnya 2026-12-05, branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
 massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
@@ -16,6 +19,165 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 6, permintaan owner) — tombol "Hubungkan Telegram" — PR #44
+
+Catatan PR #44 (permintaan owner "migrasi, PR, update reference, merge"):
+lanjutan 1–6 di bawah masuk satu PR. **System Reference versi 46** (atas
+permintaan owner, sebelum merge): §2 (kolom baru, di baris
+`site_member_applications`), §21 *Signup forms and the approval queue* (data
+standar, lalu butir pratinjau, grup, foto, Telegram, Powered by), masthead
+(33 migration), baris skema dan catatan revisi di kaki. Bagian lain tidak
+diubah; §20.6 tidak dicek ulang.
+
+Owner membuat bot **@cosystemcobot**; sesuai panduan di session, owner sudah
+`/setdomain www.cosystem.co` di BotFather dan menyimpan `TELEGRAM_BOT_TOKEN`
+dan `TELEGRAM_BOT_USERNAME` di Vercel (nilai token tidak pernah lewat chat).
+
+- Kolom `telegram_id bigint` (CHECK > 0) di `site_members` dan
+  `site_member_applications`, masuk migration `20261208090000` yang sama
+  (diuji ulang dari nol, di-rollback; diterapkan ke produksi bersama PR #44).
+- `src/lib/telegram/login.ts`: `verifyTelegramLogin` — HMAC-SHA-256 dengan
+  kunci SHA-256(token bot) atas data_check_string (field terurut kecuali
+  `hash`), `timingSafeEqual`, `auth_date` maks 24 jam (orang bisa lama mengisi
+  formulir) dan tidak di masa depan > 5 menit. `telegramBotUsername()` null
+  bila salah satu env kosong → tombol tidak dirender.
+- `src/components/member-forms/TelegramConnect.tsx`: memuat
+  `telegram.org/js/telegram-widget.js?22` (`data-request-access=write`, supaya
+  bot boleh mengirim pesan ke member nanti); callback global
+  `__cosystemTelegramAuth`. Setelah terhubung: lencana "Terhubung: @nama" +
+  Lepas; payload dikirim di hidden field `telegram_auth` dan **diverifikasi
+  ulang di server** saat formulir dikirim. Kolom ketik username tetap ada
+  bila belum terhubung. Jebakan yang ditemukan: React memakai ulang `<div>`
+  yang sama untuk dua keadaan sehingga cleanup widget mengosongkan lencana —
+  diperbaiki dengan `key` berbeda.
+- Terima: id + username terverifikasi ikut ke member; koneksi terverifikasi
+  menggantikan username ketikan, tidak sebaliknya. Profil: lencana
+  "Terverifikasi"; staf mengganti username → `telegram_id` dikosongkan.
+- Hanya berfungsi di `www.cosystem.co` (domain bot). Di lokal/preview script
+  Telegram tidak tampil atau menulis "bot domain invalid"; uji lokal
+  memanggil callback dengan payload yang ditandatangani token uji
+  (`TELEGRAM_BOT_TOKEN` palsu di env lokal).
+- Tes `test-member-forms-and-statements` 93/0 (+4: script widget untuk
+  @cosystemcobot dengan izin kirim, login terverifikasi tersimpan, tanda
+  tangan token lain ditolak, login 2 hari ditolak), `test-site-isolation`
+  2068/0, `test-members-ui` 63/0.
+- Belum: kirim tagihan/pengingat lewat bot (ID sudah tersimpan); member yang
+  sudah ada menghubungkan Telegram dari halaman akunnya sendiri.
+
+### Sesi 6 Des 2026 (lanjutan 5, permintaan owner) — akun Telegram di data dasar
+
+Permintaan owner: akun Telegram, atau tombol konek ke akun Telegram, di data
+dasar. Yang dibuat: **kolom username Telegram** (opsional).
+
+- Kolom `telegram` (CHECK `^[A-Za-z][A-Za-z0-9_]{4,31}$`, tanpa @) di
+  `site_members` dan `site_member_applications` — dimasukkan ke migration
+  `20261208090000` yang sama (belum pernah diterapkan di produksi, jadi
+  diubah di tempat; diuji dari nol dalam transaksi yang di-rollback).
+- `parseTelegram` (`member-forms.ts`) menerima "@nama", "nama", "t.me/nama",
+  "https://t.me/nama" dan menyimpan "nama"; selain itu ditolak "Username
+  Telegram tidak valid".
+- Formulir publik (di samping media sosial), antrean ("@nama"), terima →
+  ikut ke member (isi yang kosong), profil member: bisa diubah staf, dan
+  tombol **Chat** ke `https://t.me/<nama>`.
+- **Tombol "Hubungkan Telegram" (Telegram Login Widget) belum dibuat**: butuh
+  bot Telegram milik owner (BotFather → token, `/setdomain cosystem.co`) dan
+  env token bot di Vercel; hasilnya username + ID Telegram yang terverifikasi
+  (ID diperlukan bila nanti mau kirim notifikasi/tagihan lewat bot).
+- Tes `test-member-forms-and-statements` 89/0 (+4).
+
+### Sesi 6 Des 2026 (lanjutan 4, permintaan owner) — "Managed by" jadi "Powered by"
+
+Permintaan owner: ganti "managed by cosystem" jadi "powered by cosystem".
+Komponen di-rename `ManagedBy` → `src/components/brand/PoweredBy.tsx`
+(`data-powered-by`); dipakai di `/daftar/[token]` dan poster QR. Tampilan
+lain sama. Tes `test-member-forms-and-statements` 85/0.
+
+### Sesi 6 Des 2026 (lanjutan 3, permintaan owner) — data standar tambahan di formulir pendaftaran
+
+Permintaan owner: data standar formulir ditambah nama panggilan (wajib),
+tahun lahir (wajib), grup (dropdown dari grup yang sudah terdaftar), akun
+media sosial, foto profil.
+
+- Migration `20261208090000_member_signup_more_fields.sql` (diterapkan ke
+  produksi lewat MCP `apply_migration` sebelum merge PR #44, tercatat sebagai
+  versi `20261206035907`; isi final termasuk `telegram` dan `telegram_id`.
+  Diverifikasi: 12 kolom baru, FK grup, RLS tetap on, tanpa grant ke
+  `anon`/`authenticated`): `site_members` + `site_member_applications` dapat `nickname`,
+  `birth_year` (smallint, CHECK 1900–2100), `social_media`, `photo_key`;
+  aplikasi juga `group_id` (FK komposit ke grup site yang sama,
+  `ON DELETE SET NULL (group_id)`). Semua nullable; tidak ada grant/fungsi
+  baru, RLS tabel tetap.
+- Formulir publik: nama panggilan & tahun lahir wajib (dicek juga di server:
+  tahun 1900–tahun ini), dropdown grup hanya grup **aktif** site ini (nama
+  saja; grup site lain ditolak "Grup tidak dikenal"), media sosial teks
+  bebas, foto opsional. **Catatan privasi:** nama grup terlihat oleh siapa pun
+  yang membuka tautan formulir.
+- Foto: diperkecil di browser (`src/lib/client/compress-photo.ts`, maks 800 px,
+  JPEG) sebelum dikirim, jadi tetap di bawah batas body server action 1 MB;
+  server cek ukuran (≤ 900 KB) dan tipe dari byte awal (JPG/PNG/WebP), simpan
+  di **bucket R2 privat** `member-photos/<site>/<uuid>.<ext>`
+  (`src/lib/coworking/member-photos.ts`). Dibaca hanya lewat
+  `/api/site/[id]/member-photo?member=|application=` (`site.members.view`,
+  baris dicari bersama site → lain site 404), yang menjawab presigned URL
+  15 menit. `PRIVATE_STORAGE=local` menyimpan di `.local-private/`
+  (di-gitignore) — **hanya untuk tes lokal, jangan diset di produksi**.
+- Antrean: menampilkan foto, panggilan, tahun lahir, grup, media sosial.
+  Terima: semua ikut ke member baru dan member dimasukkan ke grup yang dipilih
+  (kalau grup masih aktif); member yang sudah ada hanya diisi yang kosong,
+  termasuk grup (tidak dipindah dari grup lain).
+- Profil member: foto, nama panggilan, tahun lahir, media sosial; staf
+  (`site.members`) bisa mengubahnya, termasuk mengganti/menghapus foto (foto
+  lama dibuang kalau tidak dipakai aplikasi mana pun).
+- Tes: `test-member-forms-and-statements` 85/0 (+22), `test-site-isolation`
+  2068/0 (+rute foto), `test-members-ui` 63/0, `test-member-groups` 32/0.
+  Dev dep `pngjs` dipakai juga untuk membuat foto uji.
+- Belum: menghapus foto aplikasi yang ditolak dari bucket; foto belum tampil
+  di daftar member (hanya di profil dan antrean).
+- System Reference **tidak** diubah; bagian terdampak bila owner mau: §2
+  (kolom baru), §21 *Site members* dan *Signup forms and the approval queue*
+  (data baru, foto di bucket privat dan rutenya).
+
+### Sesi 6 Des 2026 (lanjutan 2, permintaan owner) — logo Cosystem dikecilkan di halaman yang dilihat member
+
+Permintaan owner: di formulir pendaftaran dan poster QR yang dilihat member,
+logo Cosystem jangan terlalu menonjol — cukup kecil di bawah, "managed by
+[logo]".
+
+- Komponen baru `src/components/brand/ManagedBy.tsx`: "Managed by" + `Logo`
+  tinggi 13 px, opasitas 70%, teks `text-ink-3` 11 px. Logo tetap komponen
+  `Logo` (DESIGN.md §5: jangan mengganti logo dengan teks).
+- `/daftar/[token]`: logo besar di atas dihapus; `ManagedBy` di paling bawah,
+  setelah catatan penyimpanan data. Nama site tetap jadi kicker kartu.
+- Poster QR: logo 30 px di atas dihapus; nama site naik jadi baris pertama
+  (`text-sm`); `ManagedBy` di bawah poster. Cetak tetap satu halaman A4.
+- Tes: `test-member-forms-and-statements` 63/0 (+2: di poster dan di formulir
+  publik logo Cosystem hanya muncul sekali, di dalam `ManagedBy`).
+- Tanpa migration. System Reference **tidak** diubah (tidak ada bagian yang
+  menjelaskan letak logo; butir poster QR di §21 menyebut isi poster —
+  "logo" tidak disebut, jadi tetap benar).
+
+### Sesi 6 Des 2026 (lanjutan, permintaan owner) — pratinjau formulir sebelum disimpan
+
+Permintaan owner: saat membuat formulir, draft-nya bisa dilihat sebelum
+disimpan.
+
+- Pembuat formulir (tab Formulir, buat/ubah) kini punya panel **Pratinjau**
+  "Belum disimpan" di sebelahnya (layar lebar, ≥ xl) atau di bawahnya
+  (layar sempit), yang ikut berubah saat mengetik: judul, pengantar,
+  status (dibuka/ditutup), pertanyaan tambahan dan pilihannya.
+- Pratinjau memakai komponen yang sama dengan halaman publik `/daftar/[token]`
+  (`SignupCard`/`SignupForm`, dipindah ke
+  `src/components/member-forms/SignupForm.tsx`), jadi tampilannya tidak bisa
+  menyimpang. Dalam mode `preview` tombol Kirim hanya menjalankan pemeriksaan
+  isian browser dan menulis "tidak dikirim"; tanpa honeypot; tidak memanggil
+  server. Panel berada di luar `<form>` pembuat (form tidak boleh bersarang).
+- Tanpa migration, tanpa action baru.
+- Tes: `test-member-forms-and-statements` 61/0 (+5: judul, pertanyaan dan
+  pilihan draft tampil, tanpa honeypot, coba kirim → "tidak dikirim", tidak
+  ada formulir tersimpan), `test-site-isolation` 2058/0.
+- System Reference **tidak** diubah; bagian terdampak bila owner mau: §21
+  *Signup forms and the approval queue* (butir "The form").
 
 ### Sesi 6 Des 2026 (permintaan owner) — kode QR formulir pendaftaran untuk resepsionis — PR #43
 
@@ -1753,6 +1915,8 @@ Dua hal yang sempat menjebak:
 | `XENDIT_SECRET_KEY`, `XENDIT_WEBHOOK_TOKEN` | belum aktif |
 | `RESEND_API_KEY` | email |
 | `BILLING_EMAIL_FROM` | pengirim email tagihan folio (opsional; perlu domain terverifikasi di Resend) |
+| `TELEGRAM_BOT_TOKEN` | token bot @cosystemcobot dari BotFather (**rahasia**, server saja); memverifikasi tombol "Hubungkan Telegram". Diset owner di Vercel (Production), 6 Des 2026 |
+| `TELEGRAM_BOT_USERNAME` | `cosystemcobot` (tanpa @); tanpa kedua env ini tombol tidak tampil, kolom ketik username tetap ada |
 | `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_HOLDER` | instruksi transfer |
 | `VIEWING_DEPOSIT_AMOUNT` | deposit kunjungan |
 | `TALLY_SIGNING_SECRET` | webhook formulir |

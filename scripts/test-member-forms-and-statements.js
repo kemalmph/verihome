@@ -26,6 +26,14 @@ const RUN = Date.now().toString(36);
 const res = [];
 const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : "  FAIL", what); };
 
+const fs = require("fs"), path = require("path"), crypto = require("crypto");
+// A login as the Telegram widget signs it (core.telegram.org/widgets/login),
+// with the bot token the local server was started with.
+const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
+  const check = Object.keys(user).sort().map((k) => `${k}=${user[k]}`).join("\n");
+  const secret = crypto.createHash("sha256").update(token).digest();
+  return { ...user, hash: crypto.createHmac("sha256", secret).update(check).digest("hex") };
+};
 (async () => {
   const db = new Client({ host: "127.0.0.1", port: 54322, user: "postgres", password: "postgres", database: "postgres" });
   await db.connect();
@@ -78,6 +86,21 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.getByLabel("Pertanyaan 2", { exact: true }).fill("Paket diminati");
     await p.getByLabel("Jenis pertanyaan 2").selectOption("select");
     await p.getByLabel("Pilihan pertanyaan 2").fill("Hot desk\nDedicated desk");
+    // The live preview: the unsaved draft as a visitor sees it, sending nothing.
+    const pv = p.locator("[data-form-preview]");
+    check(await pv.getByRole("heading", { name: `Daftar ${RUN}` }).count() === 1, "preview shows the unsaved title");
+    check(await pv.getByLabel(/Nomor KTP/).count() === 1 && await pv.getByLabel(/Paket diminati/).locator("option").count() === 3,
+      "preview shows the draft questions and the choice's options");
+    check(await pv.locator('input[name="website"]').count() === 0, "preview has no honeypot");
+    await pv.locator('input[name="name"]').fill("Coba Pratinjau");
+    await pv.locator('input[name="email"]').fill(`pv-${RUN}@test.invalid`);
+    await pv.locator('input[name="nickname"]').fill("Coba");
+    await pv.locator('input[name="birth_year"]').fill("1990");
+    await pv.getByLabel(/Nomor KTP/).fill("123");
+    await pv.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await pv.locator("[data-preview-sent]").waitFor({ timeout: 5000 }).catch(() => {});
+    check(await pv.locator("[data-preview-sent]").count() === 1, "trying the preview says nothing was sent");
+    check(Number((await one("select count(*) from site_member_forms where site_id=$1", [site.id])).count) === 0, "the preview saved no form");
     await p.getByRole("button", { name: "Simpan formulir" }).click();
     await p.waitForTimeout(1500);
     form = await one("select * from site_member_forms where site_id=$1", [site.id]);
@@ -92,6 +115,8 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check((await p.locator("[data-qr-url]").textContent()).endsWith(`/daftar/${form.public_token}`), "QR poster shows the form's public link");
     check(await p.locator("[data-qr] svg path").count() > 0, "QR poster draws the code");
     check(await p.locator("[data-qr-closed]").count() === 0, "an open form has no closed warning");
+    check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-powered-by] img").count() === 1,
+      "the poster carries Cosystem only as a small 'Powered by' credit");
     const png = await p.locator("[data-qr-png]").getAttribute("href");
     let decoded = null;
     try {
@@ -103,8 +128,30 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await ctx.close();
   }
 
-  const fill = async (p, { name, email, ktp, paket, phone }) => {
+  // Groups for the form's dropdown: one active, one archived (not offered),
+  // and another site's (refused if forced in).
+  const formGroup = await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [site.id, `Grup Form ${RUN}`]);
+  await db.query("insert into site_member_groups(site_id, name, status) values ($1,$2,'archived')", [site.id, `Grup Lama ${RUN}`]);
+  const otherGroup = await one("insert into site_member_groups(site_id, name) values ($1,$2) returning id", [other.id, `Grup Lain ${RUN}`]);
+  // A real photo, larger than it will be sent: the browser shrinks it.
+  const { PNG } = require("pngjs");
+  const big = new PNG({ width: 1600, height: 1200 });
+  for (let i = 0; i < big.data.length; i += 4) { big.data[i] = 240; big.data[i + 1] = 120; big.data[i + 2] = 40; big.data[i + 3] = 255; }
+  const photoFile = { name: "foto.png", mimeType: "image/png", buffer: PNG.sync.write(big) };
+
+  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, telegram, tgAuth, photo }) => {
     await p.locator('input[name="name"]').fill(name);
+    await p.locator('input[name="nickname"]').fill(nickname);
+    await p.locator('input[name="birth_year"]').fill(birth);
+    if (group) await p.locator('select[name="group_id"]').selectOption(group);
+    if (social) await p.locator('input[name="social_media"]').fill(social);
+    if (telegram !== undefined) await p.locator('input[name="telegram"]').fill(telegram);
+    if (tgAuth) {
+      // What Telegram's button calls after the person confirms.
+      await p.evaluate((u) => window.__cosystemTelegramAuth(u), tgAuth);
+      await p.locator("[data-telegram-connected]").waitFor({ timeout: 5000 });
+    }
+    if (photo) { await p.locator("[data-photo-input]").setInputFiles(photo); await p.locator("[data-photo-preview]").waitFor({ timeout: 8000 }); }
     await p.locator('input[name="email"]').fill(email);
     if (phone) await p.locator('input[name="phone"]').fill(phone);
     await p.locator('input[name="company_name"]').fill(`PT Baru ${RUN}`);
@@ -116,15 +163,34 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   const newEmail = `baru-${RUN}@test.invalid`;
   {
     const { ctx, p, status } = await open(null, `/daftar/${form.public_token}`);
+    check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-powered-by] img").count() === 1,
+      "the public form carries Cosystem only as a small 'Powered by' credit");
     check(status === 200 && /Daftar/.test(await p.textContent("h1")), "the form opens without logging in");
     check(/noindex/.test(await p.locator('meta[name="robots"]').getAttribute("content") ?? ""), "not indexed");
-    await fill(p, { name: `Sari ${RUN}`, email: newEmail, ktp: "3171234567890001", paket: "Dedicated desk", phone: "0812 3456 7890" });
+    check(await p.locator("[data-telegram-widget] script[data-telegram-login='cosystemcobot'][data-request-access='write']").count() === 1,
+      "the form loads Telegram's connect button for @cosystemcobot, asking leave to message");
+    const offered = await p.locator('select[name="group_id"] option').allTextContents();
+    check(offered.includes(`Grup Form ${RUN}`) && !offered.some((o) => o.includes("Grup Lama")) && !offered.some((o) => o.includes("Grup Lain")),
+      `the group dropdown offers this site's active groups only — ${offered.join(" | ")}`);
+    await fill(p, { name: `Sari ${RUN}`, email: newEmail, ktp: "3171234567890001", paket: "Dedicated desk", phone: "0812 3456 7890",
+      nickname: "Sari", birth: "1995", group: formGroup.id, social: "@sari.cowork (Instagram)", photo: photoFile,
+      tgAuth: tgSign({ id: 777000111, first_name: "Sari", username: "Sari_Cowork", auth_date: Math.floor(Date.now() / 1000) - 60 }) });
     await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
     const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
     check(!!app && app.status === "pending" && app.gender === "female" && app.company_name === `PT Baru ${RUN}`
       && app.answers.length === 2 && app.answers[0].label === "Nomor KTP" && app.answers[1].value === "Dedicated desk",
       "submitted: a pending application with standard data and labelled answers");
+    check(app && app.nickname === "Sari" && app.birth_year === 1995 && app.group_id === formGroup.id
+      && app.social_media === "@sari.cowork (Instagram)" && /^member-photos\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(app.photo_key ?? ""),
+      `nickname, birth year, group, social media and photo stored — ${app?.photo_key}`);
+    check(app?.telegram === "Sari_Cowork" && Number(app?.telegram_id) === 777000111,
+      `the Telegram button's verified login is stored: username and id (${app?.telegram}, ${app?.telegram_id})`);
+
+    const stored = app?.photo_key && fs.existsSync(path.join(process.cwd(), ".local-private", app.photo_key))
+      ? fs.readFileSync(path.join(process.cwd(), ".local-private", app.photo_key)) : null;
+    check(!!stored && stored[0] === 0xff && stored[1] === 0xd8 && stored.length < photoFile.buffer.length && stored.length < 900 * 1024,
+      `the photo was shrunk to JPEG in the browser (${photoFile.buffer.length} → ${stored?.length} bytes)`);
     check(!(await one("select 1 x from site_members sm join users u on u.id=sm.user_id where u.email=$1", [newEmail])),
       "…and no member yet: staff accept first");
     await ctx.close();
@@ -136,7 +202,35 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await again.p.waitForTimeout(1500);
     check(/sudah kami terima/.test(await again.p.textContent("main")), "a second submission with the same email is refused");
     // Required question missing: the server refuses even past the browser.
-    await again.p.evaluate(() => document.querySelectorAll("[required]").forEach((e) => e.removeAttribute("required")));
+    await again.p.evaluate(() => document.querySelectorAll("[required], [min], [max]").forEach((e) => { e.removeAttribute("required"); e.removeAttribute("min"); e.removeAttribute("max"); }));
+    for (const [what, patch, msg] of [
+      ["no nickname", { nickname: "" }, /Nama panggilan harus diisi/],
+      ["no birth year", { birth: "" }, /Tahun lahir harus diisi/],
+      ["a birth year in 1850", { birth: "1850" }, /Tahun lahir tidak valid/],
+      ["a birth year in the future", { birth: String(new Date().getFullYear() + 1) }, /Tahun lahir tidak valid/],
+      ["a Telegram username too short", { telegram: "@abc" }, /Username Telegram tidak valid/],
+      ["a Telegram username with a space", { telegram: "sari cowork" }, /Username Telegram tidak valid/],
+      ["a Telegram login signed with another token", { telegram: "", tgAuth: tgSign({ id: 5, username: "Palsu_Saja", auth_date: Math.floor(Date.now() / 1000) }, "123:not-our-bot") }, /Verifikasi Telegram gagal/],
+      ["a Telegram login two days old", { telegram: "", tgAuth: tgSign({ id: 6, username: "Lama_Sekali", auth_date: Math.floor(Date.now() / 1000) - 2 * 86400 }) }, /kedaluwarsa/],
+    ]) {
+      await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", ...patch });
+      await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+      await again.p.waitForTimeout(1200);
+      check(msg.test(await again.p.textContent("main")), `the server refuses ${what}`);
+      if (await again.p.locator("[data-telegram-connected]").count()) await again.p.getByRole("button", { name: "Lepas" }).click();
+    }
+    // Another site's group forced into the dropdown.
+    await again.p.evaluate((id) => { const o = document.createElement("option"); o.value = id; o.text = "x"; document.querySelector('select[name="group_id"]').append(o); }, otherGroup.id);
+    await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", group: otherGroup.id, telegram: "" });
+    await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await again.p.waitForTimeout(1200);
+    check(/Grup tidak dikenal/.test(await again.p.textContent("main")), "another site's group is refused");
+    await again.p.locator('select[name="group_id"]').selectOption("");
+    // Not an image: the browser refuses it before anything is sent.
+    await again.p.locator("[data-photo-input]").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("not an image at all") });
+    await again.p.waitForTimeout(800);
+    check(/Format foto tidak didukung/.test(await again.p.textContent("main")), "a file that is not an image is refused");
+    check(!(await one("select 1 x from site_member_applications where email=$1", [`cek-${RUN}@test.invalid`])), "…none of the refused attempts stored anything");
     await fill(again.p, { name: `Tanpa KTP ${RUN}`, email: `noktp-${RUN}@test.invalid`, ktp: "" });
     await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await again.p.waitForTimeout(1500);
@@ -155,7 +249,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   const existingSm = await one("insert into site_members(site_id, user_id) values ($1,$2) returning id", [site.id, existing.id]);
   for (const [n, e] of [[`Ada ${RUN}`, existing.email], [`Tolak ${RUN}`, `tolak-${RUN}@test.invalid`]]) {
     const { ctx, p } = await open(null, `/daftar/${form.public_token}`);
-    await fill(p, { name: n, email: e, ktp: "123" });
+    await fill(p, { name: n, email: e, ktp: "123", telegram: n.startsWith("Ada") ? "t.me/Ada_Typed" : undefined });
     await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
     await ctx.close();
@@ -164,13 +258,21 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   {
     const { ctx, p } = await open(fo, `/site/${slug}/members?tab=formulir`);
     check(/Formulir \(3 baru\)/.test(await p.getByRole("tab", { name: /Formulir/ }).textContent()), "the tab counts 3 waiting");
-    check(/Dedicated desk/.test(await p.locator(`[data-application="${newEmail}"]`).textContent()), "the queue shows the answers");
+    const q = await p.locator(`[data-application="${newEmail}"]`).textContent();
+    check(/Dedicated desk/.test(q), "the queue shows the answers");
+    check(/\(Sari\)/.test(q) && /1995/.test(q) && q.includes(`Grup Form ${RUN}`) && /@sari\.cowork/.test(q) && /@Sari_Cowork · terhubung & terverifikasi/.test(q), "…and nickname, birth year, group, social media and the verified Telegram");
+    const img = p.locator(`[data-application="${newEmail}"] [data-application-photo]`);
+    await img.waitFor({ timeout: 5000 }).catch(() => {});
+    check(await img.evaluate((e) => e.complete && e.naturalWidth > 0 && e.naturalWidth <= 800).catch(() => false), "…and the photo, at most 800 px wide");
     await p.locator(`[data-application="${newEmail}"]`).getByRole("button", { name: "Terima" }).click();
     await p.waitForTimeout(2500);
     const sm = await one("select sm.*, u.name, u.phone_whatsapp from site_members sm join users u on u.id=sm.user_id where sm.site_id=$1 and lower(u.email)=$2", [site.id, newEmail]);
     const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
     check(!!sm && sm.name === `Sari ${RUN}` && sm.gender === "female" && sm.company_name === `PT Baru ${RUN}` && sm.phone_whatsapp === "0812 3456 7890",
       "accepted: a new account and site member with the data they typed");
+    check(sm && sm.nickname === "Sari" && sm.birth_year === 1995 && sm.social_media === "@sari.cowork (Instagram)"
+      && sm.group_id === formGroup.id && sm.photo_key === app.photo_key && sm.telegram === "Sari_Cowork" && Number(sm.telegram_id) === 777000111,
+      "…with nickname, birth year, social media, Telegram, photo, and placed in the chosen group");
     check(app.status === "approved" && app.site_member_id === sm?.id && !!app.reviewed_at, "application approved and linked to the member");
 
     await p.locator(`[data-application="${existing.email}"]`).getByRole("button", { name: "Terima" }).click();
@@ -178,6 +280,8 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const n = await one("select count(*)::int n from site_members where site_id=$1 and user_id=$2", [site.id, existing.id]);
     const ea = await one("select site_member_id, status from site_member_applications where email=$1", [existing.email]);
     check(n.n === 1 && ea.site_member_id === existingSm.id && ea.status === "approved", "an existing member is linked, not added twice");
+    const et = await one("select telegram, telegram_id from site_members where id=$1", [existingSm.id]);
+    check(et.telegram === "Ada_Typed" && et.telegram_id === null, `a typed t.me link fills the blank as a bare, unverified username (${et.telegram})`);
 
     await p.locator(`[data-application="tolak-${RUN}@test.invalid"]`).getByRole("button", { name: "Tolak" }).click();
     await p.waitForTimeout(2000);
@@ -189,7 +293,37 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const prof = await open(fo, `/site/${slug}/members/${sm.id}`);
     const ans = await prof.p.locator("[data-form-answers]").textContent().catch(() => "");
     check(/Nomor KTP/.test(ans) && /3171234567890001/.test(ans), "the profile shows the form answers");
+    check(await prof.p.locator('input[name="nickname"]').inputValue() === "Sari"
+      && await prof.p.locator('input[name="birth_year"]').inputValue() === "1995", "the profile shows nickname and birth year");
+    check(await prof.p.locator("[data-telegram-link]").getAttribute("href") === "https://t.me/Sari_Cowork"
+      && await prof.p.locator("[data-telegram-verified]").count() === 1, "the profile links to the member's Telegram chat, marked verified");
+    check(await prof.p.locator("[data-member-photo] img").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false), "the profile shows the photo");
+    // Staff edit: birth year, and a new photo replaces the old.
+    await prof.p.getByRole("button", { name: "Edit info member" }).click();
+    await prof.p.locator('input[name="birth_year"]').fill("1996");
+    await prof.p.locator('[data-member-photo] input[type="file"]').setInputFiles(photoFile);
+    await prof.p.waitForTimeout(1000);
+    await prof.p.getByRole("button", { name: "Simpan perubahan" }).click();
+    await prof.p.waitForTimeout(2000);
+    const sm2 = await one("select birth_year, photo_key from site_members where id=$1", [sm.id]);
+    check(sm2.birth_year === 1996 && sm2.photo_key && sm2.photo_key !== sm.photo_key, "staff change the birth year and replace the photo");
+    check(fs.existsSync(path.join(process.cwd(), ".local-private", sm.photo_key)), "…the application keeps the photo it brought");
     await prof.ctx.close();
+
+    // The photo route: this site's staff yes; another site's staff and the public, not-found.
+    const route = (sitePart, q) => `/api/site/${sitePart}/member-photo?${q}`;
+    for (const [who, url, want, what] of [
+      [fo, route(slug, `member=${sm.id}`), 200, "this site's staff open the member's photo"],
+      [fo, route(slug, `application=${app.id}`), 200, "…and the applicant's"],
+      [outsider, route(slug, `member=${sm.id}`), 404, "another site's staff cannot, via this site"],
+      [outsider, route(`other-${RUN}`, `member=${sm.id}`), 404, "…nor via their own site"],
+      [null, route(slug, `member=${sm.id}`), 404, "the public cannot"],
+    ]) {
+      const c = await browser.newContext(); if (who) await c.addCookies(who.cookies);
+      const r2 = await c.request.get(`${BASE}${url}`, { maxRedirects: 0 });
+      check(r2.status() === want && (want !== 200 || /^image\//.test(r2.headers()["content-type"] ?? "")), `${what} (${r2.status()})`);
+      await c.close();
+    }
   }
 
   {

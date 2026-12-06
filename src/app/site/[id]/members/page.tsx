@@ -12,6 +12,7 @@ import { AddMemberForm, MemberTable } from "./MemberForms";
 import { NewGroupForm } from "./GroupForms";
 import { listApplications, listMemberForms } from "@/lib/actions/member-form-actions";
 import { ApplicationsPanel, FormsPanel } from "./SignupForms";
+import { telegramBotUsername } from "@/lib/telegram/login";
 
 export const dynamic = "force-dynamic";
 
@@ -140,7 +141,10 @@ export default async function MembersPage({ params, searchParams }: {
           <GroupsTab siteId={site.id} base={base} groups={groups} canEdit={can("site.members")} />
         ) : (
           <>
-            <FormsPanel siteId={site.id} forms={forms} canEdit={can("site.members")} />
+            <FormsPanel siteId={site.id} siteName={site.name}
+              groups={groups.filter((g) => g.status === "active").map((g) => ({ id: g.id, name: g.name })).sort((a, b) => a.name.localeCompare(b.name, "id"))}
+              telegramBot={telegramBotUsername()}
+              forms={forms} canEdit={can("site.members")} />
             <ApplicationsPanel siteId={site.id} siteSlug={site.slug} rows={applications} canEdit={can("site.members")} />
           </>
         )}
