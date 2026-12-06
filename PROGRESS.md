@@ -6,7 +6,7 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
-**PR #__PR__**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)") ·
+**PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)") ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
 di formulir pendaftaran publik, lembar cetak A4 + lampiran kontrak,
 direktori publik `/tempat` dengan filter putra/putri, pasutri, hewan —
@@ -58,7 +58,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 17, permintaan owner) — `/tempat` jadi `/search-site` — **PR #__PR__**
+### Sesi 6 Des 2026 (lanjutan 17, permintaan owner) — `/tempat` jadi `/search-site` — **PR #55**
 
 Branch `claude/funny-hamilton-u1nq2q` (dibuat ulang dari `main` setelah PR #54).
 
