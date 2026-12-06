@@ -7,6 +7,7 @@ import { compressPhoto } from "@/lib/client/compress-photo";
 import { TelegramConnect, type TelegramAuth } from "./TelegramConnect";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
+import { initials } from "@/lib/coworking/initials";
 
 function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
@@ -240,13 +241,27 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
         <img src={headerUrl} alt={`Foto ${siteName}`} className="w-full h-40 md:h-52 object-cover" data-site-header />
       )}
       <div className="p-6 md:p-8">
-      {logoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-        <img src={logoUrl} alt={`Logo ${siteName}`} className={`h-14 w-14 rounded-2xl object-contain bg-white border border-line mb-3 ${headerUrl ? "-mt-14 relative shadow-card" : ""}`} data-site-logo />
-      )}
-      <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-brand-ink">{siteName}</p>
-      <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-ink mt-1">{title}</h1>
-      {intro && <p className="text-sm text-ink-2 mt-2 whitespace-pre-line">{intro}</p>}
+      {/*
+        The site leads (owner, 6 Dec 2026): its logo in a circle, centred —
+        over the header photo's edge when there is one — then its name, large,
+        and the form's name a step smaller. Initials stand in for a missing logo.
+      */}
+      <div className="text-center" data-signup-head>
+        <div className={`mx-auto mb-3 w-20 h-20 rounded-full bg-white border-4 border-white shadow-card overflow-hidden flex items-center justify-center ${headerUrl ? "-mt-16 relative" : ""}`}>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+            <img src={logoUrl} alt={`Logo ${siteName}`} className="w-full h-full object-contain p-1" data-site-logo />
+          ) : (
+            <span aria-hidden data-site-logo-placeholder
+              className="w-full h-full rounded-full bg-brand text-white text-2xl font-extrabold tracking-[-0.04em] flex items-center justify-center">
+              {initials(siteName)}
+            </span>
+          )}
+        </div>
+        <p className="text-[26px] md:text-[30px] leading-[1.1] font-extrabold tracking-[-0.035em] text-ink" data-site-name>{siteName}</p>
+        <h1 className="text-lg font-bold tracking-[-0.02em] text-ink-2 mt-1">{title}</h1>
+      </div>
+      {intro && <p className="text-sm text-ink-2 mt-3 whitespace-pre-line text-center">{intro}</p>}
       {open ? (
         <SignupForm token={token} fields={fields} siteName={siteName} groups={groups} telegramBot={telegramBot} preview={preview} />
       ) : (

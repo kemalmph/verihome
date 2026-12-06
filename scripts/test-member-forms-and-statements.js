@@ -123,6 +123,8 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     await p.waitForURL(/\/formulir\/[0-9a-f-]+\/qr$/);
     check((await p.locator("[data-qr-url]").textContent()).endsWith(`/daftar/${form.public_token}`), "QR poster shows the form's public link");
     check(await p.locator("[data-qr] svg path").count() > 0, "QR poster draws the code");
+    check(await p.locator("[data-qr-logo]").count() === 1 && (await p.locator("[data-site-name]").innerText()).trim() === `Forms ${RUN}`,
+      "QR poster leads with the site's logo (or initials), centred, and its name large");
     check(await p.locator("[data-qr-closed]").count() === 0, "an open form has no closed warning");
     check(await p.locator('img[alt="cosystem."]').count() === 1 && await p.locator("[data-powered-by] img").count() === 1,
       "the poster carries Cosystem only as a small 'Powered by' credit");
@@ -702,6 +704,14 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(await pubf.p.locator("img[data-site-logo]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false)
       && await pubf.p.locator("img[data-site-header]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false),
       "the public signup form shows the site's logo and header");
+    {
+      // The logo centred over the header's edge, then the site's name, large (owner, 6 Dec 2026).
+      const card = await pubf.p.locator("[data-signup-head]").boundingBox();
+      const logo = await pubf.p.locator("[data-signup-head] img[data-site-logo]").boundingBox();
+      check(card && logo && Math.abs((logo.x + logo.width / 2) - (card.x + card.width / 2)) < 4
+        && (await pubf.p.locator("[data-site-name]").innerText()).trim() === `Forms ${RUN}`,
+        "the public form centres the logo and shows the site's name large");
+    }
     await pubf.ctx.close();
 
     // Who may: the front desk cannot change images; another site's ids are not-found.

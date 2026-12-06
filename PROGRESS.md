@@ -5,7 +5,8 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (email, akun media sosial dan kontak di
-Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, migration
+Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya; logo
+di tengah + nama site besar di formulir publik dan poster QR — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, migration
 `20261210090000` **belum di produksi**, lihat "Sesi 6 Des 2026 (lanjutan 11)")
 · sebelumnya (Detail site pindah ke Dashboard, tempat
 denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **PR #48**,
@@ -62,6 +63,15 @@ Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #48).
   tetap logo di tengah. Di ponsel nama turun ke bawah logo. Tes
   member-forms: cek posisi logo dan judul (1280 px). §21 *The site menu*
   (baris Dashboard, paragraf banner) perlu disesuaikan.
+- **Formulir pendaftaran publik & poster QR** (permintaan susulan owner):
+  logo site (bulat; inisial bila belum ada) **di tengah** — di formulir
+  menumpang tepi bawah foto header; nama site jadi besar (formulir 26–30 px,
+  poster 44 px); nama formulir sedikit lebih kecil (formulir `text-lg`;
+  poster: "Daftar jadi member" 40→28 px, judul formulir `text-base`). Poster:
+  logo 24×24 (Tailwind), padding `py-12`; dicek dengan render statis +
+  CSS hasil build: tetap **satu halaman A4** (~3,5 cm sisa). `initials()`
+  dipindah ke `src/lib/coworking/initials.ts` (dipakai banner, formulir,
+  poster). Tes member-forms: logo & nama site di poster dan formulir publik.
 
 ### Sesi 6 Des 2026 (lanjutan 10, permintaan owner) — Detail site di Dashboard, denah di Facilities — **PR #48**
 

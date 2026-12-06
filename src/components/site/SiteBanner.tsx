@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { SiteBrand } from "@/lib/actions/site-photo-actions";
+import { initials } from "@/lib/coworking/initials";
 
 /**
  * The top of every site page (owner, 6 Dec 2026): the site's header photo
@@ -77,10 +78,4 @@ export function SiteBanner({ siteId, name, brand, size = "page", addHref, missin
       )}
     </section>
   );
-}
-
-/** Two letters for a site without a logo: "Co&co Bandung" → "CB". */
-export function initials(name: string) {
-  const words = name.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
-  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : words[0]?.[1] ?? "")).toUpperCase() || "·";
 }
