@@ -6,8 +6,10 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (email, akun media sosial dan kontak di
 Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya; logo
-di tengah + nama site besar di formulir publik dan poster QR — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, migration
-`20261210090000` **belum di produksi**, lihat "Sesi 6 Des 2026 (lanjutan 11)")
+di tengah + nama site besar di formulir publik dan poster QR — branch
+`claude/zen-hypatia-sjdjdc`, **PR #49**, migration `20261210090000` di
+produksi sebagai versi `20261206084620`, lihat "Sesi 6 Des 2026 (lanjutan
+11)"; System Reference versi 51)
 · sebelumnya (Detail site pindah ke Dashboard, tempat
 denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **PR #48**,
 lihat "Sesi 6 Des 2026 (lanjutan 10)"; tanpa migration; System Reference versi 50) · sebelumnya (banner site — foto header + logo bulat di
@@ -36,7 +38,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 11, permintaan owner) — email, media sosial, kontak di Detail Site — **belum ada PR**
+### Sesi 6 Des 2026 (lanjutan 11, permintaan owner) — email, media sosial, kontak di Detail Site; logo — **PR #49**
 
 Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #48).
 
@@ -50,13 +52,20 @@ Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #48).
   panjang teks; `getSite` membaca ketiganya.
 - Tes: `test-coworking-admin` mengisi ketiganya lewat form, membaca balik dari
   DB, cek tampilan, dan bahwa DB menolak email tanpa format.
-- **Belum**: migration **belum diuji lokal** (Docker tidak tersedia di session
-  ini) dan **belum diterapkan ke produksi**. **Wajib diterapkan sebelum
-  merge** — `getSite` memilih kolom baru, jadi kode ini tanpa migration
-  membuat Dashboard/Facilities gagal. `tsc`, `eslint`, `next build`,
-  `check-migration-completeness` lulus; tes browser belum dijalankan.
-- System Reference: §2 (kolom `sites`) dan §21 (paragraf detail site) perlu
-  disesuaikan — belum diubah.
+- Migration **diterapkan ke produksi sebelum merge** lewat MCP
+  `apply_migration`, tercatat sebagai versi **`20261206084620`**
+  (`getSite` memilih kolom baru — kode tanpa migration akan membuat
+  Dashboard/Facilities gagal). Diverifikasi: 3 kolom nullable, 3 CHECK,
+  belum ada data, RLS `sites` tetap on tanpa policy; grant `anon`/
+  `authenticated` sama dengan kolom `sites` lain (bawaan Supabase, tak
+  menjangkau baris karena RLS). Pola email dites di Postgres produksi.
+  **Tidak diuji lokal** (Docker tidak tersedia). `tsc`, `eslint`,
+  `next build`, `check-migration-completeness` lulus; tes browser belum
+  dijalankan.
+- **PR #49** dibuat dan di-merge atas permintaan owner. System Reference
+  diperbarui atas permintaan owner → **versi 51**: masthead/footer (baris
+  skema), §2 (kolom `sites`), §21 (*The site menu*: Dashboard dan paragraf
+  banner; detail site; *Signup forms*: logo di formulir dan poster), footer.
 - **Dashboard saja** (permintaan susulan owner): logo di tepi **kiri-bawah**
   cover dan nama site (+ alamat) di sebelah kanannya — `SiteBanner
   size="dashboard"` menerima `children` (`data-site-cover-title`). Panel lain
