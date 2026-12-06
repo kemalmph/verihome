@@ -11,6 +11,8 @@ import { listMemberGroups } from "@/lib/actions/member-group-actions";
 import { memberApplications } from "@/lib/actions/member-form-actions";
 import { MEMBERSHIP_STATUS_LABEL } from "@/lib/coworking/taxonomy";
 import { EditMemberForm, MembershipControls, NewMembershipForm, StatusChip } from "../MemberForms";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +57,9 @@ export default async function SiteMemberPage({ params, searchParams }: {
           <span className="mx-2">/</span>
           <span className="text-ink-2">{member.name ?? member.email}</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-6 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold text-ink">{member.name ?? member.email}</h1>

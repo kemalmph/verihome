@@ -6,6 +6,8 @@ import { listSiteStaff } from "@/lib/actions/site-staff-actions";
 import { SITE_ROLE_LABELS } from "@/lib/auth/site-permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { InviteForm, RevokeInviteButton, RevokeRoleButton } from "./StaffForms";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,9 @@ export default async function SiteStaffPage({ params }: { params: Promise<{ id: 
           <span className="mx-2">/</span>
           <span className="text-ink-2">Staf</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Staf site</h1>

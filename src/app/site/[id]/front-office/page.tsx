@@ -15,6 +15,8 @@ import { listSiteSales } from "@/lib/actions/site-sale-actions";
 import { NewSaleForm, SaleControls } from "./SaleForms";
 import { listBundles } from "@/lib/actions/bundle-actions";
 import { toBookingBundle } from "@/lib/coworking/bundle-cost";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -101,6 +103,9 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
           <span className="mx-2">/</span>
           <span className="text-ink-2">Front office</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>

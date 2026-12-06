@@ -14,6 +14,8 @@ import {
   AddToGroupPanel, EditGroupForm, GroupMembersPanel, GroupMembershipsPanel,
   type GroupMemberLine, type GroupMembershipLine,
 } from "../../GroupForms";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +88,9 @@ export default async function MemberGroupPage({ params }: {
           <span className="mx-2">/</span>
           <span className="text-ink-2">{group.name}</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-6 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold text-ink">{group.name}</h1>

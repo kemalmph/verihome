@@ -67,6 +67,17 @@ export async function listSitePhotos(siteId: string): Promise<SitePhotos> {
   return { logo: tag(site?.logo_key), header: tag(site?.header_key), hero: tag(site?.hero_key), photos: (photos ?? []) as SitePhotoRow[] };
 }
 
+export type SiteBrand = Pick<SitePhotos, "logo" | "header" | "hero">;
+
+/** Just the logo, header and hero tags, for the banner at the top of every site page. */
+export async function getSiteBrand(siteId: string): Promise<SiteBrand> {
+  await requireSiteAccess(siteId, "site.view");
+  const { data: site } = await createAdminClient().from("sites")
+    .select("logo_key, header_key, hero_key").eq("id", siteId).maybeSingle();
+  const tag = (k: string | null | undefined) => (k ? k.slice(-12, -4) : null);
+  return { logo: tag(site?.logo_key), header: tag(site?.header_key), hero: tag(site?.hero_key) };
+}
+
 function refresh(siteId: string) {
   revalidatePath(`/site/${siteId}`, "layout");
 }

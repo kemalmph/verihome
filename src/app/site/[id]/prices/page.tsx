@@ -15,6 +15,8 @@ import { listBundles, type BundleRow } from "@/lib/actions/bundle-actions";
 import { NewBundleForm, BundleStatusButton, CostBreakdown } from "./BundleForms";
 import { bundleCostLines } from "@/lib/coworking/bundle-cost";
 import { getAmenityAssignments } from "@/lib/actions/amenity-actions";
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +65,9 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
           <span className="mx-2">/</span>
           <span className="text-ink-2">Prices</span>
         </nav>
+
+        {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
+        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
 
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Prices</h1>
