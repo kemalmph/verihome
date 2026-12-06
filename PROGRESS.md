@@ -8,7 +8,7 @@ Terakhir diperbarui: 2026-12-06 ("Aturan rumah" jadi "Peraturan"; peraturan
 di formulir pendaftaran publik, lembar cetak A4 + lampiran kontrak,
 direktori publik `/tempat` dengan filter putra/putri, pasutri, hewan —
 branch `claude/funny-hamilton-u1nq2q`, **PR #54**, migration
-`20261214090000` — **belum di produksi, menunggu persetujuan owner**; lihat
+`20261214090000` di produksi sebagai versi `20261206152507`; lihat
 "Sesi 6 Des 2026 (lanjutan 16)") · sebelumnya (aturan rumah / house rules per site —
 branch `claude/funny-hamilton-u1nq2q`, **PR #53**, migration
 `20261213090000` di produksi sebagai versi `20261206143931`, lihat "Sesi
@@ -95,6 +95,10 @@ Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #53).
   Detail site (`site.settings`). Semua site lama tetap tidak tampil. Tanpa
   perubahan grant; `/tempat` membaca di server dengan service role dan hanya
   kolom yang ditampilkan.
+- Produksi (owner: "Merge"): diterapkan lewat MCP `apply_migration` sebagai
+  versi **`20261206152507`**. Sebelum: kolom belum ada, versi terakhir
+  `20261206143931`. Sesudah: boolean NOT NULL default false, 0 site tampil;
+  RLS `sites` tetap on tanpa policy anon.
 - Test: `scripts/test-house-rules-public.js` baru (40 cek: `/daftar` id/en,
   lembar cetak + lampiran, 404 reservasi site lain, filter direktori, route
   gambar menolak site tersembunyi/tutup, toggle opt-in);
