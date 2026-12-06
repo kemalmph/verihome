@@ -82,9 +82,12 @@ Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #52).
   (`HouseRulesPanel.tsx`) — tampilan baca untuk semua yang bisa melihat
   dashboard; Ubah dan "Aturan milik site" untuk site.settings. Yang
   ditawarkan = kelompoknya + `all` + milik site + yang sudah dicentang.
-- Tes: `scripts/test-house-rules.js` baru (browser + DB);
+- Tes: `scripts/test-house-rules.js` baru (browser + DB) — **47/47**
+  (nilai CHECK baru dibuktikan dengan menulis baris, §19.9);
   `test-site-isolation.js` + 8 aksi lintas-site, 5 baris matriks, 2 tabel di
-  snapshot B.
+  snapshot B — **2400/2400**; `test-amenity-types` 34/34;
+  `check-migration-completeness` OK. Migration diuji dengan
+  `npx supabase migration up --local` di atas skema yang sudah ada.
 - **Belum dibangun (usulan):** tampil di formulir pendaftaran publik
   (`/daftar/...`) dan di kontrak/cetak; filter publik putra/putri/hewan.
 
