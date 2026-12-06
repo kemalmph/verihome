@@ -408,10 +408,16 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
       <Field label="Akun media sosial">
         <input name="social_media" defaultValue={member.social_media ?? ""} maxLength={200} disabled={ro} className={inputCls} />
       </Field>
-      <Field label="Akun Telegram" hint="Username, mis. @namaanda">
+      <Field label="Akun Telegram" hint={member.telegram_verified
+        ? "Dihubungkan member lewat Telegram. Mengganti username memutus koneksi itu."
+        : "Username, mis. @namaanda"}>
         <div className="flex items-center gap-2">
           <input name="telegram" defaultValue={member.telegram ? `@${member.telegram}` : ""} maxLength={100}
             autoCapitalize="none" spellCheck={false} disabled={ro} className={inputCls} />
+          {member.telegram_verified && (
+            <span title="Dihubungkan member lewat tombol Telegram" data-telegram-verified
+              className="shrink-0 text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-1 font-semibold">Terverifikasi</span>
+          )}
           {ro && member.telegram && (
             <a href={`https://t.me/${member.telegram}`} target="_blank" rel="noreferrer" className={`${smallBtn} shrink-0`} data-telegram-link>
               Chat

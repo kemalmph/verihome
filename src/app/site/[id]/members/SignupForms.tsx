@@ -51,8 +51,9 @@ const previewFields = (fields: Draft[]): FormField[] => fields.map((f, i) => ({
   options: f.type === "select" ? [...new Set(f.optionsText.split("\n").map((o) => o.trim()).filter(Boolean))] : undefined,
 }));
 
-function FormBuilder({ siteId, siteName, groups, form, onDone }: {
-  siteId: string; siteName: string; groups: { id: string; name: string }[]; form?: MemberFormRow; onDone: (msg: string) => void;
+function FormBuilder({ siteId, siteName, groups, telegramBot, form, onDone }: {
+  siteId: string; siteName: string; groups: { id: string; name: string }[]; telegramBot: string | null;
+  form?: MemberFormRow; onDone: (msg: string) => void;
 }) {
   const [fields, setFields] = useState<Draft[]>((form?.fields ?? []).map(toDraft));
   const [title, setTitle] = useState(form?.title ?? "Pendaftaran member");
@@ -162,7 +163,7 @@ function FormBuilder({ siteId, siteName, groups, form, onDone }: {
       </div>
       <p className="text-xs text-ink-3 mb-3 px-1">Begini formulir ini terlihat oleh calon member. Bisa dicoba diisi; tidak ada yang terkirim.</p>
       <SignupCard token="" siteName={siteName} title={title.trim() || "(tanpa judul)"} intro={intro.trim() || null}
-        fields={previewFields(fields)} groups={groups} open={status === "open"} preview />
+        fields={previewFields(fields)} groups={groups} telegramBot={telegramBot} open={status === "open"} preview />
     </aside>
     </div>
   );
@@ -170,8 +171,9 @@ function FormBuilder({ siteId, siteName, groups, form, onDone }: {
 
 // ─── Forms list ─────────────────────────────────────────────────────────────
 
-export function FormsPanel({ siteId, siteName, groups, forms, canEdit }: {
-  siteId: string; siteName: string; groups: { id: string; name: string }[]; forms: MemberFormRow[]; canEdit: boolean;
+export function FormsPanel({ siteId, siteName, groups, telegramBot = null, forms, canEdit }: {
+  siteId: string; siteName: string; groups: { id: string; name: string }[]; telegramBot?: string | null;
+  forms: MemberFormRow[]; canEdit: boolean;
 }) {
   const router = useRouter();
   const origin = useOrigin();
@@ -186,9 +188,9 @@ export function FormsPanel({ siteId, siteName, groups, forms, canEdit }: {
     try { await navigator.clipboard.writeText(link(f)); setCopied(f.id); setTimeout(() => setCopied(""), 2000); } catch { /* shown in the field */ }
   }
 
-  if (editing === "new") return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} onDone={done} /></div>;
+  if (editing === "new") return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} telegramBot={telegramBot} onDone={done} /></div>;
   const current = forms.find((f) => f.id === editing);
-  if (current) return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} form={current} onDone={done} /></div>;
+  if (current) return <div className="mb-6"><FormBuilder siteId={siteId} siteName={siteName} groups={groups} telegramBot={telegramBot} form={current} onDone={done} /></div>;
 
   return (
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6" data-panel="member-forms">
@@ -291,7 +293,9 @@ export function ApplicationsPanel({ siteId, siteSlug, rows, canEdit }: {
                       ["Perusahaan", r.company_name], ["Profesi", r.profession],
                       ["Jenis kelamin", r.gender ? GENDER[r.gender] : null],
                       ["Media sosial", r.social_media],
-                      ["Telegram", r.telegram ? `@${r.telegram}` : null],
+                      ["Telegram", r.telegram_verified
+                        ? `${r.telegram ? `@${r.telegram}` : "Akun tanpa username"} · terhubung & terverifikasi`
+                        : r.telegram ? `@${r.telegram}` : null],
                       ...r.answers.map((a) => [a.label, a.value] as const),
                     ] as const).filter(([, v]) => v).map(([k, v], i) => (
                       <div key={i} className="min-w-0">

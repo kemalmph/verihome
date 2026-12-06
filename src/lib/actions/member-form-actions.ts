@@ -8,6 +8,7 @@ import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { findOrCreateMemberUser } from "@/lib/coworking/member-user";
 import { parseBirthYear, parseFields, parseTelegram, readAnswers, type Answer, type FormField } from "@/lib/coworking/member-forms";
 import { discardPhoto, readPhoto, storePhoto } from "@/lib/coworking/member-photos";
+import { verifyTelegramLogin } from "@/lib/telegram/login";
 
 /**
  * Member signup forms (20261207090000, owner 5 Dec 2026).
@@ -61,6 +62,8 @@ export interface ApplicationRow {
   group_name: string | null;
   social_media: string | null;
   telegram: string | null;
+  /** Connected through the Telegram button: the id was checked with the bot token. */
+  telegram_verified: boolean;
   /** A photo was sent; it is read through the member-photo route. */
   has_photo: boolean;
   answers: Answer[];
@@ -87,16 +90,16 @@ export async function listMemberForms(siteId: string): Promise<MemberFormRow[]> 
   }));
 }
 
-const APP_COLS = "id, form_id, name, email, phone, company_name, gender, profession, nickname, birth_year, group_id, social_media, telegram, photo_key, answers, status, site_member_id, review_note, reviewed_at, created_at, site_member_forms(title), site_member_groups(name)";
+const APP_COLS = "id, form_id, name, email, phone, company_name, gender, profession, nickname, birth_year, group_id, social_media, telegram, telegram_id, photo_key, answers, status, site_member_id, review_note, reviewed_at, created_at, site_member_forms(title), site_member_groups(name)";
 function appRow(a: Record<string, unknown>): ApplicationRow {
   const one = <T,>(v: unknown) => (Array.isArray(v) ? v[0] : v) as T | null;
   const f = one<{ title: string }>(a.site_member_forms);
   const g = one<{ name: string }>(a.site_member_groups);
-  const { photo_key, site_member_forms: _f, site_member_groups: _g, ...rest } = a;
+  const { photo_key, telegram_id, site_member_forms: _f, site_member_groups: _g, ...rest } = a;
   void _f; void _g;
   return {
     ...(rest as unknown as ApplicationRow), answers: (a.answers ?? []) as Answer[], form_title: f?.title ?? "Formulir",
-    group_name: g?.name ?? null, has_photo: !!photo_key,
+    group_name: g?.name ?? null, has_photo: !!photo_key, telegram_verified: !!telegram_id,
   };
 }
 
@@ -183,7 +186,7 @@ export async function approveApplication(siteId: string, applicationId: string) 
     if ("error" in who) return { error: who.error };
 
     const { data: existing } = await admin.from("site_members")
-      .select("id, company_name, gender, profession, nickname, birth_year, social_media, telegram, photo_key, group_id")
+      .select("id, company_name, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, group_id")
       .eq("site_id", siteId).eq("user_id", who.userId).maybeSingle();
     // The group they chose, if it still takes members (FK keeps it on this site).
     let groupId: string | null = null;
@@ -198,16 +201,20 @@ export async function approveApplication(siteId: string, applicationId: string) 
       memberId = existing.id as string;
       already = true;
       const patch: Record<string, string | number> = {};
-      for (const k of ["company_name", "gender", "profession", "nickname", "birth_year", "social_media", "telegram", "photo_key"] as const) {
+      for (const k of ["company_name", "gender", "profession", "nickname", "birth_year", "social_media", "photo_key"] as const) {
         if (!existing[k] && app[k]) patch[k] = app[k];
       }
+      // Telegram: username and verified id travel together. A verified
+      // connection replaces a typed username; nothing replaces a verified one.
+      if (!existing.telegram_id && app.telegram_id) { patch.telegram_id = app.telegram_id; patch.telegram = app.telegram; }
+      else if (!existing.telegram_id && !existing.telegram && app.telegram) patch.telegram = app.telegram;
       if (!existing.group_id && groupId) patch.group_id = groupId;
       if (Object.keys(patch).length) await admin.from("site_members").update(patch).eq("id", memberId);
     } else {
       const { data: sm, error } = await admin.from("site_members").insert({
         site_id: siteId, user_id: who.userId,
         company_name: app.company_name, gender: app.gender, profession: app.profession,
-        nickname: app.nickname, birth_year: app.birth_year, social_media: app.social_media, telegram: app.telegram,
+        nickname: app.nickname, birth_year: app.birth_year, social_media: app.social_media, telegram: app.telegram, telegram_id: app.telegram_id,
         photo_key: app.photo_key, group_id: groupId,
         joined_on: jakartaToday(), added_by: access.actor.userId,
         notes: "Mendaftar lewat formulir.",
@@ -323,8 +330,20 @@ export async function submitMemberApplication(token: string, fd: FormData) {
     const groups = await signupGroups(form.site_id as string);
     if (!groups.some((x) => x.id === groupId)) return { error: "Grup tidak dikenal. Pilih dari daftar." };
   }
-  const telegram = parseTelegram(txt(fd, "telegram", 100));
-  if (telegram && typeof telegram === "object") return { error: telegram.error };
+  // Telegram: a connection from the button (checked here with the bot
+  // token) wins over a typed username.
+  let telegram: string | null = null;
+  let telegramId: number | null = null;
+  const tgAuth = txt(fd, "telegram_auth", 4000);
+  if (tgAuth) {
+    const v = verifyTelegramLogin(tgAuth);
+    if ("error" in v) return { error: v.error };
+    telegram = v.username; telegramId = v.id;
+  } else {
+    const typed = parseTelegram(txt(fd, "telegram", 100));
+    if (typed && typeof typed === "object") return { error: typed.error };
+    telegram = typed;
+  }
   const photo = await readPhoto(fd.get("photo"));
   if (photo && "error" in photo) return { error: photo.error };
   const read = readAnswers((form.fields ?? []) as FormField[], (k) => (fd.get(k) as string | null) ?? null);
@@ -346,7 +365,7 @@ export async function submitMemberApplication(token: string, fd: FormData) {
     site_id: form.site_id, form_id: form.id,
     name, email, phone,
     company_name: txt(fd, "company_name", 200), gender, profession: txt(fd, "profession", 200),
-    nickname, birth_year: by, group_id: groupId, social_media: txt(fd, "social_media", 200), telegram, photo_key: photoKey,
+    nickname, birth_year: by, group_id: groupId, social_media: txt(fd, "social_media", 200), telegram, telegram_id: telegramId, photo_key: photoKey,
     answers: read.answers,
   });
   if (error) {

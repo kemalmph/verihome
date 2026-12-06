@@ -19,6 +19,43 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 6 Des 2026 (lanjutan 6, permintaan owner) — tombol "Hubungkan Telegram"
+
+Owner membuat bot **@cosystemcobot**; sesuai panduan di session, owner sudah
+`/setdomain www.cosystem.co` di BotFather dan menyimpan `TELEGRAM_BOT_TOKEN`
+dan `TELEGRAM_BOT_USERNAME` di Vercel (nilai token tidak pernah lewat chat).
+
+- Kolom `telegram_id bigint` (CHECK > 0) di `site_members` dan
+  `site_member_applications`, masuk migration `20261208090000` yang sama
+  (masih belum di produksi; diuji ulang dari nol, di-rollback).
+- `src/lib/telegram/login.ts`: `verifyTelegramLogin` — HMAC-SHA-256 dengan
+  kunci SHA-256(token bot) atas data_check_string (field terurut kecuali
+  `hash`), `timingSafeEqual`, `auth_date` maks 24 jam (orang bisa lama mengisi
+  formulir) dan tidak di masa depan > 5 menit. `telegramBotUsername()` null
+  bila salah satu env kosong → tombol tidak dirender.
+- `src/components/member-forms/TelegramConnect.tsx`: memuat
+  `telegram.org/js/telegram-widget.js?22` (`data-request-access=write`, supaya
+  bot boleh mengirim pesan ke member nanti); callback global
+  `__cosystemTelegramAuth`. Setelah terhubung: lencana "Terhubung: @nama" +
+  Lepas; payload dikirim di hidden field `telegram_auth` dan **diverifikasi
+  ulang di server** saat formulir dikirim. Kolom ketik username tetap ada
+  bila belum terhubung. Jebakan yang ditemukan: React memakai ulang `<div>`
+  yang sama untuk dua keadaan sehingga cleanup widget mengosongkan lencana —
+  diperbaiki dengan `key` berbeda.
+- Terima: id + username terverifikasi ikut ke member; koneksi terverifikasi
+  menggantikan username ketikan, tidak sebaliknya. Profil: lencana
+  "Terverifikasi"; staf mengganti username → `telegram_id` dikosongkan.
+- Hanya berfungsi di `www.cosystem.co` (domain bot). Di lokal/preview script
+  Telegram tidak tampil atau menulis "bot domain invalid"; uji lokal
+  memanggil callback dengan payload yang ditandatangani token uji
+  (`TELEGRAM_BOT_TOKEN` palsu di env lokal).
+- Tes `test-member-forms-and-statements` 93/0 (+4: script widget untuk
+  @cosystemcobot dengan izin kirim, login terverifikasi tersimpan, tanda
+  tangan token lain ditolak, login 2 hari ditolak), `test-site-isolation`
+  2068/0, `test-members-ui` 63/0.
+- Belum: kirim tagihan/pengingat lewat bot (ID sudah tersimpan); member yang
+  sudah ada menghubungkan Telegram dari halaman akunnya sendiri.
+
 ### Sesi 6 Des 2026 (lanjutan 5, permintaan owner) — akun Telegram di data dasar
 
 Permintaan owner: akun Telegram, atau tombol konek ke akun Telegram, di data
@@ -1867,6 +1904,8 @@ Dua hal yang sempat menjebak:
 | `XENDIT_SECRET_KEY`, `XENDIT_WEBHOOK_TOKEN` | belum aktif |
 | `RESEND_API_KEY` | email |
 | `BILLING_EMAIL_FROM` | pengirim email tagihan folio (opsional; perlu domain terverifikasi di Resend) |
+| `TELEGRAM_BOT_TOKEN` | token bot @cosystemcobot dari BotFather (**rahasia**, server saja); memverifikasi tombol "Hubungkan Telegram". Diset owner di Vercel (Production), 6 Des 2026 |
+| `TELEGRAM_BOT_USERNAME` | `cosystemcobot` (tanpa @); tanpa kedua env ini tombol tidak tampil, kolom ketik username tetap ada |
 | `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_HOLDER` | instruksi transfer |
 | `VIEWING_DEPOSIT_AMOUNT` | deposit kunjungan |
 | `TALLY_SIGNING_SECRET` | webhook formulir |

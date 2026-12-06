@@ -26,7 +26,14 @@ const RUN = Date.now().toString(36);
 const res = [];
 const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : "  FAIL", what); };
 
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), crypto = require("crypto");
+// A login as the Telegram widget signs it (core.telegram.org/widgets/login),
+// with the bot token the local server was started with.
+const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
+  const check = Object.keys(user).sort().map((k) => `${k}=${user[k]}`).join("\n");
+  const secret = crypto.createHash("sha256").update(token).digest();
+  return { ...user, hash: crypto.createHmac("sha256", secret).update(check).digest("hex") };
+};
 (async () => {
   const db = new Client({ host: "127.0.0.1", port: 54322, user: "postgres", password: "postgres", database: "postgres" });
   await db.connect();
@@ -132,13 +139,18 @@ const fs = require("fs"), path = require("path");
   for (let i = 0; i < big.data.length; i += 4) { big.data[i] = 240; big.data[i + 1] = 120; big.data[i + 2] = 40; big.data[i + 3] = 255; }
   const photoFile = { name: "foto.png", mimeType: "image/png", buffer: PNG.sync.write(big) };
 
-  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, telegram, photo }) => {
+  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, telegram, tgAuth, photo }) => {
     await p.locator('input[name="name"]').fill(name);
     await p.locator('input[name="nickname"]').fill(nickname);
     await p.locator('input[name="birth_year"]').fill(birth);
     if (group) await p.locator('select[name="group_id"]').selectOption(group);
     if (social) await p.locator('input[name="social_media"]').fill(social);
     if (telegram !== undefined) await p.locator('input[name="telegram"]').fill(telegram);
+    if (tgAuth) {
+      // What Telegram's button calls after the person confirms.
+      await p.evaluate((u) => window.__cosystemTelegramAuth(u), tgAuth);
+      await p.locator("[data-telegram-connected]").waitFor({ timeout: 5000 });
+    }
     if (photo) { await p.locator("[data-photo-input]").setInputFiles(photo); await p.locator("[data-photo-preview]").waitFor({ timeout: 8000 }); }
     await p.locator('input[name="email"]').fill(email);
     if (phone) await p.locator('input[name="phone"]').fill(phone);
@@ -155,11 +167,14 @@ const fs = require("fs"), path = require("path");
       "the public form carries Cosystem only as a small 'Powered by' credit");
     check(status === 200 && /Daftar/.test(await p.textContent("h1")), "the form opens without logging in");
     check(/noindex/.test(await p.locator('meta[name="robots"]').getAttribute("content") ?? ""), "not indexed");
+    check(await p.locator("[data-telegram-widget] script[data-telegram-login='cosystemcobot'][data-request-access='write']").count() === 1,
+      "the form loads Telegram's connect button for @cosystemcobot, asking leave to message");
     const offered = await p.locator('select[name="group_id"] option').allTextContents();
     check(offered.includes(`Grup Form ${RUN}`) && !offered.some((o) => o.includes("Grup Lama")) && !offered.some((o) => o.includes("Grup Lain")),
       `the group dropdown offers this site's active groups only — ${offered.join(" | ")}`);
     await fill(p, { name: `Sari ${RUN}`, email: newEmail, ktp: "3171234567890001", paket: "Dedicated desk", phone: "0812 3456 7890",
-      nickname: "Sari", birth: "1995", group: formGroup.id, social: "@sari.cowork (Instagram)", telegram: "https://t.me/Sari_Cowork", photo: photoFile });
+      nickname: "Sari", birth: "1995", group: formGroup.id, social: "@sari.cowork (Instagram)", photo: photoFile,
+      tgAuth: tgSign({ id: 777000111, first_name: "Sari", username: "Sari_Cowork", auth_date: Math.floor(Date.now() / 1000) - 60 }) });
     await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
     const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
@@ -169,7 +184,8 @@ const fs = require("fs"), path = require("path");
     check(app && app.nickname === "Sari" && app.birth_year === 1995 && app.group_id === formGroup.id
       && app.social_media === "@sari.cowork (Instagram)" && /^member-photos\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(app.photo_key ?? ""),
       `nickname, birth year, group, social media and photo stored — ${app?.photo_key}`);
-    check(app?.telegram === "Sari_Cowork", `a t.me link is stored as the bare Telegram username (${app?.telegram})`);
+    check(app?.telegram === "Sari_Cowork" && Number(app?.telegram_id) === 777000111,
+      `the Telegram button's verified login is stored: username and id (${app?.telegram}, ${app?.telegram_id})`);
 
     const stored = app?.photo_key && fs.existsSync(path.join(process.cwd(), ".local-private", app.photo_key))
       ? fs.readFileSync(path.join(process.cwd(), ".local-private", app.photo_key)) : null;
@@ -194,11 +210,14 @@ const fs = require("fs"), path = require("path");
       ["a birth year in the future", { birth: String(new Date().getFullYear() + 1) }, /Tahun lahir tidak valid/],
       ["a Telegram username too short", { telegram: "@abc" }, /Username Telegram tidak valid/],
       ["a Telegram username with a space", { telegram: "sari cowork" }, /Username Telegram tidak valid/],
+      ["a Telegram login signed with another token", { telegram: "", tgAuth: tgSign({ id: 5, username: "Palsu_Saja", auth_date: Math.floor(Date.now() / 1000) }, "123:not-our-bot") }, /Verifikasi Telegram gagal/],
+      ["a Telegram login two days old", { telegram: "", tgAuth: tgSign({ id: 6, username: "Lama_Sekali", auth_date: Math.floor(Date.now() / 1000) - 2 * 86400 }) }, /kedaluwarsa/],
     ]) {
       await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", ...patch });
       await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
       await again.p.waitForTimeout(1200);
       check(msg.test(await again.p.textContent("main")), `the server refuses ${what}`);
+      if (await again.p.locator("[data-telegram-connected]").count()) await again.p.getByRole("button", { name: "Lepas" }).click();
     }
     // Another site's group forced into the dropdown.
     await again.p.evaluate((id) => { const o = document.createElement("option"); o.value = id; o.text = "x"; document.querySelector('select[name="group_id"]').append(o); }, otherGroup.id);
@@ -230,7 +249,7 @@ const fs = require("fs"), path = require("path");
   const existingSm = await one("insert into site_members(site_id, user_id) values ($1,$2) returning id", [site.id, existing.id]);
   for (const [n, e] of [[`Ada ${RUN}`, existing.email], [`Tolak ${RUN}`, `tolak-${RUN}@test.invalid`]]) {
     const { ctx, p } = await open(null, `/daftar/${form.public_token}`);
-    await fill(p, { name: n, email: e, ktp: "123" });
+    await fill(p, { name: n, email: e, ktp: "123", telegram: n.startsWith("Ada") ? "t.me/Ada_Typed" : undefined });
     await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
     await ctx.close();
@@ -241,7 +260,7 @@ const fs = require("fs"), path = require("path");
     check(/Formulir \(3 baru\)/.test(await p.getByRole("tab", { name: /Formulir/ }).textContent()), "the tab counts 3 waiting");
     const q = await p.locator(`[data-application="${newEmail}"]`).textContent();
     check(/Dedicated desk/.test(q), "the queue shows the answers");
-    check(/\(Sari\)/.test(q) && /1995/.test(q) && q.includes(`Grup Form ${RUN}`) && /@sari\.cowork/.test(q) && /@Sari_Cowork/.test(q), "…and nickname, birth year, group, social media and Telegram");
+    check(/\(Sari\)/.test(q) && /1995/.test(q) && q.includes(`Grup Form ${RUN}`) && /@sari\.cowork/.test(q) && /@Sari_Cowork · terhubung & terverifikasi/.test(q), "…and nickname, birth year, group, social media and the verified Telegram");
     const img = p.locator(`[data-application="${newEmail}"] [data-application-photo]`);
     await img.waitFor({ timeout: 5000 }).catch(() => {});
     check(await img.evaluate((e) => e.complete && e.naturalWidth > 0 && e.naturalWidth <= 800).catch(() => false), "…and the photo, at most 800 px wide");
@@ -252,7 +271,7 @@ const fs = require("fs"), path = require("path");
     check(!!sm && sm.name === `Sari ${RUN}` && sm.gender === "female" && sm.company_name === `PT Baru ${RUN}` && sm.phone_whatsapp === "0812 3456 7890",
       "accepted: a new account and site member with the data they typed");
     check(sm && sm.nickname === "Sari" && sm.birth_year === 1995 && sm.social_media === "@sari.cowork (Instagram)"
-      && sm.group_id === formGroup.id && sm.photo_key === app.photo_key && sm.telegram === "Sari_Cowork",
+      && sm.group_id === formGroup.id && sm.photo_key === app.photo_key && sm.telegram === "Sari_Cowork" && Number(sm.telegram_id) === 777000111,
       "…with nickname, birth year, social media, Telegram, photo, and placed in the chosen group");
     check(app.status === "approved" && app.site_member_id === sm?.id && !!app.reviewed_at, "application approved and linked to the member");
 
@@ -261,6 +280,8 @@ const fs = require("fs"), path = require("path");
     const n = await one("select count(*)::int n from site_members where site_id=$1 and user_id=$2", [site.id, existing.id]);
     const ea = await one("select site_member_id, status from site_member_applications where email=$1", [existing.email]);
     check(n.n === 1 && ea.site_member_id === existingSm.id && ea.status === "approved", "an existing member is linked, not added twice");
+    const et = await one("select telegram, telegram_id from site_members where id=$1", [existingSm.id]);
+    check(et.telegram === "Ada_Typed" && et.telegram_id === null, `a typed t.me link fills the blank as a bare, unverified username (${et.telegram})`);
 
     await p.locator(`[data-application="tolak-${RUN}@test.invalid"]`).getByRole("button", { name: "Tolak" }).click();
     await p.waitForTimeout(2000);
@@ -274,7 +295,8 @@ const fs = require("fs"), path = require("path");
     check(/Nomor KTP/.test(ans) && /3171234567890001/.test(ans), "the profile shows the form answers");
     check(await prof.p.locator('input[name="nickname"]').inputValue() === "Sari"
       && await prof.p.locator('input[name="birth_year"]').inputValue() === "1995", "the profile shows nickname and birth year");
-    check(await prof.p.locator("[data-telegram-link]").getAttribute("href") === "https://t.me/Sari_Cowork", "the profile links to the member's Telegram chat");
+    check(await prof.p.locator("[data-telegram-link]").getAttribute("href") === "https://t.me/Sari_Cowork"
+      && await prof.p.locator("[data-telegram-verified]").count() === 1, "the profile links to the member's Telegram chat, marked verified");
     check(await prof.p.locator("[data-member-photo] img").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false), "the profile shows the photo");
     // Staff edit: birth year, and a new photo replaces the old.
     await prof.p.getByRole("button", { name: "Edit info member" }).click();

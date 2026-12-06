@@ -53,6 +53,8 @@ export interface SiteMemberRow {
   birth_year: number | null;
   social_media: string | null;
   telegram: string | null;
+  /** Connected through the Telegram button (verified id), not just typed. */
+  telegram_verified: boolean;
   /** A profile photo is stored; read it through the member-photo route. */
   has_photo: boolean;
   status: "active" | "inactive";
@@ -84,7 +86,7 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
 
   const { data: members } = await admin
     .from("site_members")
-    .select("id, user_id, status, company_name, notes, gender, profession, nickname, birth_year, social_media, telegram, photo_key, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+    .select("id, user_id, status, company_name, notes, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
     .eq("site_id", siteId);
 
   const { data: groups } = await admin
@@ -160,6 +162,7 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
       birth_year: sm.birth_year ?? null,
       social_media: sm.social_media ?? null,
       telegram: sm.telegram ?? null,
+      telegram_verified: !!sm.telegram_id,
       has_photo: !!sm.photo_key,
       units: [...(unitsByMember.get(sm.id) ?? [])].sort((a, b) => a.localeCompare(b, "id", { numeric: true })),
       status: sm.status as "active" | "inactive",
@@ -271,7 +274,7 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
     const admin = createAdminClient();
 
     const { data: sm } = await admin
-      .from("site_members").select("id, user_id, photo_key").eq("id", memberId).eq("site_id", siteId).maybeSingle();
+      .from("site_members").select("id, user_id, photo_key, telegram").eq("id", memberId).eq("site_id", siteId).maybeSingle();
     if (!sm) return { error: "Not found." };
 
     // Nickname, birth year, social media (20261208090000): only when sent.
@@ -282,6 +285,8 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
       const tg = parseTelegram(txt(fd, "telegram"));
       if (tg && typeof tg === "object") return { error: tg.error };
       extra.telegram = tg;
+      // Staff typing a different username breaks the verified link to the old account.
+      if (tg !== sm.telegram) extra.telegram_id = null;
     }
     if (fd.has("birth_year")) {
       const by = parseBirthYear(txt(fd, "birth_year"), Number(jakartaToday().slice(0, 4)));

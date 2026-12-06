@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PoweredBy } from "@/components/brand/PoweredBy";
+import { telegramBotUsername } from "@/lib/telegram/login";
 import { publicMemberForm } from "@/lib/actions/member-form-actions";
 import { SignupCard } from "@/components/member-forms/SignupForm";
 
@@ -20,7 +21,7 @@ export default async function SignupPage({ params }: { params: Promise<{ token: 
     <main className="min-h-screen bg-cream-2 py-10 px-4">
       <div className="max-w-xl mx-auto">
         <SignupCard token={token} siteName={form.site.name} title={form.title} intro={form.intro}
-          fields={form.fields} groups={form.groups} open={form.open} />
+          fields={form.fields} groups={form.groups} telegramBot={telegramBotUsername()} open={form.open} />
         <p className="text-xs text-ink-3 mt-4 text-center">
           Data Anda disimpan oleh {form.site.name} untuk keperluan keanggotaan.
         </p>

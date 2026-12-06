@@ -4,6 +4,7 @@ import { useState } from "react";
 import { submitMemberApplication } from "@/lib/actions/member-form-actions";
 import type { FormField } from "@/lib/coworking/member-forms";
 import { compressPhoto } from "@/lib/client/compress-photo";
+import { TelegramConnect, type TelegramAuth } from "./TelegramConnect";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 
@@ -69,10 +70,13 @@ function PhotoField({ photo, onChange }: {
  * nothing is sent: the button only checks the fields the way the browser
  * would, and says so.
  */
-export function SignupForm({ token, fields, siteName, groups = [], preview = false }: {
-  token: string; fields: FormField[]; siteName: string; groups?: SignupGroup[]; preview?: boolean;
+export function SignupForm({ token, fields, siteName, groups = [], telegramBot = null, preview = false }: {
+  token: string; fields: FormField[]; siteName: string; groups?: SignupGroup[];
+  /** The bot for "Hubungkan Telegram"; without it only the typed username. */
+  telegramBot?: string | null; preview?: boolean;
 }) {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [tg, setTg] = useState<TelegramAuth | null>(null);
   const thisYear = new Date().getFullYear();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -137,10 +141,24 @@ export function SignupForm({ token, fields, siteName, groups = [], preview = fal
         <Field label="Akun media sosial">
           <input name="social_media" maxLength={200} placeholder="Mis. @namaanda (Instagram)" className={flow.field} />
         </Field>
-        <Field label="Akun Telegram" hint="Username Telegram, mis. @namaanda.">
-          <input name="telegram" maxLength={100} autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            placeholder="@username" className={flow.field} />
-        </Field>
+        <div>
+          <span className={flow.label}>Akun Telegram</span>
+          {telegramBot && (
+            <div className="mt-1 mb-2">
+              <TelegramConnect bot={telegramBot} value={tg} onChange={setTg} />
+              {tg && <input type="hidden" name="telegram_auth" value={JSON.stringify(tg)} />}
+            </div>
+          )}
+          {!tg && (
+            <>
+              <input name="telegram" maxLength={100} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                placeholder="@username" aria-label="Username Telegram" className={flow.field} />
+              <span className="block text-xs text-ink-3 mt-1">
+                {telegramBot ? "Atau ketik username Telegram, mis. @namaanda." : "Username Telegram, mis. @namaanda."}
+              </span>
+            </>
+          )}
+        </div>
       </div>
       <PhotoField photo={photo} onChange={setPhoto} />
 
@@ -187,9 +205,9 @@ export function SignupForm({ token, fields, siteName, groups = [], preview = fal
 }
 
 /** The white card of the public page: site, title, intro, then the form. */
-export function SignupCard({ token, siteName, title, intro, fields, groups, open, preview = false }: {
+export function SignupCard({ token, siteName, title, intro, fields, groups, telegramBot, open, preview = false }: {
   token: string; siteName: string; title: string; intro: string | null; fields: FormField[];
-  groups?: SignupGroup[]; open: boolean; preview?: boolean;
+  groups?: SignupGroup[]; telegramBot?: string | null; open: boolean; preview?: boolean;
 }) {
   return (
     <section className="bg-white rounded-3xl border border-line shadow-card p-6 md:p-8">
@@ -197,7 +215,7 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, open
       <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-ink mt-1">{title}</h1>
       {intro && <p className="text-sm text-ink-2 mt-2 whitespace-pre-line">{intro}</p>}
       {open ? (
-        <SignupForm token={token} fields={fields} siteName={siteName} groups={groups} preview={preview} />
+        <SignupForm token={token} fields={fields} siteName={siteName} groups={groups} telegramBot={telegramBot} preview={preview} />
       ) : (
         <p className="mt-6 rounded-2xl border border-line bg-canvas px-4 py-3 text-sm text-ink-2" data-form-closed>
           Formulir ini sudah ditutup. Hubungi {siteName} untuk mendaftar.
