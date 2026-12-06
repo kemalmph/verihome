@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { HouseRulesView, houseRuleChips, type HouseRulesData } from "@/components/site/HouseRulesView";
+import { t, type Lang } from "@/lib/i18n/strings";
 import { submitMemberApplication } from "@/lib/actions/member-form-actions";
 import type { FormField } from "@/lib/coworking/member-forms";
 import { compressPhoto } from "@/lib/client/compress-photo";
@@ -228,12 +230,17 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
 }
 
 /** The white card of the public page: site, title, intro, then the form. */
-export function SignupCard({ token, siteName, title, intro, fields, groups, telegramBot, open, preview = false, logoUrl = null, headerUrl = null }: {
+export function SignupCard({ token, siteName, title, intro, fields, groups, telegramBot, open, preview = false, logoUrl = null, headerUrl = null, rules = null, lang = "id" }: {
   token: string; siteName: string; title: string; intro: string | null; fields: FormField[];
   groups?: SignupGroup[]; telegramBot?: string | null; open: boolean; preview?: boolean;
   /** The site's own logo and header photo (20261209090000), when it has them. */
   logoUrl?: string | null; headerUrl?: string | null;
+  /** The site's house rules ("Peraturan" / "House Rules"), shown above the form when there are any. */
+  rules?: HouseRulesData | null;
+  /** The reader's language, for the house rules' frame. */
+  lang?: Lang;
 }) {
+  const showRules = !!rules && (rules.rules.length > 0 || houseRuleChips(rules, lang).length > 0);
   return (
     <section className="bg-white rounded-3xl border border-line shadow-card overflow-hidden">
       {headerUrl && (
@@ -262,6 +269,11 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
         <h1 className="text-lg font-bold tracking-[-0.02em] text-ink-2 mt-1">{title}</h1>
       </div>
       {intro && <p className="text-sm text-ink-2 mt-3 whitespace-pre-line text-center">{intro}</p>}
+      {showRules && rules && (
+        <div className="mt-6 rounded-2xl border border-line bg-cream-2 p-4" data-signup-rules>
+          <HouseRulesView data={rules} lang={lang} compact note={open ? t("rules.signupNote", lang) : undefined} />
+        </div>
+      )}
       {open ? (
         <SignupForm token={token} fields={fields} siteName={siteName} groups={groups} telegramBot={telegramBot} preview={preview} />
       ) : (

@@ -93,9 +93,9 @@ export async function saveSiteHouseRules(siteId: string, input: {
 
   const want = new Map<string, string | null>();
   for (const r of Array.isArray(input?.rules) ? input.rules : []) {
-    if (typeof r?.id !== "string") return { error: "Aturan tidak dikenal." };
+    if (typeof r?.id !== "string") return { error: "Peraturan tidak dikenal." };
     const notes = typeof r.notes === "string" ? r.notes.replace(/\s+/g, " ").trim() : "";
-    if (notes.length > NOTES_MAX) return { error: `Keterangan aturan maksimal ${NOTES_MAX} karakter.` };
+    if (notes.length > NOTES_MAX) return { error: `Keterangan peraturan maksimal ${NOTES_MAX} karakter.` };
     want.set(r.id, notes || null);
   }
   const gender = input?.occupantGender;
@@ -151,8 +151,8 @@ export async function saveSiteHouseRules(siteId: string, input: {
 function readRule(input: { label?: unknown; category?: unknown }):
   { label: string; category: HouseRuleCategory } | { error: string } {
   const label = typeof input?.label === "string" ? input.label.replace(/\s+/g, " ").trim() : "";
-  if (!label) return { error: "Bunyi aturan wajib diisi." };
-  if (label.length > LABEL_MAX) return { error: `Bunyi aturan maksimal ${LABEL_MAX} karakter.` };
+  if (!label) return { error: "Bunyi peraturan wajib diisi." };
+  if (label.length > LABEL_MAX) return { error: `Bunyi peraturan maksimal ${LABEL_MAX} karakter.` };
   const category = HOUSE_RULE_CATEGORIES.find((c) => c === input?.category);
   if (!category) return { error: "Kategori tidak dikenal." };
   return { label, category };
@@ -168,15 +168,15 @@ async function sameLabel(siteId: string, label: string, except?: string) {
 
 function duplicateMessage(hit: { label: string; site_id: string | null }) {
   return hit.site_id
-    ? `Aturan "${hit.label}" sudah ada di site ini.`
-    : `"${hit.label}" sudah ada sebagai aturan standar — centang yang itu.`;
+    ? `Peraturan "${hit.label}" sudah ada di site ini.`
+    : `"${hit.label}" sudah ada sebagai peraturan standar — centang yang itu.`;
 }
 
 /** null when id is the site's own rule; otherwise the refusal (another site's = not-found, §19.6). */
 async function notOwnRule(siteId: string, id: string, verb: string) {
   const { data } = await createAdminClient().from("house_rules").select("site_id").eq("id", id).maybeSingle();
   if (data && data.site_id === siteId) return null;
-  if (data && data.site_id === null) return { error: `Aturan standar tidak bisa ${verb} dari site.` };
+  if (data && data.site_id === null) return { error: `Peraturan standar tidak bisa ${verb} dari site.` };
   return { error: "Not found." };
 }
 
@@ -192,7 +192,7 @@ export async function createHouseRuleType(siteId: string, input: { label: string
   const { data, error } = await createAdminClient().from("house_rules")
     .insert({ site_id: siteId, code, label: t.label, category: t.category })
     .select("id").single();
-  if (error) return { error: error.code === "23505" ? `Aturan "${t.label}" sudah ada di site ini.` : error.message };
+  if (error) return { error: error.code === "23505" ? `Peraturan "${t.label}" sudah ada di site ini.` : error.message };
   revalidatePath(`/site/${siteId}`);
   return { success: true, id: data.id as string };
 }
@@ -208,7 +208,7 @@ export async function updateHouseRuleType(siteId: string, id: string, input: { l
 
   const { error } = await createAdminClient().from("house_rules")
     .update({ label: t.label, category: t.category }).eq("id", id).eq("site_id", siteId);
-  if (error) return { error: error.code === "23505" ? `Aturan "${t.label}" sudah ada di site ini.` : error.message };
+  if (error) return { error: error.code === "23505" ? `Peraturan "${t.label}" sudah ada di site ini.` : error.message };
   revalidatePath(`/site/${siteId}`);
   return { success: true };
 }
@@ -220,7 +220,7 @@ export async function deleteHouseRuleType(siteId: string, id: string) {
   if (refusal) return refusal;
   const admin = createAdminClient();
   const { count } = await admin.from("site_house_rules").select("rule_id", { count: "exact", head: true }).eq("rule_id", id);
-  if (count) return { error: "Aturan ini masih dicentang. Lepas centangnya dulu, lalu hapus." };
+  if (count) return { error: "Peraturan ini masih dicentang. Lepas centangnya dulu, lalu hapus." };
 
   const { error } = await admin.from("house_rules").delete().eq("id", id).eq("site_id", siteId);
   if (error) return { error: error.message };

@@ -104,6 +104,12 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             {r.event_title && ` · untuk event: ${r.event_title}`}
             {r.membership_holder && ` · kuota member: ${r.membership_holder}`}
           </p>
+          {/* The site's house rules as a contract annex, with the tenant and signature lines (owner, 6 Dec 2026). */}
+          <Link href={`/site/${r.site_slug}/peraturan?reservasi=${r.id}`} data-rules-annex-link
+            className="mt-2 inline-flex items-center gap-1 text-sm text-brand-ink hover:underline">
+            <span aria-hidden className="material-symbols-outlined text-base">gavel</span>
+            Lampiran peraturan (cetak)
+          </Link>
           {r.bundle && (
             <p className="text-sm text-ink-2 mt-1" data-bundle-group>
               Paket: <span className="font-semibold text-ink">{r.bundle.name}</span>

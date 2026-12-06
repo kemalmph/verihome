@@ -4,6 +4,7 @@ import { PoweredBy } from "@/components/brand/PoweredBy";
 import { telegramBotUsername } from "@/lib/telegram/login";
 import { publicMemberForm } from "@/lib/actions/member-form-actions";
 import { SignupCard } from "@/components/member-forms/SignupForm";
+import { getLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Pendaftaran member", robots: { index: false, follow: false } };
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Pendaftaran member", robots: { index
  */
 export default async function SignupPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const form = await publicMemberForm(token);
+  const [form, lang] = await Promise.all([publicMemberForm(token), getLocale()]);
   if (!form) notFound();
 
   return (
@@ -22,6 +23,7 @@ export default async function SignupPage({ params }: { params: Promise<{ token: 
       <div className="max-w-xl mx-auto">
         <SignupCard token={token} siteName={form.site.name} title={form.title} intro={form.intro}
           fields={form.fields} groups={form.groups} telegramBot={telegramBotUsername()} open={form.open}
+          rules={form.rules} lang={lang}
           logoUrl={form.site.hasLogo ? `/api/daftar/${token}/brand?which=logo` : null}
           headerUrl={form.site.hasHeader ? `/api/daftar/${token}/brand?which=header`
             : form.site.hasHero ? `/api/daftar/${token}/brand?which=hero` : null} />

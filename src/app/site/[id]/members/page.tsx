@@ -12,6 +12,7 @@ import { AddMemberForm, MemberTable } from "./MemberForms";
 import { NewGroupForm } from "./GroupForms";
 import { listApplications, listMemberForms } from "@/lib/actions/member-form-actions";
 import { ApplicationsPanel, FormsPanel } from "./SignupForms";
+import { readSiteHouseRules } from "@/lib/coworking/house-rules-read";
 import { telegramBotUsername } from "@/lib/telegram/login";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
@@ -149,7 +150,7 @@ export default async function MembersPage({ params, searchParams }: {
             <FormsPanel siteId={site.id} siteName={site.name}
               groups={groups.filter((g) => g.status === "active").map((g) => ({ id: g.id, name: g.name })).sort((a, b) => a.name.localeCompare(b.name, "id"))}
               telegramBot={telegramBotUsername()}
-              forms={forms} canEdit={can("site.members")} />
+              forms={forms} canEdit={can("site.members")} rules={await readSiteHouseRules(site.id)} />
             <ApplicationsPanel siteId={site.id} siteSlug={site.slug} rows={applications} canEdit={can("site.members")} />
           </>
         )}
