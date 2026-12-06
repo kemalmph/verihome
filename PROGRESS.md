@@ -6,7 +6,7 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
-**PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)") ·
+**PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
 di formulir pendaftaran publik, lembar cetak A4 + lampiran kontrak,
 direktori publik `/tempat` dengan filter putra/putri, pasutri, hewan —
@@ -73,8 +73,11 @@ Branch `claude/funny-hamilton-u1nq2q` (dibuat ulang dari `main` setelah PR #54).
 - Komentar kolom `sites.listed_publicly` di database (migration
   `20261214090000`) masih menyebut `/tempat`; migration yang sudah
   diterapkan tidak diubah. Sekadar komentar, tidak memengaruhi apa pun.
-- System Reference tidak diubah; bila owner memperbarui §21 untuk PR #54,
-  pakai `/search-site`.
+- System Reference **versi 53** (owner: "Update reference and merge"),
+  mencakup PR #54 dan #55: masthead (39 migration, terakhir 14 Des), §2
+  (baris `sites.listed_publicly`), §21 *House rules* (nama Peraturan,
+  formulir, lembar cetak + lampiran, direktori `/search-site`; "not yet"
+  dihapus), baris skema di footer dan satu paragraf revisi.
 
 ### Sesi 6 Des 2026 (lanjutan 16, permintaan owner) — "Peraturan", formulir, cetak, direktori publik — **PR #54**
 
