@@ -109,7 +109,7 @@ function FormBuilder({ siteId, siteName, groups, form, onDone }: {
       <div className="mt-6">
         <p className="text-sm font-semibold text-ink">Data standar</p>
         <p className="text-xs text-ink-3">
-          Selalu ada di formulir: nama lengkap, nama panggilan, email dan tahun lahir (wajib), WhatsApp, jenis kelamin, perusahaan, profesi, grup (pilihan dari grup aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, foto profil. Masuk ke data member saat diterima.
+          Selalu ada di formulir: nama lengkap, nama panggilan, email dan tahun lahir (wajib), WhatsApp, jenis kelamin, perusahaan, profesi, grup (pilihan dari grup aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, akun Telegram, foto profil. Masuk ke data member saat diterima.
         </p>
       </div>
 
@@ -291,6 +291,7 @@ export function ApplicationsPanel({ siteId, siteSlug, rows, canEdit }: {
                       ["Perusahaan", r.company_name], ["Profesi", r.profession],
                       ["Jenis kelamin", r.gender ? GENDER[r.gender] : null],
                       ["Media sosial", r.social_media],
+                      ["Telegram", r.telegram ? `@${r.telegram}` : null],
                       ...r.answers.map((a) => [a.label, a.value] as const),
                     ] as const).filter(([, v]) => v).map(([k, v], i) => (
                       <div key={i} className="min-w-0">

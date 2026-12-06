@@ -133,9 +133,15 @@ export function SignupForm({ token, fields, siteName, groups = [], preview = fal
           </select>
         </Field>
       )}
-      <Field label="Akun media sosial">
-        <input name="social_media" maxLength={200} placeholder="Mis. @namaanda (Instagram)" className={flow.field} />
-      </Field>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Akun media sosial">
+          <input name="social_media" maxLength={200} placeholder="Mis. @namaanda (Instagram)" className={flow.field} />
+        </Field>
+        <Field label="Akun Telegram" hint="Username Telegram, mis. @namaanda.">
+          <input name="telegram" maxLength={100} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            placeholder="@username" className={flow.field} />
+        </Field>
+      </div>
       <PhotoField photo={photo} onChange={setPhoto} />
 
       {fields.map((f) => (

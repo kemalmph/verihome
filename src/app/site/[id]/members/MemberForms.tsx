@@ -408,6 +408,17 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
       <Field label="Akun media sosial">
         <input name="social_media" defaultValue={member.social_media ?? ""} maxLength={200} disabled={ro} className={inputCls} />
       </Field>
+      <Field label="Akun Telegram" hint="Username, mis. @namaanda">
+        <div className="flex items-center gap-2">
+          <input name="telegram" defaultValue={member.telegram ? `@${member.telegram}` : ""} maxLength={100}
+            autoCapitalize="none" spellCheck={false} disabled={ro} className={inputCls} />
+          {ro && member.telegram && (
+            <a href={`https://t.me/${member.telegram}`} target="_blank" rel="noreferrer" className={`${smallBtn} shrink-0`} data-telegram-link>
+              Chat
+            </a>
+          )}
+        </div>
+      </Field>
       <Field label="Grup / perusahaan" hint="Membership grup dikelola dari halaman grup">
         <select name="group_id" defaultValue={member.group?.id ?? ""} disabled={ro} className={inputCls}>
           <option value="">— tidak dalam grup —</option>

@@ -132,12 +132,13 @@ const fs = require("fs"), path = require("path");
   for (let i = 0; i < big.data.length; i += 4) { big.data[i] = 240; big.data[i + 1] = 120; big.data[i + 2] = 40; big.data[i + 3] = 255; }
   const photoFile = { name: "foto.png", mimeType: "image/png", buffer: PNG.sync.write(big) };
 
-  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, photo }) => {
+  const fill = async (p, { name, email, ktp, paket, phone, nickname = "Panggilan", birth = "1995", group, social, telegram, photo }) => {
     await p.locator('input[name="name"]').fill(name);
     await p.locator('input[name="nickname"]').fill(nickname);
     await p.locator('input[name="birth_year"]').fill(birth);
     if (group) await p.locator('select[name="group_id"]').selectOption(group);
     if (social) await p.locator('input[name="social_media"]').fill(social);
+    if (telegram !== undefined) await p.locator('input[name="telegram"]').fill(telegram);
     if (photo) { await p.locator("[data-photo-input]").setInputFiles(photo); await p.locator("[data-photo-preview]").waitFor({ timeout: 8000 }); }
     await p.locator('input[name="email"]').fill(email);
     if (phone) await p.locator('input[name="phone"]').fill(phone);
@@ -158,7 +159,7 @@ const fs = require("fs"), path = require("path");
     check(offered.includes(`Grup Form ${RUN}`) && !offered.some((o) => o.includes("Grup Lama")) && !offered.some((o) => o.includes("Grup Lain")),
       `the group dropdown offers this site's active groups only — ${offered.join(" | ")}`);
     await fill(p, { name: `Sari ${RUN}`, email: newEmail, ktp: "3171234567890001", paket: "Dedicated desk", phone: "0812 3456 7890",
-      nickname: "Sari", birth: "1995", group: formGroup.id, social: "@sari.cowork (Instagram)", photo: photoFile });
+      nickname: "Sari", birth: "1995", group: formGroup.id, social: "@sari.cowork (Instagram)", telegram: "https://t.me/Sari_Cowork", photo: photoFile });
     await p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await p.locator("[data-signup-done]").waitFor({ timeout: 8000 });
     const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
@@ -168,6 +169,7 @@ const fs = require("fs"), path = require("path");
     check(app && app.nickname === "Sari" && app.birth_year === 1995 && app.group_id === formGroup.id
       && app.social_media === "@sari.cowork (Instagram)" && /^member-photos\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(app.photo_key ?? ""),
       `nickname, birth year, group, social media and photo stored — ${app?.photo_key}`);
+    check(app?.telegram === "Sari_Cowork", `a t.me link is stored as the bare Telegram username (${app?.telegram})`);
 
     const stored = app?.photo_key && fs.existsSync(path.join(process.cwd(), ".local-private", app.photo_key))
       ? fs.readFileSync(path.join(process.cwd(), ".local-private", app.photo_key)) : null;
@@ -190,6 +192,8 @@ const fs = require("fs"), path = require("path");
       ["no birth year", { birth: "" }, /Tahun lahir harus diisi/],
       ["a birth year in 1850", { birth: "1850" }, /Tahun lahir tidak valid/],
       ["a birth year in the future", { birth: String(new Date().getFullYear() + 1) }, /Tahun lahir tidak valid/],
+      ["a Telegram username too short", { telegram: "@abc" }, /Username Telegram tidak valid/],
+      ["a Telegram username with a space", { telegram: "sari cowork" }, /Username Telegram tidak valid/],
     ]) {
       await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", ...patch });
       await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
@@ -198,7 +202,7 @@ const fs = require("fs"), path = require("path");
     }
     // Another site's group forced into the dropdown.
     await again.p.evaluate((id) => { const o = document.createElement("option"); o.value = id; o.text = "x"; document.querySelector('select[name="group_id"]').append(o); }, otherGroup.id);
-    await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", group: otherGroup.id });
+    await fill(again.p, { name: `Cek ${RUN}`, email: `cek-${RUN}@test.invalid`, ktp: "1", group: otherGroup.id, telegram: "" });
     await again.p.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await again.p.waitForTimeout(1200);
     check(/Grup tidak dikenal/.test(await again.p.textContent("main")), "another site's group is refused");
@@ -237,7 +241,7 @@ const fs = require("fs"), path = require("path");
     check(/Formulir \(3 baru\)/.test(await p.getByRole("tab", { name: /Formulir/ }).textContent()), "the tab counts 3 waiting");
     const q = await p.locator(`[data-application="${newEmail}"]`).textContent();
     check(/Dedicated desk/.test(q), "the queue shows the answers");
-    check(/\(Sari\)/.test(q) && /1995/.test(q) && q.includes(`Grup Form ${RUN}`) && /@sari\.cowork/.test(q), "…and nickname, birth year, group and social media");
+    check(/\(Sari\)/.test(q) && /1995/.test(q) && q.includes(`Grup Form ${RUN}`) && /@sari\.cowork/.test(q) && /@Sari_Cowork/.test(q), "…and nickname, birth year, group, social media and Telegram");
     const img = p.locator(`[data-application="${newEmail}"] [data-application-photo]`);
     await img.waitFor({ timeout: 5000 }).catch(() => {});
     check(await img.evaluate((e) => e.complete && e.naturalWidth > 0 && e.naturalWidth <= 800).catch(() => false), "…and the photo, at most 800 px wide");
@@ -248,8 +252,8 @@ const fs = require("fs"), path = require("path");
     check(!!sm && sm.name === `Sari ${RUN}` && sm.gender === "female" && sm.company_name === `PT Baru ${RUN}` && sm.phone_whatsapp === "0812 3456 7890",
       "accepted: a new account and site member with the data they typed");
     check(sm && sm.nickname === "Sari" && sm.birth_year === 1995 && sm.social_media === "@sari.cowork (Instagram)"
-      && sm.group_id === formGroup.id && sm.photo_key === app.photo_key,
-      "…with nickname, birth year, social media, photo, and placed in the chosen group");
+      && sm.group_id === formGroup.id && sm.photo_key === app.photo_key && sm.telegram === "Sari_Cowork",
+      "…with nickname, birth year, social media, Telegram, photo, and placed in the chosen group");
     check(app.status === "approved" && app.site_member_id === sm?.id && !!app.reviewed_at, "application approved and linked to the member");
 
     await p.locator(`[data-application="${existing.email}"]`).getByRole("button", { name: "Terima" }).click();
@@ -270,6 +274,7 @@ const fs = require("fs"), path = require("path");
     check(/Nomor KTP/.test(ans) && /3171234567890001/.test(ans), "the profile shows the form answers");
     check(await prof.p.locator('input[name="nickname"]').inputValue() === "Sari"
       && await prof.p.locator('input[name="birth_year"]').inputValue() === "1995", "the profile shows nickname and birth year");
+    check(await prof.p.locator("[data-telegram-link]").getAttribute("href") === "https://t.me/Sari_Cowork", "the profile links to the member's Telegram chat");
     check(await prof.p.locator("[data-member-photo] img").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false), "the profile shows the photo");
     // Staff edit: birth year, and a new photo replaces the old.
     await prof.p.getByRole("button", { name: "Edit info member" }).click();

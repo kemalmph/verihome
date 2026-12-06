@@ -97,3 +97,15 @@ export function parseBirthYear(v: string | null, thisYear: number): number | nul
   if (!/^\d{4}$/.test(v) || y < 1900 || y > thisYear) return { error: "Tahun lahir tidak valid." };
   return y;
 }
+
+/**
+ * A Telegram username as people type it — "@nama", "nama", "t.me/nama" or
+ * "https://t.me/nama" — stored bare. Telegram's own rule: 5 to 32 letters,
+ * digits and underscores, starting with a letter.
+ */
+export function parseTelegram(v: string | null): string | null | { error: string } {
+  if (!v) return null;
+  const u = v.trim().replace(/^(https?:\/\/)?(www\.)?(t\.me|telegram\.me)\//i, "").replace(/^@/, "").replace(/\/$/, "");
+  if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(u)) return { error: "Username Telegram tidak valid (5–32 huruf, angka, atau _)." };
+  return u;
+}

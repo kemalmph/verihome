@@ -19,6 +19,27 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 6 Des 2026 (lanjutan 5, permintaan owner) — akun Telegram di data dasar
+
+Permintaan owner: akun Telegram, atau tombol konek ke akun Telegram, di data
+dasar. Yang dibuat: **kolom username Telegram** (opsional).
+
+- Kolom `telegram` (CHECK `^[A-Za-z][A-Za-z0-9_]{4,31}$`, tanpa @) di
+  `site_members` dan `site_member_applications` — dimasukkan ke migration
+  `20261208090000` yang sama (belum pernah diterapkan di produksi, jadi
+  diubah di tempat; diuji dari nol dalam transaksi yang di-rollback).
+- `parseTelegram` (`member-forms.ts`) menerima "@nama", "nama", "t.me/nama",
+  "https://t.me/nama" dan menyimpan "nama"; selain itu ditolak "Username
+  Telegram tidak valid".
+- Formulir publik (di samping media sosial), antrean ("@nama"), terima →
+  ikut ke member (isi yang kosong), profil member: bisa diubah staf, dan
+  tombol **Chat** ke `https://t.me/<nama>`.
+- **Tombol "Hubungkan Telegram" (Telegram Login Widget) belum dibuat**: butuh
+  bot Telegram milik owner (BotFather → token, `/setdomain cosystem.co`) dan
+  env token bot di Vercel; hasilnya username + ID Telegram yang terverifikasi
+  (ID diperlukan bila nanti mau kirim notifikasi/tagihan lewat bot).
+- Tes `test-member-forms-and-statements` 89/0 (+4).
+
 ### Sesi 6 Des 2026 (lanjutan 4, permintaan owner) — "Managed by" jadi "Powered by"
 
 Permintaan owner: ganti "managed by cosystem" jadi "powered by cosystem".
