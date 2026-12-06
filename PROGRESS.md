@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (poster QR dibuat pas satu halaman A4 —
+Terakhir diperbarui: 2026-12-06 (jenis fasilitas bisa ditambah dan diedit
+per site — branch `claude/facility-type-add-edit-w8my5s`, **PR #51**,
+migration `20261211090000` di produksi sebagai versi `20261206105502`, lihat "Sesi 6 Des 2026
+(lanjutan 13)") · sebelumnya (poster QR dibuat pas satu halaman A4 —
 branch `claude/zen-hypatia-sjdjdc`, **PR #50**, lihat "Sesi 6 Des 2026
 (lanjutan 12)") · sebelumnya (email, akun media sosial dan kontak di
 Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya; logo
@@ -39,6 +42,45 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 13, permintaan owner) — jenis fasilitas bisa ditambah/diedit — **PR #51**
+
+Branch `claude/facility-type-add-edit-w8my5s` (dari `main` setelah PR #50).
+
+- Owner: "buat supaya jenis fasilitas bisa ditambah atau diedit". Sebelumnya
+  daftar `amenities` hanya lewat migration dan dipakai bersama semua site.
+- Migration **`20261211090000_site_amenity_types.sql`**: `amenities.site_id`
+  (NULL = jenis standar untuk semua site, tetap hanya lewat migration; terisi
+  = jenis milik site itu). CHECK label tidak kosong, maks 60; unique index
+  `(site_id, lower(btrim(label)))` untuk jenis milik site. Trigger:
+  `site_id` jenis tidak bisa pindah site; `site_amenities`, `unit_amenities`,
+  `site_bundle_amenities` menolak jenis milik site lain. Fungsi helper
+  di-REVOKE dari anon/authenticated. Tanpa grant baru.
+- Action baru di `amenity-actions.ts` (semua `site.settings`):
+  `createAmenityType`, `updateAmenityType`, `deleteAmenityType`. Label tidak
+  boleh sama (abaikan huruf besar/kecil) dengan jenis standar atau jenis
+  milik site sendiri. Jenis standar ditolak dengan kalimat; jenis site lain
+  = "Not found." (§19.6). Hapus hanya bila tidak dipakai di gedung, unit, atau
+  paket — pesan menyebut di mana. `getAmenityAssignments` kini hanya membaca
+  jenis standar + milik site itu, dengan flag `own`.
+- `AMENITY_CATEGORIES`/`AMENITY_CATEGORY_LABEL` pindah ke
+  `src/lib/coworking/taxonomy.ts` (file `"use server"` hanya boleh ekspor
+  fungsi async).
+- UI: tombol **Jenis fasilitas** di panel Fasilitas (Facilities) →
+  `AmenityTypeManager.tsx`: tambah (nama + kategori), ubah, hapus jenis
+  milik site; daftar jenis standar hanya ditampilkan.
+- Tes: `scripts/test-amenity-types.js` baru (16 cek, browser + DB);
+  `test-site-isolation.js` ditambah 5 aksi lintas-site dan 3 baris matriks —
+  **2300 passed, 0 failed**; `test-bundles.js` 53/53;
+  `check-migration-completeness` OK; trigger diuji langsung di Postgres lokal.
+- Migration **diterapkan ke produksi sebelum merge** lewat MCP
+  `apply_migration`, tercatat sebagai versi **`20261206105502`**
+  (`getAmenityAssignments` memilih `site_id` — kode tanpa migration membuat
+  Facilities gagal). Diverifikasi: 25 jenis standar, 0 jenis milik site,
+  4 trigger terpasang, RLS `amenities` tetap on, `anon` tidak bisa
+  mengeksekusi `amenity_usable_at`.
+- System Reference: perlu dicatat bahwa vocabulary amenities tidak lagi
+  migration-only (jenis milik site) — keputusan owner, tidak diubah di sini.
 
 ### Sesi 6 Des 2026 (lanjutan 12, permintaan owner) — poster QR pas satu halaman A4 — **PR #50**
 

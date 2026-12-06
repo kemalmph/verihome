@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { requireRecordAccess, requireSiteAccess } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { AMENITY_CATEGORIES, type AmenityCategory } from "@/lib/coworking/taxonomy";
 
 /**
  * What a building and its rooms have.
  *
- * Amenities are a fixed vocabulary in a reference table, so the set written
- * here is always a set of ids that exist. The forms never invent one — adding
- * a new amenity is a migration, deliberately, because "AC" and "A/C" as two
- * facilities is the thing the table exists to prevent.
+ * Amenities are a vocabulary in a reference table, so the set written here is
+ * always a set of ids that exist. Standard types (site_id NULL) are shared by
+ * every site and change only by migration. Since 6 Dec 2026 a site may also
+ * add, rename and delete its own types (site_id = the site; owner's request) —
+ * still one row per facility, so "AC" and "A/C" stay one: a site's label may
+ * not repeat a standard one or another of its own.
  */
 
 export interface Amenity {
@@ -19,7 +22,11 @@ export interface Amenity {
   label: string;
   category: string;
   icon: string | null;
+  /** The site's own type (editable there); false for a standard one. */
+  own: boolean;
 }
+
+const LABEL_MAX = 60;
 
 export interface AmenityAssignments {
   all: Amenity[];
@@ -34,7 +41,9 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
   const admin = createAdminClient();
 
   const [{ data: all }, { data: siteRows }, { data: unitRows }] = await Promise.all([
-    admin.from("amenities").select("id, code, label, category, icon").order("category").order("label"),
+    admin.from("amenities").select("id, code, label, category, icon, site_id")
+      .or(`site_id.is.null,site_id.eq.${siteId}`)
+      .order("category").order("label"),
     admin.from("site_amenities").select("amenity_id, members_only").eq("site_id", siteId),
     admin
       .from("unit_amenities")
@@ -48,7 +57,7 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
   }
 
   return {
-    all: (all ?? []) as Amenity[],
+    all: (all ?? []).map(({ site_id, ...a }) => ({ ...a, own: site_id === siteId })) as Amenity[],
     site: (siteRows ?? []).map((r) => r.amenity_id),
     siteMembersOnly: (siteRows ?? []).filter((r) => r.members_only).map((r) => r.amenity_id),
     byUnit,
@@ -109,6 +118,107 @@ export async function setUnitAmenities(siteId: string, unitId: string, amenityId
       .insert(amenityIds.map((amenity_id) => ({ unit_id: unitId, amenity_id })));
     if (error) return { error: error.message };
   }
+  revalidatePath(`/site/${siteId}`);
+  return { success: true };
+}
+
+// ─── the site's own facility types ──────────────────────────────────────────
+
+/** Trimmed label and a known category, or the message to show. */
+function readType(input: { label?: unknown; category?: unknown }):
+  { label: string; category: AmenityCategory } | { error: string } {
+  const label = typeof input.label === "string" ? input.label.replace(/\s+/g, " ").trim() : "";
+  if (!label) return { error: "Nama jenis fasilitas wajib diisi." };
+  if (label.length > LABEL_MAX) return { error: `Nama jenis fasilitas maksimal ${LABEL_MAX} karakter.` };
+  const category = AMENITY_CATEGORIES.find((c) => c === input.category);
+  if (!category) return { error: "Kategori tidak dikenal." };
+  return { label, category };
+}
+
+/** The type with this label (any case) that the site can already see, other than `except`. */
+async function sameLabel(siteId: string, label: string, except?: string) {
+  const admin = createAdminClient();
+  const { data } = await admin.from("amenities").select("id, label, site_id")
+    .or(`site_id.is.null,site_id.eq.${siteId}`);
+  const want = label.toLocaleLowerCase("id");
+  return (data ?? []).find((a) => a.id !== except && a.label.trim().toLocaleLowerCase("id") === want) ?? null;
+}
+
+function duplicateMessage(hit: { label: string; site_id: string | null }) {
+  return hit.site_id
+    ? `Jenis "${hit.label}" sudah ada di site ini.`
+    : `"${hit.label}" sudah ada sebagai jenis standar — centang yang itu.`;
+}
+
+/**
+ * null when id is the site's own type; otherwise the refusal. Another site's
+ * type reads as not-found, like every cross-site record (§19.6).
+ */
+async function notOwnType(siteId: string, id: string, verb: string) {
+  const { data } = await createAdminClient().from("amenities").select("site_id").eq("id", id).maybeSingle();
+  if (data && data.site_id === siteId) return null;
+  if (data && data.site_id === null) return { error: `Jenis standar tidak bisa ${verb} dari site.` };
+  return { error: "Not found." };
+}
+
+export async function createAmenityType(siteId: string, input: { label: string; category: string }) {
+  try { await requireSiteAccess(siteId, "site.settings"); } catch { return { error: "Not found." }; }
+  const t = readType(input);
+  if ("error" in t) return t;
+  const hit = await sameLabel(siteId, t.label);
+  if (hit) return { error: duplicateMessage(hit) };
+
+  // code is UNIQUE across every site and never shown; a site's own type gets
+  // one that cannot meet a standard code (those have no "site_" prefix).
+  const code = `site_${crypto.randomUUID().replace(/-/g, "")}`;
+  const { data, error } = await createAdminClient().from("amenities")
+    .insert({ site_id: siteId, code, label: t.label, category: t.category })
+    .select("id").single();
+  if (error) return { error: error.code === "23505" ? `Jenis "${t.label}" sudah ada di site ini.` : error.message };
+  revalidatePath(`/site/${siteId}`);
+  return { success: true, id: data.id as string };
+}
+
+export async function updateAmenityType(siteId: string, id: string, input: { label: string; category: string }) {
+  try { await requireSiteAccess(siteId, "site.settings"); } catch { return { error: "Not found." }; }
+  const refusal = await notOwnType(siteId, id, "diubah");
+  if (refusal) return refusal;
+  const t = readType(input);
+  if ("error" in t) return t;
+  const hit = await sameLabel(siteId, t.label, id);
+  if (hit) return { error: duplicateMessage(hit) };
+
+  const { error } = await createAdminClient().from("amenities")
+    .update({ label: t.label, category: t.category }).eq("id", id).eq("site_id", siteId);
+  if (error) return { error: error.code === "23505" ? `Jenis "${t.label}" sudah ada di site ini.` : error.message };
+  revalidatePath(`/site/${siteId}`);
+  return { success: true };
+}
+
+/**
+ * Only a type nothing uses. Deleting one still ticked would silently take it
+ * off the building, its units and their photos; the operator unticks first,
+ * where the form already says what goes with it.
+ */
+export async function deleteAmenityType(siteId: string, id: string) {
+  try { await requireSiteAccess(siteId, "site.settings"); } catch { return { error: "Not found." }; }
+  const refusal = await notOwnType(siteId, id, "dihapus");
+  if (refusal) return refusal;
+  const admin = createAdminClient();
+  const count = async (table: string) =>
+    (await admin.from(table).select("amenity_id", { count: "exact", head: true }).eq("amenity_id", id)).count ?? 0;
+  const [onSite, onUnits, inBundles] = await Promise.all([
+    count("site_amenities"), count("unit_amenities"), count("site_bundle_amenities"),
+  ]);
+  const used = [
+    onSite && "gedung",
+    onUnits && `${onUnits} unit`,
+    inBundles && `${inBundles} paket`,
+  ].filter(Boolean);
+  if (used.length) return { error: `Masih dipakai di ${used.join(", ")}. Lepas centangnya dulu, lalu hapus.` };
+
+  const { error } = await admin.from("amenities").delete().eq("id", id).eq("site_id", siteId);
+  if (error) return { error: error.message };
   revalidatePath(`/site/${siteId}`);
   return { success: true };
 }

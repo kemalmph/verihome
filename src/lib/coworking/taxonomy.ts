@@ -143,3 +143,14 @@ export const MEMBERSHIP_STATUS_LABEL: Record<string, string> = {
 export function membershipEndsSoon(period: string, daysLeft: number): boolean {
   return daysLeft >= 0 && daysLeft <= (period === "yearly" ? 30 : 7);
 }
+
+/** Facility (amenity) categories; mirrors amenities_category_check. */
+export const AMENITY_CATEGORIES = ["comfort", "tech", "service", "safety", "other"] as const;
+export type AmenityCategory = (typeof AMENITY_CATEGORIES)[number];
+export const AMENITY_CATEGORY_LABEL: Record<AmenityCategory, string> = {
+  comfort: "Kenyamanan",
+  tech: "Teknis",
+  service: "Layanan",
+  safety: "Keamanan",
+  other: "Lainnya",
+};
