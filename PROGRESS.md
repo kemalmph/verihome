@@ -7,7 +7,7 @@ lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 Terakhir diperbarui: 2026-12-06 (aturan rumah / house rules per site —
 branch `claude/funny-hamilton-u1nq2q`, **PR #53**, migration
 `20261213090000` di produksi sebagai versi `20261206143931`, lihat "Sesi
-6 Des 2026 (lanjutan 15)") · sebelumnya (jenis site workspace/hunian, batch
+6 Des 2026 (lanjutan 15)"; System Reference versi 52) · sebelumnya (jenis site workspace/hunian, batch
 fasilitas dan jenis unit per kelompok — branch
 `claude/facility-type-add-edit-w8my5s`, **PR #52**, migration
 `20261212090000` di produksi sebagai versi `20261206141051`, lihat "Sesi 6
@@ -101,9 +101,13 @@ Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #52).
   SELECT dan tidak bisa mengeksekusi fungsi trigger. CHECK dan trigger
   dibuktikan dengan menulis baris di produksi dalam transaksi yang di-ROLLBACK
   (tidak ada data tertinggal).
-- System Reference (tidak diubah): perlu mencatat `house_rules`,
-  `site_house_rules`, tiga kolom baru di `sites`, guard trigger lintas-site,
-  dan lima aksi baru di matriks isolasi.
+- **System Reference versi 52** (atas permintaan owner, sebelum merge):
+  masthead (38 migration, terakhir 13 Des), §2 (baris `sites` dengan lima tipe
+  dan kelompoknya, baris amenities dengan `site_id`/`audience`, dua baris
+  baru untuk house rules dan kolom filter, satu baris RLS), §21 (baris
+  Dashboard dan Facilities di *The site menu*, bagian baru *House rules*),
+  dan footer (schema line + catatan revisi). Sekalian mencatat PR #51 dan #52,
+  yang belum tercatat di sana.
 - **Belum dibangun (usulan):** tampil di formulir pendaftaran publik
   (`/daftar/...`) dan di kontrak/cetak; filter publik putra/putri/hewan/
   pasutri.
