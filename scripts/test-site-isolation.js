@@ -199,6 +199,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // The site's own facility type (20261211090000), ticked on the building.
     S.amenType = (await one("insert into amenities(site_id, code, label) values ($1,$2,$3) returning id", [S.id, `site_iso_${tag}_${RUN}`, `Rooftop ${tag}`])).id;
     await q("insert into site_amenities(site_id, amenity_id) values ($1,$2)", [S.id, S.amenType]);
+    // The site's own house rule (20261213090000), ticked with a note.
+    S.houseRule = (await one("insert into house_rules(site_id, code, label) values ($1,$2,$3) returning id", [S.id, `site_iso_rule_${tag}_${RUN}`, `Sepatu dilepas ${tag}`])).id;
+    await q("insert into site_house_rules(site_id, rule_id, notes) values ($1,$2,'22.00')", [S.id, S.houseRule]);
     S.photo = (await one("insert into site_photos(site_id, kind, storage_key, caption) values ($1,'floor_plan',$2,'Lantai') returning id", [S.id, `site-photos/iso-${tag}-${RUN}.jpg`])).id;
     await q("insert into unit_amenities(unit_id, amenity_id) values ($1,$2)", [S.unit, amen[1]]);
     S.invite = (await one("insert into site_staff_invites(site_id, role, email, token_hash, expires_at) values ($1,'finance',$2,$3, now() + interval '1 day') returning id",
@@ -310,6 +313,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select * from folio_statement_sends where site_id=$1 order by id", [B.id]),
       q("select folio_statement_auto from sites where id=$1", [B.id]),
       q("select id, label, category from amenities where site_id=$1 order by id", [B.id]),
+      q("select id, label, category from house_rules where site_id=$1 order by id", [B.id]),
+      q("select * from site_house_rules where site_id=$1 order by rule_id", [B.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -335,6 +340,15 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["updateAmenityType(A, typeB)", "updateAmenityType", [A.id, B.amenType, { label: "HACK", category: "other" }]],
     ["deleteAmenityType(B, typeB)", "deleteAmenityType", [B.id, B.amenType]],
     ["deleteAmenityType(A, typeB)", "deleteAmenityType", [A.id, B.amenType]],
+    // House rules (20261213090000).
+    ["getHouseRules(B)", "getHouseRules", [B.id]],
+    ["saveSiteHouseRules(B)", "saveSiteHouseRules", [B.id, { rules: [], occupantGender: "male", petsPolicy: "allowed" }]],
+    ["saveSiteHouseRules(A, ruleB)", "saveSiteHouseRules", [A.id, { rules: [{ id: B.houseRule, notes: "HACK" }], petsPolicy: null }]],
+    ["createHouseRuleType(B)", "createHouseRuleType", [B.id, { label: "HACK", category: "other" }]],
+    ["updateHouseRuleType(B, ruleB)", "updateHouseRuleType", [B.id, B.houseRule, { label: "HACK", category: "other" }]],
+    ["updateHouseRuleType(A, ruleB)", "updateHouseRuleType", [A.id, B.houseRule, { label: "HACK", category: "other" }]],
+    ["deleteHouseRuleType(B, ruleB)", "deleteHouseRuleType", [B.id, B.houseRule]],
+    ["deleteHouseRuleType(A, ruleB)", "deleteHouseRuleType", [A.id, B.houseRule]],
     ["createUnit(B)", "createUnit", [F({ site_id: B.id, name: "HACK", unit_type: "private_room", letting_mode: "monthly" })]],
     ["updateUnit(uB, site B)", "updateUnit", [F(unitForm(B))]],
     ["updateUnit(uB, site A)", "updateUnit", [F(unitForm(B, { site_id: A.id }))]],
@@ -525,6 +539,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createAmenityType", [A.id, { label: "", category: "other" }], ["site.settings"]],
     ["updateAmenityType", [A.id, A.amenType, { label: "", category: "other" }], ["site.settings"]],
     ["deleteAmenityType", [A.id, A.amenType], ["site.settings"]],
+    // House rules: saving the set A already has is idempotent; an empty label
+    // is validation after the guard; delete is refused (still ticked) after it.
+    ["getHouseRules", [A.id], ["site.view"]],
+    ["saveSiteHouseRules", [A.id, { rules: [{ id: A.houseRule, notes: "22.00" }], petsPolicy: null }], ["site.settings"]],
+    ["createHouseRuleType", [A.id, { label: "", category: "other" }], ["site.settings"]],
+    ["updateHouseRuleType", [A.id, A.houseRule, { label: "", category: "other" }], ["site.settings"]],
+    ["deleteHouseRuleType", [A.id, A.houseRule], ["site.settings"]],
     ["createUnit", [F({ site_id: A.id })], ["site.units"]],
     ["updateUnit", [F({ id: A.unit, site_id: A.id })], ["site.units"]],
     ["retireUnit", [F({ id: A.retired, site_id: A.id })], ["site.units"]],

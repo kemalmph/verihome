@@ -4,7 +4,10 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (jenis site workspace/hunian, batch
+Terakhir diperbarui: 2026-12-06 (aturan rumah / house rules per site —
+branch `claude/funny-hamilton-u1nq2q`, PR belum dibuat, migration
+`20261213090000` **belum** di produksi menunggu persetujuan owner, lihat "Sesi
+6 Des 2026 (lanjutan 15)") · sebelumnya (jenis site workspace/hunian, batch
 fasilitas dan jenis unit per kelompok — branch
 `claude/facility-type-add-edit-w8my5s`, **PR #52**, migration
 `20261212090000` di produksi sebagai versi `20261206141051`, lihat "Sesi 6
@@ -46,6 +49,44 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 15, permintaan owner) — aturan rumah (house rules)
+
+Branch `claude/funny-hamilton-u1nq2q` (dari `main` setelah PR #52).
+
+- Owner: site belum punya house rules sama sekali. Pola sama dengan
+  fasilitas (PR #51, #52): standar per kelompok + milik site; yang perlu jadi
+  filter publik dibuat pilihan tetap di `sites`.
+- Migration **`20261213090000_site_house_rules.sql`**:
+  - `sites.occupant_gender` (`male`/`female`/`mixed` = putra/putri/campur,
+    NULL = belum ditentukan; di UI hanya untuk hunian) dan `sites.pets_policy`
+    (`allowed`/`not_allowed`/`on_request`, NULL = belum ditentukan).
+  - `house_rules` (vocabulary): `site_id` NULL = standar (migration saja),
+    terisi = milik site; `category` (`guests` Tamu & jam, `conduct`
+    Ketertiban, `space` Penggunaan ruang, `safety` Keamanan, `other`);
+    `audience` workspace/residence/all; label maks 120, unik per site
+    (abaikan huruf besar/kecil).
+  - `site_house_rules` (site_id, rule_id, `notes` maks 200 — mis. "22.00").
+    Berlaku untuk seluruh site saja, tidak per unit.
+  - Trigger: aturan tidak bisa pindah site; `site_house_rules` menolak aturan
+    milik site lain. RLS on, REVOKE dari anon/authenticated, hanya
+    service_role.
+  - 34 aturan standar: 12 semua, 8 workspace, 14 hunian. Hewan dan
+    putra/putri **bukan** centangan (kolom di `sites`).
+- `src/lib/actions/house-rule-actions.ts`: `getHouseRules` (site.view),
+  `saveSiteHouseRules` (centang + catatan + dua pilihan tetap, satu simpan;
+  site.settings), `createHouseRuleType`/`updateHouseRuleType`/
+  `deleteHouseRuleType` (site.settings; hapus hanya bila tidak dicentang).
+  Aturan site lain = "Not found." sebelum menulis apa pun.
+- UI: panel **Aturan rumah** di Dashboard, di bawah Detail site
+  (`HouseRulesPanel.tsx`) — tampilan baca untuk semua yang bisa melihat
+  dashboard; Ubah dan "Aturan milik site" untuk site.settings. Yang
+  ditawarkan = kelompoknya + `all` + milik site + yang sudah dicentang.
+- Tes: `scripts/test-house-rules.js` baru (browser + DB);
+  `test-site-isolation.js` + 8 aksi lintas-site, 5 baris matriks, 2 tabel di
+  snapshot B.
+- **Belum dibangun (usulan):** tampil di formulir pendaftaran publik
+  (`/daftar/...`) dan di kontrak/cetak; filter publik putra/putri/hewan.
 
 ### Sesi 6 Des 2026 (lanjutan 14, permintaan owner) — workspace dan hunian — **PR #52**
 
