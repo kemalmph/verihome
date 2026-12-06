@@ -194,6 +194,7 @@ export function FormsPanel({ siteId, forms, canEdit }: { siteId: string; forms: 
                   onFocus={(e) => e.currentTarget.select()} />
                 <button type="button" className={smallBtn} onClick={() => copy(f)}>{copied === f.id ? "Tersalin" : "Salin tautan"}</button>
                 <a href={`/daftar/${f.public_token}`} target="_blank" rel="noreferrer" className={smallBtn}>Buka</a>
+                <a href={`/site/${siteId}/members/formulir/${f.id}/qr`} className={smallBtn} data-form-qr>Kode QR</a>
               </div>
             </li>
           ))}
