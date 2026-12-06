@@ -5,7 +5,7 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (email, akun media sosial dan kontak di
-Detail Site — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, migration
+Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya — branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, migration
 `20261210090000` **belum di produksi**, lihat "Sesi 6 Des 2026 (lanjutan 11)")
 · sebelumnya (Detail site pindah ke Dashboard, tempat
 denah di Facilities — branch `claude/zen-hypatia-sjdjdc`, **PR #48**,
@@ -56,6 +56,12 @@ Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #48).
   `check-migration-completeness` lulus; tes browser belum dijalankan.
 - System Reference: §2 (kolom `sites`) dan §21 (paragraf detail site) perlu
   disesuaikan — belum diubah.
+- **Dashboard saja** (permintaan susulan owner): logo di tepi **kiri-bawah**
+  cover dan nama site (+ alamat) di sebelah kanannya — `SiteBanner
+  size="dashboard"` menerima `children` (`data-site-cover-title`). Panel lain
+  tetap logo di tengah. Di ponsel nama turun ke bawah logo. Tes
+  member-forms: cek posisi logo dan judul (1280 px). §21 *The site menu*
+  (baris Dashboard, paragraf banner) perlu disesuaikan.
 
 ### Sesi 6 Des 2026 (lanjutan 10, permintaan owner) — Detail site di Dashboard, denah di Facilities — **PR #48**
 
