@@ -133,6 +133,56 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     check((await q("select 1 from amenities where id=$1", [typeId])).length === 0, "unused type deleted");
     check(!(await panel.locator(`[data-amenity-type="${renamed}"]`).count()), "...and gone from the panel");
 
+    // ── workspace vs residence batches (20261212090000) ──
+    // §19.9: every new value proven by writing a row.
+    for (const t of ["coworking", "creative_hub", "kos", "coliving", "apartment"]) {
+      let ok = true;
+      try { await q("update sites set site_type=$1 where id=$2", [t, B.id]); } catch { ok = false; }
+      check(ok, `site_type '${t}' accepted by the database`);
+    }
+    for (const t of ["room", "shared_room_bed", "apartment_unit"]) {
+      let ok = true;
+      try { await q("insert into lettable_units(site_id, name, unit_type, letting_mode) values ($1,$2,$3,'monthly')", [B.id, `U-${t}`, t]); } catch { ok = false; }
+      check(ok, `unit_type '${t}' accepted by the database`);
+    }
+    await q("delete from lettable_units where site_id=$1", [B.id]);
+
+    const pickerLabels = async (slug) => {
+      await page.goto(`${BASE}/site/${slug}/facilities`, { waitUntil: "networkidle" });
+      await page.locator('[data-panel="site-amenities"]').getByRole("button", { name: "Ubah" }).click();
+      const labels = await page.locator('[data-panel="site-amenities"] input[name="amenity"]').evaluateAll(
+        (els) => els.map((e) => e.closest("label").textContent.trim()));
+      await page.getByRole("button", { name: "Tambah unit" }).click();
+      const unitTypes = await page.locator('[data-unit-form="create"] select[name="unit_type"] option').allTextContents();
+      return { labels, unitTypes };
+    };
+
+    await q("update sites set site_type='kos' where id=$1", [B.id]);
+    let r = await pickerLabels(B.slug);
+    check(r.labels.includes("Kamar mandi dalam") && r.labels.includes("Laundry / mesin cuci"), "kos site is offered residence types");
+    check(r.labels.includes("WiFi") && r.labels.includes("Parkir motor"), "...and types for both batches");
+    check(!r.labels.includes("Proyektor") && !r.labels.includes("Phone booth"), "...but not workspace-only types");
+    check(r.unitTypes.includes("Kamar") && r.unitTypes.includes("Unit apartemen") && !r.unitTypes.includes("Hot desk"),
+      `kos site's unit types are residential (${r.unitTypes.join(", ")})`);
+
+    const projector = (await one("select id from amenities where code='projector' and site_id is null")).id;
+    await q("insert into site_amenities(site_id, amenity_id) values ($1,$2)", [B.id, projector]);
+    r = await pickerLabels(B.slug);
+    check(r.labels.includes("Proyektor"), "a ticked type from the other batch stays offered (nothing hidden is lost)");
+
+    r = await pickerLabels(A.slug);
+    check(r.labels.includes("Proyektor") && r.labels.includes("Loker pribadi"), "coworking site is offered workspace types");
+    check(!r.labels.includes("Kamar mandi dalam") && !r.labels.includes("Kolam renang"), "...but not residence-only types");
+    check(r.unitTypes.includes("Hot desk") && !r.unitTypes.includes("Kamar"), "coworking site's unit types are workspace");
+
+    // A unit keeps its type when the site's batch no longer offers it.
+    await q("update sites set site_type='coliving' where id=$1", [A.id]);
+    await page.goto(`${BASE}/site/${A.slug}/facilities`, { waitUntil: "networkidle" });
+    await page.locator('[data-unit-row="Ruang Uji"]').getByText("Ubah", { exact: true }).click();
+    const editSel = page.locator('[data-unit-form="edit"] select[name="unit_type"]');
+    check(await editSel.inputValue() === "private_room", "editing a workspace unit on a residence site keeps its type selected");
+    await page.screenshot({ path: `${OUT}/amenity-batches.png`, fullPage: true });
+
     check(errors.length === 0, `no page errors or 5xx (${errors.join(" | ")})`);
   } finally {
     await browser.close();
