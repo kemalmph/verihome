@@ -5,7 +5,7 @@ Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
 Terakhir diperbarui: 2026-12-06 (poster QR dibuat pas satu halaman A4 —
-branch `claude/zen-hypatia-sjdjdc`, **belum ada PR**, lihat "Sesi 6 Des 2026
+branch `claude/zen-hypatia-sjdjdc`, **PR #50**, lihat "Sesi 6 Des 2026
 (lanjutan 12)") · sebelumnya (email, akun media sosial dan kontak di
 Detail Site; logo dashboard di kiri-bawah dengan nama di sampingnya; logo
 di tengah + nama site besar di formulir publik dan poster QR — branch
@@ -40,7 +40,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 6 Des 2026 (lanjutan 12, permintaan owner) — poster QR pas satu halaman A4 — **belum ada PR**
+### Sesi 6 Des 2026 (lanjutan 12, permintaan owner) — poster QR pas satu halaman A4 — **PR #50**
 
 Branch `claude/zen-hypatia-sjdjdc` (dimulai ulang dari `main` setelah PR #49).
 
