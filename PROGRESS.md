@@ -4,8 +4,9 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-06 (pratinjau formulir sebelum disimpan — belum
-di-PR, lihat "Sesi 6 Des 2026 (lanjutan)"; sebelumnya kode QR formulir — **PR #43**,
+Terakhir diperbarui: 2026-12-06 (pratinjau formulir sebelum disimpan dan logo
+Cosystem dikecilkan jadi "Managed by" — belum di-PR, lihat "Sesi 6 Des 2026
+(lanjutan)" dan "(lanjutan 2)"; sebelumnya kode QR formulir — **PR #43**,
 lihat "Sesi 6 Des 2026"; System Reference versi 45) · sebelumnya 2026-12-05, branch kerja
 `claude/practical-heisenberg-2dlem1` (formulir pendaftaran member, folio grup
 massal, kirim tagihan email/WA — **PR #42**, lihat "Sesi 5 Des 2026 (sore)"
@@ -17,6 +18,25 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 6 Des 2026 (lanjutan 2, permintaan owner) — logo Cosystem dikecilkan di halaman yang dilihat member
+
+Permintaan owner: di formulir pendaftaran dan poster QR yang dilihat member,
+logo Cosystem jangan terlalu menonjol — cukup kecil di bawah, "managed by
+[logo]".
+
+- Komponen baru `src/components/brand/ManagedBy.tsx`: "Managed by" + `Logo`
+  tinggi 13 px, opasitas 70%, teks `text-ink-3` 11 px. Logo tetap komponen
+  `Logo` (DESIGN.md §5: jangan mengganti logo dengan teks).
+- `/daftar/[token]`: logo besar di atas dihapus; `ManagedBy` di paling bawah,
+  setelah catatan penyimpanan data. Nama site tetap jadi kicker kartu.
+- Poster QR: logo 30 px di atas dihapus; nama site naik jadi baris pertama
+  (`text-sm`); `ManagedBy` di bawah poster. Cetak tetap satu halaman A4.
+- Tes: `test-member-forms-and-statements` 63/0 (+2: di poster dan di formulir
+  publik logo Cosystem hanya muncul sekali, di dalam `ManagedBy`).
+- Tanpa migration. System Reference **tidak** diubah (tidak ada bagian yang
+  menjelaskan letak logo; butir poster QR di §21 menyebut isi poster —
+  "logo" tidak disebut, jadi tetap benar).
 
 ### Sesi 6 Des 2026 (lanjutan, permintaan owner) — pratinjau formulir sebelum disimpan
 
