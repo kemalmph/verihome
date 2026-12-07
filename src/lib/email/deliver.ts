@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import { EMAIL_FROM } from "./from";
 
 /**
  * Deliver one email. EMAIL_DELIVERY=log (local tests only) records it as sent
@@ -16,7 +17,7 @@ export async function deliverEmail(to: string, mail: { subject: string; html: st
   try {
     const resend = new Resend(key);
     const { data, error } = await resend.emails.send({
-      from: process.env.BILLING_EMAIL_FROM ?? "Cosystem <onboarding@resend.dev>",
+      from: process.env.BILLING_EMAIL_FROM || EMAIL_FROM,
       to, subject: mail.subject, html: mail.html, text: mail.text,
     });
     if (error) return { ok: false as const, error: error.message };

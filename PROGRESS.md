@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -810,7 +810,7 @@ Kode:
   `test-member-forms-and-statements` 52/0. (`member-groups` dan `members-ui`
   butuh `scripts/seed-test-admin.js` lebih dulu di DB baru.)
 - PR #42; migration sudah di produksi (lihat di atas).
-- **Belum**: verifikasi domain `cosystem.co` di Resend dan set env
+- **Belum** (sebagian beres 7 Des 2026, lihat sesi itu): verifikasi domain `cosystem.co` di Resend dan set env
   `BILLING_EMAIL_FROM` di Vercel — sampai itu, email tagihan ke selain pemilik
   akun Resend tercatat *failed* (tombol WA tetap jalan).
 - **System Reference versi 44** (atas permintaan owner, sebelum merge PR #42):
@@ -1065,6 +1065,22 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ---
 
 ## Selesai
+
+### Sesi 7 Des 2026 — Resend & email domain (PR #57)
+- **Cloudflare Email Routing** aktif untuk `cosystem.co` (owner, lewat
+  dashboard): `team@cosystem.co` diteruskan ke Gmail owner. MX + SPF root
+  milik Email Routing — jangan diubah.
+- **Resend**: domain `cosystem.co` ditambahkan (region Tokyo); record dipasang
+  oleh integrasi Cloudflare milik Resend: CNAME `send`, CNAME `rsend`, TXT
+  `resend._domainkey`. Ditambah TXT `_dmarc` = `v=DMARC1; p=none;` lewat API
+  Cloudflare (session ini punya token Cloudflare dengan akses DNS zone ini).
+- Kode: `src/lib/email/from.ts` (`EMAIL_FROM`, default
+  `Cosystem <team@cosystem.co>`) dipakai semua pengirim — `deliver.ts`
+  (`BILLING_EMAIL_FROM` tetap menang), `submit-property.ts`,
+  `book-consultation.ts`, webhook Xendit. Tidak ada lagi
+  `onboarding@resend.dev`.
+- **Masih di tangan owner**: klik Verify di Resend, buat API key, set
+  `RESEND_API_KEY` di Vercel, redeploy, lalu tes kirim tagihan folio.
 
 ### Sesi 7 Des 2026 (PR #56)
 - Semua email kontak sistem disatukan ke **`team@cosystem.co`** (permintaan
@@ -2458,6 +2474,7 @@ Dua hal yang sempat menjebak:
 | `PAYMENT_PROVIDER` | `manual` di produksi |
 | `XENDIT_SECRET_KEY`, `XENDIT_WEBHOOK_TOKEN` | belum aktif |
 | `RESEND_API_KEY` | email |
+| `EMAIL_FROM` | pengirim semua email (opsional; default `Cosystem <team@cosystem.co>`) |
 | `BILLING_EMAIL_FROM` | pengirim email tagihan folio (opsional; perlu domain terverifikasi di Resend) |
 | `TELEGRAM_BOT_TOKEN` | token bot @cosystemcobot dari BotFather (**rahasia**, server saja); memverifikasi tombol "Hubungkan Telegram". Diset owner di Vercel (Production), 6 Des 2026 |
 | `TELEGRAM_BOT_USERNAME` | `cosystemcobot` (tanpa @); tanpa kedua env ini tombol tidak tampil, kolom ketik username tetap ada |

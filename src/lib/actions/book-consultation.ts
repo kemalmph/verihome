@@ -1,6 +1,7 @@
 "use server";
 
 import { Resend } from "resend";
+import { EMAIL_FROM } from "@/lib/email/from";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaymentProvider, isBankTransfer } from "@/lib/payment";
@@ -100,7 +101,7 @@ export async function bookConsultation(formData: FormData) {
       // would ask the guest to transfer nothing.
       if (row.fully_covered) {
         await resend.emails.send({
-          from: "Cosystem <onboarding@resend.dev>",
+          from: EMAIL_FROM,
           to: process.env.TEAM_EMAIL ?? "team@cosystem.co",
           subject: `Consultation paid with credit: ${pkg.label}`,
           html: `<p>User ${user.email} booked a <strong>${pkg.label}</strong> fully covered by credit (Rp ${creditApplied.toLocaleString("id-ID")}). Consultation ID: ${consultation.id}.</p>`,
@@ -141,7 +142,7 @@ export async function bookConsultation(formData: FormData) {
 
   // Notify team
   await resend.emails.send({
-    from: "Cosystem <onboarding@resend.dev>",
+    from: EMAIL_FROM,
     to: process.env.TEAM_EMAIL ?? "team@cosystem.co",
     subject: `New consultation booking: ${pkg.label}`,
     html: `<p>User ${user.email} booked a <strong>${pkg.label}</strong>. Consultation ID: ${consultation.id}. ${howToPay}${creditApplied > 0 ? ` Credit applied: Rp ${creditApplied.toLocaleString("id-ID")}.` : ""}</p>`,
