@@ -53,7 +53,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 <p className="text-2xl font-extrabold text-ink tracking-tight">Cosystem</p>
                 <p className="text-xs text-ink-3 mt-1 leading-relaxed">
                   Sewa properti tepercaya di Jakarta<br />
-                  connect@cosystem.co
+                  team@cosystem.co
                 </p>
               </div>
               <div className="text-right">

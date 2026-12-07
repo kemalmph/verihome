@@ -101,7 +101,7 @@ export async function bookConsultation(formData: FormData) {
       if (row.fully_covered) {
         await resend.emails.send({
           from: "Cosystem <onboarding@resend.dev>",
-          to: process.env.TEAM_EMAIL ?? "connect@cosystem.co",
+          to: process.env.TEAM_EMAIL ?? "team@cosystem.co",
           subject: `Consultation paid with credit: ${pkg.label}`,
           html: `<p>User ${user.email} booked a <strong>${pkg.label}</strong> fully covered by credit (Rp ${creditApplied.toLocaleString("id-ID")}). Consultation ID: ${consultation.id}.</p>`,
         }).catch(() => null);
@@ -142,7 +142,7 @@ export async function bookConsultation(formData: FormData) {
   // Notify team
   await resend.emails.send({
     from: "Cosystem <onboarding@resend.dev>",
-    to: process.env.TEAM_EMAIL ?? "connect@cosystem.co",
+    to: process.env.TEAM_EMAIL ?? "team@cosystem.co",
     subject: `New consultation booking: ${pkg.label}`,
     html: `<p>User ${user.email} booked a <strong>${pkg.label}</strong>. Consultation ID: ${consultation.id}. ${howToPay}${creditApplied > 0 ? ` Credit applied: Rp ${creditApplied.toLocaleString("id-ID")}.` : ""}</p>`,
   }).catch(() => null);

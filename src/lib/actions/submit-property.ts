@@ -124,7 +124,7 @@ export async function submitProperty(formData: FormData) {
     // Internal notification to Cosystem team
     resend.emails.send({
       from: emailFrom,
-      to: process.env.TEAM_EMAIL ?? "connect@cosystem.co",
+      to: process.env.TEAM_EMAIL ?? "team@cosystem.co",
       subject: `New property submission: ${name} (${area})`,
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto;">
