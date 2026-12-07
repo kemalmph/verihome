@@ -3,7 +3,7 @@
 Status (7 Des 2026): **rencana final, semua keputusan owner sudah ada.** Fase 1
 (profil jadi akun, PR #69), fase 2 (penyewa = member,
 `20261217090000_residents_become_members.sql`, PR #71) dan fase 3 (beranda &
-subhalaman site, branch `claude/fase-3-panel-member-b0u19z`) sudah dikerjakan;
+subhalaman site, PR #72) sudah dikerjakan;
 berikutnya fase 4 (Tagihan & Membership per site).
 
 Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
