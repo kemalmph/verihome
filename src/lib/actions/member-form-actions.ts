@@ -7,10 +7,12 @@ import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { claimUsername, findOrCreateMemberUser } from "@/lib/coworking/member-user";
-import { parseUsername } from "@/lib/auth/username";
 import bcrypt from "bcryptjs";
-import { parseBirthYear, parseFields, parseTelegram, readAnswers, type Answer, type FormField } from "@/lib/coworking/member-forms";
-import { discardPhoto, readPhoto, storePhoto } from "@/lib/coworking/member-photos";
+import { parseFields, readAnswers, type Answer, type FormField } from "@/lib/coworking/member-forms";
+import {
+  PROFILE_COLUMNS, parseBirthYear, parseGender, parseTelegram, parseUsername, readPhoto, type AccountProfile,
+} from "@/lib/coworking/member-fields";
+import { discardPhoto, storePhoto } from "@/lib/coworking/member-photos";
 import { verifyTelegramLogin } from "@/lib/telegram/login";
 
 /**
@@ -174,8 +176,10 @@ export async function updateMemberForm(siteId: string, formId: string, fd: FormD
 /**
  * Accept: the account (found or created by email) becomes a member of this
  * site, or — when they already are — the application is linked to that
- * member and fills only what is blank. Nothing a member already has is
- * overwritten by what they typed into a public form.
+ * member. Either way, what the form carries fills only what is blank, on the
+ * site_members row (company, group) and on the account (the profile).
+ * Nothing a person already has is overwritten by what someone typed into a
+ * public form.
  */
 export async function approveApplication(siteId: string, applicationId: string) {
   return siteGuard(async () => {
@@ -200,9 +204,6 @@ export async function approveApplication(siteId: string, applicationId: string) 
     const passwordNote = app.password_hash && !who.created
       ? "Email ini sudah punya akun Cosystem: password lamanya tetap berlaku." : null;
 
-    const { data: existing } = await admin.from("site_members")
-      .select("id, company_name, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, group_id")
-      .eq("site_id", siteId).eq("user_id", who.userId).maybeSingle();
     // The group they chose, if it still takes members (FK keeps it on this site).
     let groupId: string | null = null;
     if (app.group_id) {
@@ -210,27 +211,22 @@ export async function approveApplication(siteId: string, applicationId: string) 
         .eq("id", app.group_id).eq("site_id", siteId).maybeSingle();
       if (g?.status === "active") groupId = g.id as string;
     }
+    const { data: existing } = await admin.from("site_members")
+      .select("id, company_name, group_id")
+      .eq("site_id", siteId).eq("user_id", who.userId).maybeSingle();
     let memberId: string;
     let already = false;
     if (existing) {
       memberId = existing.id as string;
       already = true;
-      const patch: Record<string, string | number> = {};
-      for (const k of ["company_name", "gender", "profession", "nickname", "birth_year", "social_media", "photo_key"] as const) {
-        if (!existing[k] && app[k]) patch[k] = app[k];
-      }
-      // Telegram: username and verified id travel together. A verified
-      // connection replaces a typed username; nothing replaces a verified one.
-      if (!existing.telegram_id && app.telegram_id) { patch.telegram_id = app.telegram_id; patch.telegram = app.telegram; }
-      else if (!existing.telegram_id && !existing.telegram && app.telegram) patch.telegram = app.telegram;
+      const patch: Record<string, string> = {};
+      if (!existing.company_name && app.company_name) patch.company_name = app.company_name;
       if (!existing.group_id && groupId) patch.group_id = groupId;
       if (Object.keys(patch).length) await admin.from("site_members").update(patch).eq("id", memberId);
     } else {
       const { data: sm, error } = await admin.from("site_members").insert({
         site_id: siteId, user_id: who.userId,
-        company_name: app.company_name, gender: app.gender, profession: app.profession,
-        nickname: app.nickname, birth_year: app.birth_year, social_media: app.social_media, telegram: app.telegram, telegram_id: app.telegram_id,
-        photo_key: app.photo_key, group_id: groupId,
+        company_name: app.company_name, group_id: groupId,
         joined_on: jakartaToday(), added_by: access.actor.userId,
         notes: "Mendaftar lewat formulir.",
       }).select("id").single();
@@ -243,6 +239,29 @@ export async function approveApplication(siteId: string, applicationId: string) 
         already = true;
       } else {
         memberId = sm.id as string;
+      }
+    }
+
+    // The profile is the account's (20261216090000). A public form can be
+    // sent with anybody's email, so what it carries only ever fills what the
+    // account has blank — at every site, whoever approves, whether or not
+    // the person has signed in. Telegram travels as a pair, and only into an
+    // account with no Telegram at all: a verified id from a form must never
+    // redirect someone's statements to another chat.
+    {
+      const { data: cur } = await admin.from("users").select(PROFILE_COLUMNS).eq("id", who.userId).maybeSingle();
+      const acct = (cur ?? {}) as Partial<AccountProfile>;
+      const fill: Record<string, string | number> = {};
+      for (const k of ["gender", "profession", "nickname", "birth_year", "social_media", "photo_key"] as const) {
+        if (acct[k] == null && app[k] != null) fill[k] = app[k];
+      }
+      if (!acct.telegram && !acct.telegram_id && (app.telegram || app.telegram_id)) {
+        if (app.telegram) fill.telegram = app.telegram;
+        if (app.telegram_id) fill.telegram_id = app.telegram_id;
+      }
+      if (Object.keys(fill).length) {
+        const { error: pe } = await admin.from("users").update(fill).eq("id", who.userId);
+        if (pe) return { error: pe.message };
       }
     }
 
@@ -339,8 +358,7 @@ export async function submitMemberApplication(token: string, fd: FormData) {
   if (!EMAIL.test(email)) return { error: "Email tidak valid." };
   const phone = txt(fd, "phone", 40);
   if (phone && !/^[+\d][\d\s-]{6,}$/.test(phone)) return { error: "Nomor WhatsApp tidak valid." };
-  const g = txt(fd, "gender");
-  const gender = g === "male" || g === "female" ? g : null;
+  const gender = parseGender(txt(fd, "gender"));
   const nickname = txt(fd, "nickname", 100);
   if (!nickname) return { error: "Nama panggilan harus diisi." };
   const by = parseBirthYear(txt(fd, "birth_year", 4), Number(jakartaToday().slice(0, 4)));

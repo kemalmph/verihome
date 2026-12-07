@@ -318,6 +318,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select id, label, category from house_rules where site_id=$1 order by id", [B.id]),
       q("select * from site_house_rules where site_id=$1 order by rule_id", [B.id]),
       q("select * from site_payment_channels where site_id=$1 order by id", [B.id]),
+      // The member's account profile (20261216090000): shared by A and B, so
+      // shown at B — nothing aimed at B may change it.
+      q("select id, name, phone_whatsapp, username, nickname, gender, profession, birth_year, social_media, telegram, telegram_id, photo_key, profile_updated_at from users where id=$1", [users.nobody.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -374,6 +377,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["addSiteMember(B)", "addSiteMember", [B.id, F({ name: "HACK", email: `hack-${RUN}@test.invalid` })]],
     ["updateSiteMember(B, smB)", "updateSiteMember", [B.id, B.sm, F({ status: "inactive", company_name: "HACK" })]],
     ["updateSiteMember(A, smB)", "updateSiteMember", [A.id, B.sm, F({ status: "inactive", company_name: "HACK" })]],
+    ["updateSiteMember(A, smB) profile", "updateSiteMember", [A.id, B.sm, F({ status: "active", nickname: "HACK", profession: "HACK", telegram: "hack_hack" })]],
     ["updatePlan(B, planB)", "updatePlan", [B.id, B.plan, F({ name: "HACK", price: "1", period: "monthly" })]],
     ["updatePlan(A, planB)", "updatePlan", [A.id, B.plan, F({ name: "HACK", price: "1", period: "monthly" })]],
     ["setPlanStatus(B, planB)", "setPlanStatus", [B.id, B.plan, "retired"]],
@@ -526,6 +530,24 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   }
   const after = await snapshotB();
   check(before === after, "site B's rows are unchanged after every cross-site attempt");
+
+  // ── 2b. the shared account's profile (20261216090000) ───────────────────
+  // nobody is a member of A and of B and has signed in: their profile is
+  // theirs. A's staff saving A's own member row change A's fields, never the
+  // profile B sees — and the answer says only that the member keeps it.
+  {
+    const prof = () => one("select nickname, profession, telegram from users where id=$1", [users.nobody.id]);
+    const was = await prof();
+    const r = await call("updateSiteMember", [A.id, A.sm, F({ status: "active", company_name: `Perusahaan A`, nickname: "Dari A", profession: "Diubah A", telegram: "dari_site_a" })], "front_office");
+    const now = await prof();
+    check(JSON.stringify(was) === JSON.stringify(now), "staff of A cannot change the profile of a member who has signed in");
+    check(/diatur oleh member sendiri/.test(r.text) && !r.text.includes(B.name) && !r.text.includes(B.slug) && !/site lain/i.test(r.text),
+      "…and are told only that the member keeps it — nothing about site B");
+    check((await one("select company_name from site_members where id=$1", [A.sm])).company_name === "Perusahaan A", "…while A's own fields are saved");
+    const pageA = await page(`/site/${A.slug}/members/${A.sm}`, "front_office");
+    check(pageA.status === 200 && /data-profile-locked="member"/.test(pageA.text) && !pageA.text.includes(B.name),
+      "A's member page shows the profile read-only, \"diatur oleh member\", without naming B");
+  }
 
   // ── 3. matrix on A ──────────────────────────────────────────────────────
   const freshResItem = async () => (await one("insert into reservation_items(reservation_id, name, qty) values ($1,'Tmp',1) returning id", [A.res])).id;

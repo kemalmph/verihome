@@ -5,18 +5,27 @@ import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { claimUsername, findOrCreateMemberUser } from "@/lib/coworking/member-user";
-import { parseUsername } from "@/lib/auth/username";
-import { parseBirthYear, parseTelegram } from "@/lib/coworking/member-forms";
-import { discardPhoto, readPhoto, storePhoto } from "@/lib/coworking/member-photos";
+import {
+  PROFILE_COLUMNS, changedKeys, parseUsername, readPhoto, readProfileFields,
+  type AccountProfile,
+} from "@/lib/coworking/member-fields";
+import { discardPhoto, discardPhotoIfUnused, storeAccountPhoto } from "@/lib/coworking/member-photos";
+import { LOCK_NOTE, profileLock, profileLocks, type ProfileLock } from "@/lib/coworking/account-profile";
 
 /**
  * Site members: a Cosystem user who is a member of one site
  * (site_members, 20261201210000).
  *
- * The person — name, email, phone — is the public.users row, one per person
- * across every site. What this site knows about them (company billed, notes,
- * active or not) is the site_members row. Memberships, the plans they buy,
- * point at the site member.
+ * The person — name, email, phone, and since 20261216090000 their whole
+ * profile (nickname, gender, profession, birth year, social media, Telegram,
+ * photo) — is the public.users row, one per person across every site. What
+ * this site knows about them (company billed, notes, group, active or not)
+ * is the site_members row. Memberships, the plans they buy, point at the
+ * site member.
+ *
+ * Staff may change the profile only while nobody has signed in to the
+ * account (account-profile.ts): after that it is the person's, shown
+ * read-only here ("diatur oleh member").
  *
  * Every function checks site access itself (§19.6). A member id from the
  * client is looked up together with the site, so another site's member is
@@ -28,11 +37,6 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const txt = (fd: FormData, k: string) => {
   const v = ((fd.get(k) as string) ?? "").trim();
   return v === "" ? null : v;
-};
-
-const gender = (fd: FormData) => {
-  const g = txt(fd, "gender");
-  return g === "male" || g === "female" ? g : null;
 };
 
 const jakartaToday = () =>
@@ -60,6 +64,12 @@ export interface SiteMemberRow {
   telegram_verified: boolean;
   /** A profile photo is stored; read it through the member-photo route. */
   has_photo: boolean;
+  /**
+   * Whether staff may change the account's profile (name, phone, username
+   * and the fields above): null yes; "member" the person has signed in and
+   * keeps it themselves; "staff" the account is also staff or an owner.
+   */
+  profile_locked: ProfileLock;
   status: "active" | "inactive";
   joined_on: string;
   /** Long-let units held now or next, plus short-let units (hot desk, rooms) booked for today. */
@@ -89,8 +99,9 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
 
   const { data: members } = await admin
     .from("site_members")
-    .select("id, user_id, status, company_name, notes, gender, profession, nickname, birth_year, social_media, telegram, telegram_id, photo_key, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp, username)")
+    .select(`id, user_id, status, company_name, notes, joined_on, group_id, users!site_members_user_id_fkey(name, email, phone_whatsapp, username, ${PROFILE_COLUMNS})`)
     .eq("site_id", siteId);
+  const locks = await profileLocks(admin, (members ?? []).map((m) => m.user_id as string));
 
   const { data: groups } = await admin
     .from("site_member_groups").select("id, name").eq("site_id", siteId);
@@ -146,7 +157,7 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
 
   const rows: SiteMemberRow[] = (members ?? []).map((sm) => {
     const u = (Array.isArray(sm.users) ? sm.users[0] : sm.users) as
-      { name: string | null; email: string | null; phone_whatsapp: string | null; username: string | null } | null;
+      ({ name: string | null; email: string | null; phone_whatsapp: string | null; username: string | null } & AccountProfile) | null;
     const list = [...(byMember.get(sm.id) ?? [])].sort((a, b) =>
       (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) ||
       String(b.ends_on).localeCompare(String(a.ends_on)));
@@ -160,14 +171,15 @@ export async function listSiteMembers(siteId: string): Promise<SiteMemberRow[]> 
       username: u?.username ?? null,
       company_name: sm.company_name,
       notes: sm.notes,
-      gender: (sm.gender as "male" | "female" | null) ?? null,
-      profession: sm.profession ?? null,
-      nickname: sm.nickname ?? null,
-      birth_year: sm.birth_year ?? null,
-      social_media: sm.social_media ?? null,
-      telegram: sm.telegram ?? null,
-      telegram_verified: !!sm.telegram_id,
-      has_photo: !!sm.photo_key,
+      gender: u?.gender ?? null,
+      profession: u?.profession ?? null,
+      nickname: u?.nickname ?? null,
+      birth_year: u?.birth_year ?? null,
+      social_media: u?.social_media ?? null,
+      telegram: u?.telegram ?? null,
+      telegram_verified: !!u?.telegram_id,
+      has_photo: !!u?.photo_key,
+      profile_locked: locks.get(sm.user_id as string) ?? null,
       units: [...(unitsByMember.get(sm.id) ?? [])].sort((a, b) => a.localeCompare(b, "id", { numeric: true })),
       status: sm.status as "active" | "inactive",
       joined_on: sm.joined_on,
@@ -204,20 +216,39 @@ export async function getSiteMember(siteId: string, memberId: string): Promise<S
   return all.find((m) => m.id === memberId) ?? null;
 }
 
+type Admin = ReturnType<typeof createAdminClient>;
+type Photo = Exclude<Awaited<ReturnType<typeof readPhoto>>, null | { error: string }>;
+
 /**
- * Whether the person behind a user id is ONLY a member — no staff role, no
- * site staff seat, no owner account. Site staff may correct a member's name
- * and phone; they may not rename a colleague or an owner by making them a
- * member first.
+ * Fill in an account's profile from what staff typed when adding a member:
+ * only fields still blank, and only while staff may edit the account at all
+ * (never signed in, not staff or owner). A new account is all blanks.
+ * Answers a note for staff when something was left out.
  */
-async function isPlainMember(userId: string): Promise<boolean> {
-  const admin = createAdminClient();
-  const [staff, siteStaff, owner] = await Promise.all([
-    admin.from("staff_roles").select("user_id").eq("user_id", userId).limit(1),
-    admin.from("site_staff").select("user_id").eq("user_id", userId).limit(1),
-    admin.from("owners").select("id").eq("user_id", userId).limit(1),
-  ]);
-  return !(staff.data?.length || siteStaff.data?.length || owner.data?.length);
+async function fillBlankProfile(admin: Admin, userId: string, patch: Partial<AccountProfile>, photo: Photo | null): Promise<string | null> {
+  const wanted = Object.values(patch).some((v) => v !== null && v !== undefined) || !!photo;
+  if (!wanted) return null;
+  const lock = await profileLock(admin, userId);
+  if (lock) return LOCK_NOTE[lock];
+  const { data: cur } = await admin.from("users").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle();
+  const acct = (cur ?? {}) as Partial<AccountProfile>;
+  const fill: Partial<AccountProfile> = {};
+  for (const k of ["nickname", "gender", "profession", "birth_year", "social_media"] as const) {
+    if ((acct[k] ?? null) === null && patch[k] != null) (fill as Record<string, unknown>)[k] = patch[k];
+  }
+  if (!acct.telegram && !acct.telegram_id && patch.telegram) fill.telegram = patch.telegram;
+  let newKey: string | null = null;
+  if (photo && !acct.photo_key) {
+    try { newKey = await storeAccountPhoto(userId, photo); fill.photo_key = newKey; }
+    catch { return "Foto gagal diunggah; tambahkan lagi dari profil."; }
+  }
+  if (!Object.keys(fill).length) return null;
+  const { error } = await admin.from("users").update(fill).eq("id", userId);
+  if (error) {
+    if (newKey) await discardPhoto(newKey);
+    return `Data profil tidak tersimpan: ${error.message}`;
+  }
+  return null;
 }
 
 /**
@@ -226,7 +257,8 @@ async function isPlainMember(userId: string): Promise<boolean> {
  *
  * A new account is created without a password and with the email
  * unconfirmed; nothing is sent. The person claims it later through the normal
- * sign-in (password reset or magic link) on that address.
+ * sign-in (password reset or magic link) on that address. Profile fields
+ * typed here go onto the account (fillBlankProfile).
  */
 export async function addSiteMember(siteId: string, fd: FormData) {
   return siteGuard(async () => {
@@ -253,23 +285,14 @@ export async function addSiteMember(siteId: string, fd: FormData) {
       const { data: holder } = await admin.from("users").select("email").eq("username", username).maybeSingle();
       if (holder && String(holder.email ?? "").toLowerCase() !== email) return { error: `Username @${username} sudah dipakai akun lain.` };
     }
+    const prof = readProfileFields(fd, { telegram: null });
+    if ("error" in prof) return { error: prof.error };
     const photo = await readPhoto(fd.get("photo"));
     if (photo && "error" in photo) return { error: photo.error };
 
     const who = await findOrCreateMemberUser(admin, { name, email, phone, password: password || null });
     if ("error" in who) return { error: who.error };
     const { userId, created } = who;
-    const notes: string[] = [];
-    if (username) {
-      const u = await claimUsername(admin, userId, username);
-      if (!u.ok) notes.push(`Username tidak dipasang: ${u.error}`);
-    }
-    if (password && !created) notes.push("Email ini sudah punya akun: password-nya tidak diubah.");
-    let photoKey: string | null = null;
-    if (photo) {
-      try { photoKey = await storePhoto(siteId, photo); }
-      catch { notes.push("Foto gagal diunggah; tambahkan lagi dari profil."); }
-    }
 
     const { data: sm, error } = await admin
       .from("site_members")
@@ -278,26 +301,37 @@ export async function addSiteMember(siteId: string, fd: FormData) {
         user_id: userId,
         company_name: txt(fd, "company_name"),
         notes: txt(fd, "notes"),
-        gender: gender(fd),
-        profession: txt(fd, "profession"),
-        photo_key: photoKey,
         joined_on,
         added_by: access.actor.userId,
       })
       .select("id")
       .single();
-
     if (error) {
-      if (photoKey) await discardPhoto(photoKey);
       if (error.code === "23505") return { error: "Orang ini sudah menjadi member di site ini." };
       return { error: error.message };
     }
+
+    const notes: string[] = [];
+    if (username) {
+      const u = await claimUsername(admin, userId, username);
+      if (!u.ok) notes.push(`Username tidak dipasang: ${u.error}`);
+    }
+    if (password && !created) notes.push("Email ini sudah punya akun: password-nya tidak diubah.");
+    const profileNote = await fillBlankProfile(admin, userId, prof.patch, photo);
+    if (profileNote) notes.push(profileNote);
 
     revalidatePath(`/site/${siteId}/members`);
     return { success: true as const, id: sm.id as string, created, note: notes.join(" ") || null };
   });
 }
 
+/**
+ * Edit a member. The site's own fields (status, company billed, joined on,
+ * group, notes) always; the account's profile (name, phone, username and
+ * the profile fields, photo) only while staff may edit the account
+ * (account-profile.ts) — otherwise it is left as it is and staff get a note
+ * that says only that the profile is not theirs to change.
+ */
 export async function updateSiteMember(siteId: string, memberId: string, fd: FormData) {
   return siteGuard(async () => {
     await requireSiteAccess(siteId, "site.members");
@@ -305,37 +339,11 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
     const admin = createAdminClient();
 
     const { data: sm } = await admin
-      .from("site_members").select("id, user_id, photo_key, telegram").eq("id", memberId).eq("site_id", siteId).maybeSingle();
+      .from("site_members").select("id, user_id, group_id").eq("id", memberId).eq("site_id", siteId).maybeSingle();
     if (!sm) return { error: "Not found." };
+    const userId = sm.user_id as string;
 
-    // Nickname, birth year, social media (20261208090000): only when sent.
-    const extra: Record<string, string | number | null> = {};
-    if (fd.has("nickname")) extra.nickname = txt(fd, "nickname")?.slice(0, 100) ?? null;
-    if (fd.has("social_media")) extra.social_media = txt(fd, "social_media")?.slice(0, 200) ?? null;
-    if (fd.has("telegram")) {
-      const tg = parseTelegram(txt(fd, "telegram"));
-      if (tg && typeof tg === "object") return { error: tg.error };
-      extra.telegram = tg;
-      // Staff typing a different username breaks the verified link to the old account.
-      if (tg !== sm.telegram) extra.telegram_id = null;
-    }
-    if (fd.has("birth_year")) {
-      const by = parseBirthYear(txt(fd, "birth_year"), Number(jakartaToday().slice(0, 4)));
-      if (by && typeof by === "object") return { error: by.error };
-      extra.birth_year = by;
-    }
-    // A new photo replaces the old one; "remove_photo" clears it.
-    const photo = await readPhoto(fd.get("photo"));
-    if (photo && "error" in photo) return { error: photo.error };
-    let newPhotoKey: string | null = null;
-    if (photo) {
-      try { newPhotoKey = await storePhoto(siteId, photo); }
-      catch { return { error: "Foto gagal diunggah. Coba lagi." }; }
-      extra.photo_key = newPhotoKey;
-    } else if (txt(fd, "remove_photo") === "1") {
-      extra.photo_key = null;
-    }
-
+    // ── the site's own fields ─────────────────────────────────────────────
     const status = txt(fd, "status") ?? "active";
     if (!["active", "inactive"].includes(status)) return { error: "Status tidak dikenal." };
     const joined_on = txt(fd, "joined_on");
@@ -352,67 +360,81 @@ export async function updateSiteMember(siteId: string, memberId: string, fd: For
         const { data: g } = await admin
           .from("site_member_groups").select("id, status").eq("id", gid).eq("site_id", siteId).maybeSingle();
         if (!g) return { error: "Not found." };
-        const { data: cur } = await admin.from("site_members").select("group_id").eq("id", memberId).maybeSingle();
-        if (g.status !== "active" && cur?.group_id !== gid) return { error: "Team itu diarsipkan." };
+        if (g.status !== "active" && sm.group_id !== gid) return { error: "Team itu diarsipkan." };
       }
       groupPatch = { group_id: gid };
     }
 
+    // ── the account's profile: read and validate everything first ────────
+    const { data: acctRow } = await admin.from("users")
+      .select(`name, phone_whatsapp, username, ${PROFILE_COLUMNS}`).eq("id", userId).maybeSingle();
+    const acct = (acctRow ?? {}) as { name: string | null; phone_whatsapp: string | null; username: string | null } & AccountProfile;
+    const prof = readProfileFields(fd, { telegram: acct.telegram ?? null });
+    if ("error" in prof) return { error: prof.error };
+    const patch: Record<string, unknown> = { ...prof.patch };
+    const name = txt(fd, "name");
+    if (name) patch.name = name;
+    if (fd.has("phone")) patch.phone_whatsapp = txt(fd, "phone");
+    const changed = changedKeys(patch, acct as unknown as Record<string, unknown>);
+    let username: string | null | undefined;
+    if (fd.has("username")) {
+      const un = parseUsername(txt(fd, "username"));
+      if (un && typeof un === "object") return { error: un.error };
+      if (un !== (acct.username ?? null)) username = un;
+    }
+    const photo = await readPhoto(fd.get("photo"));
+    if (photo && "error" in photo) return { error: photo.error };
+    const removePhoto = txt(fd, "remove_photo") === "1" && !!acct.photo_key;
+    const wantsProfile = changed.length > 0 || username !== undefined || !!photo || removePhoto;
+
+    let note: string | null = null;
+    const lock = wantsProfile ? await profileLock(admin, userId) : null;
+    if (lock) note = LOCK_NOTE[lock];
+    if (wantsProfile && !lock && username) {
+      const { data: holder } = await admin.from("users").select("id").eq("username", username).neq("id", userId).limit(1);
+      if (holder?.length) return { error: `Username @${username} sudah dipakai akun lain.` };
+    }
+
+    // ── write ─────────────────────────────────────────────────────────────
     const { error } = await admin
       .from("site_members")
       .update({
         status,
         company_name: txt(fd, "company_name"),
         notes: txt(fd, "notes"),
-        gender: gender(fd),
-        profession: txt(fd, "profession"),
         ...(joined_on ? { joined_on } : {}),
         ...groupPatch,
-        ...extra,
       })
       .eq("id", memberId)
       .eq("site_id", siteId);
-    if (error) {
-      if (newPhotoKey) await discardPhoto(newPhotoKey);
-      return { error: error.message };
-    }
-    // The replaced photo is no longer this member's. An application that
-    // brought it keeps its own pointer, so only a key no row uses is removed.
-    if ("photo_key" in extra && sm.photo_key && sm.photo_key !== extra.photo_key) {
-      const { count } = await admin.from("site_member_applications")
-        .select("id", { count: "exact", head: true }).eq("photo_key", sm.photo_key);
-      if (!count) await discardPhoto(sm.photo_key as string);
-    }
+    if (error) return { error: error.message };
 
-    // Name and phone belong to the person. Only a plain member's may be
-    // corrected from here; email is their sign-in and is never changed here.
-    let note: string | null = null;
-    const name = txt(fd, "name");
-    const phone = txt(fd, "phone");
-    if (name !== null || fd.has("phone")) {
-      if (await isPlainMember(sm.user_id as string)) {
-        const patch: Record<string, string | null> = { phone_whatsapp: phone };
-        if (name) patch.name = name;
-        await admin.from("users").update(patch).eq("id", sm.user_id);
-      } else {
-        note = "Nama dan telepon tidak diubah: akun ini juga staf atau pemilik, profilnya diatur di tempat lain.";
-      }
-    }
-    // Username (owner, 6 Dec 2026): like name and phone, only a plain
-    // member's, and only to one nobody else has.
-    if (fd.has("username")) {
-      const un = parseUsername(txt(fd, "username"));
-      if (un && typeof un === "object") return { error: un.error };
-      const { data: cur } = await admin.from("users").select("username").eq("id", sm.user_id).maybeSingle();
-      if ((cur?.username ?? null) !== un) {
-        if (!(await isPlainMember(sm.user_id as string))) {
-          note = [note, "Username tidak diubah: akun ini juga staf atau pemilik."].filter(Boolean).join(" ");
-        } else if (un) {
-          const u = await claimUsername(admin, sm.user_id as string, un, true);
+    if (wantsProfile && !lock) {
+      if (username !== undefined) {
+        if (username) {
+          const u = await claimUsername(admin, userId, username, true);
           if (!u.ok) return { error: u.error };
         } else {
-          await admin.from("users").update({ username: null }).eq("id", sm.user_id);
+          await admin.from("users").update({ username: null }).eq("id", userId);
         }
+      }
+      const update: Record<string, unknown> = Object.fromEntries(changed.map((k) => [k, patch[k]]));
+      let newPhotoKey: string | null = null;
+      if (photo) {
+        try { newPhotoKey = await storeAccountPhoto(userId, photo); }
+        catch { return { error: "Foto gagal diunggah. Coba lagi." }; }
+        update.photo_key = newPhotoKey;
+      } else if (removePhoto) {
+        update.photo_key = null;
+      }
+      if (Object.keys(update).length) {
+        const { error: ue } = await admin.from("users").update(update).eq("id", userId);
+        if (ue) {
+          if (newPhotoKey) await discardPhoto(newPhotoKey);
+          return { error: ue.message };
+        }
+        // The replaced photo, unless an application or an old row still points at it.
+        if ("photo_key" in update && acct.photo_key) await discardPhotoIfUnused(admin, acct.photo_key);
       }
     }
 

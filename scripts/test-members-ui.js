@@ -153,25 +153,37 @@ const RUN = Date.now().toString(36);
   check(/\?baru=1/.test(page.url()), "an existing account is assigned as a member");
   const adminRow = (await q(`select name from users where id = $1`, [existing.id]))[0];
   check(adminRow?.name !== "Nama Tempelan", `an existing account keeps its own name (${adminRow?.name})`);
-  // …and, being staff, its profile cannot be edited from the member page.
-  // The profile is read-only until "Edit info member" (PR #37).
+  // …and, being staff, its profile cannot be edited from the member page:
+  // read-only, with the reason (20261216090000; before, PR #37, the save
+  // was refused with a note).
   await page.getByRole("button", { name: "Edit info member" }).click();
-  await page.locator('input[name="name"]').fill("Diganti Front Desk");
+  check(await page.locator('[data-profile-locked="staff"]').isVisible()
+    && await page.locator('input[name="name"]').isDisabled()
+    && await page.locator('input[name="nickname"]').isDisabled()
+    && await page.locator('textarea[name="notes"]').isEnabled(),
+    "a staff account's profile is read-only on a member page; the site's own fields are not");
+  await page.locator('textarea[name="notes"]').fill("Catatan untuk akun staf.");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await page.waitForTimeout(1500);
-  check(await page.getByText("akun ini juga staf atau pemilik").isVisible()
-    && (await q(`select name from users where id = $1`, [existing.id]))[0]?.name !== "Diganti Front Desk",
-    "a staff account's name is not changed from a member page");
+  check((await q(`select name from users where id = $1`, [existing.id]))[0]?.name === adminRow?.name,
+    "…and saving the member row leaves the staff account's name as it was");
 
   // ── edit a member ─────────────────────────────────────────────────────────
   const detail = `${members}/${sm.id}`;
   await page.goto(`${detail}?edit=1`, { waitUntil: "domcontentloaded" }); // editable profile (PR #37)
+  // Nobody has signed in to Budi's account yet: staff may fill in the profile.
+  check(await page.locator("[data-profile-locked]").count() === 0, "an account nobody has signed in to is editable by staff");
   await page.locator('input[name="phone"]').fill("0813-2222-3333");
+  await page.locator('input[name="nickname"]').fill("Budi");
+  await page.locator('input[name="profession"]').fill("Arsitek");
   await page.locator('textarea[name="notes"]').fill("Suka ruang rapat pagi.");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await page.waitForTimeout(1500);
-  const sm2 = (await q(`select sm.notes, u.phone_whatsapp from site_members sm join users u on u.id = sm.user_id where sm.id = $1`, [sm.id]))[0];
+  const sm2 = (await q(`select sm.notes, u.phone_whatsapp, u.nickname, u.profession from site_members sm join users u on u.id = sm.user_id where sm.id = $1`, [sm.id]))[0];
   check(sm2?.phone_whatsapp === "0813-2222-3333" && sm2?.notes === "Suka ruang rapat pagi.", "member edited: phone on the user, notes on the site member");
+  check(sm2?.nickname === "Budi" && sm2?.profession === "Arsitek", "nickname and profession land on the account (20261216090000)");
+  check((await q(`select nickname, profession from site_members where id = $1`, [sm.id]))[0]?.nickname == null,
+    "…not on the site's row (the deprecated columns are no longer written)");
 
   // ── a membership, from the member's page ─────────────────────────────────
   await page.goto(detail, { waitUntil: "domcontentloaded" });

@@ -396,8 +396,23 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
   }
 
   const ro = !editing;
+  // The account's profile (20261216090000): read-only once the person has
+  // signed in (theirs, set at /account/profil) or when the account is also
+  // staff/owner. Disabled fields are not sent, so the action is not asked.
+  const locked = member.profile_locked;
+  const pro = ro || locked !== null;
   return (
     <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {locked && (
+        <p className="sm:col-span-2 flex items-start gap-2 rounded-2xl bg-canvas border border-line px-4 py-3 text-sm text-ink-2" data-profile-locked={locked}>
+          <span aria-hidden className="material-symbols-outlined text-lg text-ink-3">lock</span>
+          <span>
+            {locked === "member"
+              ? "Diatur oleh member. Profil ini milik akun member dan tampil di semua tempat ia terdaftar; ia mengubahnya sendiri dari akunnya. Dari sini Anda mengatur status, team, perusahaan yang ditagih, tanggal bergabung, dan catatan."
+              : "Akun ini juga staf atau pemilik; profilnya diatur di tempat lain. Dari sini Anda mengatur status, team, perusahaan yang ditagih, tanggal bergabung, dan catatan."}
+          </span>
+        </p>
+      )}
       <div className="sm:col-span-2 flex items-center gap-4" data-member-photo>
         <div className="w-20 h-20 shrink-0 rounded-full bg-canvas border border-line overflow-hidden flex items-center justify-center">
           {photo || storedPhoto
@@ -405,7 +420,7 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
             ? <img src={photo?.url ?? storedPhoto!} alt={`Foto ${member.name ?? "member"}`} className="w-full h-full object-cover" />
             : <span aria-hidden className="material-symbols-outlined text-4xl text-ink-3">person</span>}
         </div>
-        {!ro && (
+        {!pro && (
           <div className="flex flex-wrap items-center gap-2">
             <label className={`${smallBtn} cursor-pointer`}>
               {photo || storedPhoto ? "Ganti foto" : "Unggah foto"}
@@ -420,10 +435,10 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
         )}
       </div>
       <Field label="Nama lengkap">
-        <input name="name" defaultValue={member.name ?? ""} disabled={ro} className={inputCls} />
+        <input name="name" defaultValue={member.name ?? ""} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Nama panggilan">
-        <input name="nickname" defaultValue={member.nickname ?? ""} maxLength={100} disabled={ro} className={inputCls} />
+        <input name="nickname" defaultValue={member.nickname ?? ""} maxLength={100} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Email" hint="Alamat masuk akun — tidak diubah dari sini">
         <input value={member.email ?? ""} disabled readOnly className={`${inputCls} bg-canvas text-ink-3`} />
@@ -431,10 +446,10 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
       <Field label="Username" hint="Untuk masuk selain email. Huruf kecil, angka, titik, garis bawah.">
         <input name="username" defaultValue={member.username ? member.username : ""} maxLength={31}
           pattern="@?[A-Za-z][A-Za-z0-9_.]{2,29}" autoCapitalize="none" spellCheck={false}
-          disabled={ro} className={inputCls} data-member-username />
+          disabled={pro} className={inputCls} data-member-username />
       </Field>
       <Field label="Telepon">
-        <input name="phone" defaultValue={member.phone ?? ""} disabled={ro} className={inputCls} />
+        <input name="phone" defaultValue={member.phone ?? ""} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Perusahaan yang ditagih">
         <input name="company_name" defaultValue={member.company_name ?? ""} disabled={ro} className={inputCls} />
@@ -443,28 +458,28 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
         <input name="joined_on" type="date" defaultValue={member.joined_on} disabled={ro} className={inputCls} />
       </Field>
       <Field label="Jenis kelamin">
-        <select name="gender" defaultValue={member.gender ?? ""} disabled={ro} className={inputCls}>
+        <select name="gender" defaultValue={member.gender ?? ""} disabled={pro} className={inputCls}>
           <option value="">— tidak diisi —</option>
           <option value="male">Laki-laki</option>
           <option value="female">Perempuan</option>
         </select>
       </Field>
       <Field label="Profesi">
-        <input name="profession" defaultValue={member.profession ?? ""} disabled={ro} className={inputCls} />
+        <input name="profession" defaultValue={member.profession ?? ""} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Tahun lahir">
         <input name="birth_year" type="number" min={1900} max={new Date().getFullYear()} step={1}
-          defaultValue={member.birth_year ?? ""} disabled={ro} className={inputCls} />
+          defaultValue={member.birth_year ?? ""} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Akun media sosial">
-        <input name="social_media" defaultValue={member.social_media ?? ""} maxLength={200} disabled={ro} className={inputCls} />
+        <input name="social_media" defaultValue={member.social_media ?? ""} maxLength={200} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Akun Telegram" hint={member.telegram_verified
         ? "Dihubungkan member lewat Telegram. Mengganti username memutus koneksi itu."
         : "Username, mis. @namaanda"}>
         <div className="flex items-center gap-2">
           <input name="telegram" defaultValue={member.telegram ? `@${member.telegram}` : ""} maxLength={100}
-            autoCapitalize="none" spellCheck={false} disabled={ro} className={inputCls} />
+            autoCapitalize="none" spellCheck={false} disabled={pro} className={inputCls} />
           {member.telegram_verified && (
             <span title="Dihubungkan member lewat tombol Telegram" data-telegram-verified
               className="shrink-0 text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-1 font-semibold">Terverifikasi</span>

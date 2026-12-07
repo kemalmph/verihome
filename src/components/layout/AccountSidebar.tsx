@@ -127,21 +127,23 @@ export function AccountSidebar({
 
           <div className={`pt-6 pb-2 px-4 ${r("collapsed:px-2")}`}>
             <p className={`text-white/30 text-[10px] font-bold uppercase tracking-widest ${r("collapsed:sr-only")}`}>
-              Account
+              {t("account.nav.section")}
             </p>
             {rail && <div aria-hidden className="hidden collapsed:block border-t border-white/10" />}
           </div>
 
+          {/* Was /account/settings, a page that never existed (20261216090000). */}
           <Link
-            href="/account/settings"
+            href="/account/profil"
             onClick={closeDrawer}
-            title={rail ? "Profile Settings" : undefined}
-            className={linkClass(false)}
+            title={rail ? t("account.nav.profile") : undefined}
+            aria-current={activeHref === "/account/profil" ? "page" : undefined}
+            className={linkClass(activeHref === "/account/profil")}
           >
             <div className="flex items-center gap-4">
-              <span aria-hidden className="material-symbols-outlined text-[20px]">settings</span>
+              <span aria-hidden className="material-symbols-outlined text-[20px]">person</span>
               <span className={`text-sm font-medium whitespace-nowrap ${r("collapsed:sr-only")}`}>
-                Profile Settings
+                {t("account.nav.profile")}
               </span>
             </div>
           </Link>

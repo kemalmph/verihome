@@ -272,6 +272,9 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
   // An existing member applies too, and a stranger who will be rejected.
   const existing = await person("ada", site.id, null);
   const existingSm = await one("insert into site_members(site_id, user_id) values ($1,$2) returning id", [site.id, existing.id]);
+  // Ada's own profile (20261216090000: account data). A public form can be
+  // sent with anybody's email: accepting it must not overwrite this.
+  await db.query("update users set nickname='Ada Asli', birth_year=1980, profession=null, gender=null where id=$1", [existing.id]);
   for (const [n, e] of [[`Ada ${RUN}`, existing.email], [`Tolak ${RUN}`, `tolak-${RUN}@test.invalid`]]) {
     const { ctx, p } = await open(null, `/daftar/${form.public_token}`);
     await fill(p, { name: n, email: e, ktp: "123", telegram: n.startsWith("Ada") ? "t.me/Ada_Typed" : undefined });
@@ -291,13 +294,17 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(await img.evaluate((e) => e.complete && e.naturalWidth > 0 && e.naturalWidth <= 800).catch(() => false), "…and the photo, at most 800 px wide");
     await p.locator(`[data-application="${newEmail}"]`).getByRole("button", { name: "Terima" }).click();
     await p.waitForTimeout(2500);
-    const sm = await one("select sm.*, u.name, u.phone_whatsapp from site_members sm join users u on u.id=sm.user_id where sm.site_id=$1 and lower(u.email)=$2", [site.id, newEmail]);
+    // The profile lands on the account (20261216090000), the company and group on the site's row.
+    const sm = await one(`select sm.id, sm.user_id, sm.company_name, sm.group_id, sm.nickname as sm_nickname, sm.photo_key as sm_photo_key,
+        u.name, u.phone_whatsapp, u.gender, u.nickname, u.birth_year, u.social_media, u.photo_key, u.telegram, u.telegram_id
+      from site_members sm join users u on u.id=sm.user_id where sm.site_id=$1 and lower(u.email)=$2`, [site.id, newEmail]);
     const app = await one("select * from site_member_applications where form_id=$1 and email=$2", [form.id, newEmail]);
     check(!!sm && sm.name === `Sari ${RUN}` && sm.gender === "female" && sm.company_name === `PT Baru ${RUN}` && sm.phone_whatsapp === "0812 3456 7890",
       "accepted: a new account and site member with the data they typed");
     check(sm && sm.nickname === "Sari" && sm.birth_year === 1995 && sm.social_media === "@sari.cowork (Instagram)"
       && sm.group_id === formGroup.id && sm.photo_key === app.photo_key && sm.telegram === "Sari_Cowork" && Number(sm.telegram_id) === 777000111,
       "…with nickname, birth year, social media, Telegram, photo, and placed in the chosen group");
+    check(sm && sm.sm_nickname === null && sm.sm_photo_key === null, "…the profile on the account, not on the site's row");
     check(app.status === "approved" && app.site_member_id === sm?.id && !!app.reviewed_at, "application approved and linked to the member");
     sariMemberId = sm?.id;
     const acct = await one("select username from users where lower(email)=$1", [newEmail]);
@@ -339,8 +346,11 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(/password lamanya tetap berlaku/.test(await p.textContent("main")), "accepting an existing account says its old password stays");
     const ep = await existing.sb.auth.signInWithPassword({ email: existing.email, password: pw });
     check(!ep.error, "…and it does: the existing account still signs in with its own password");
-    const et = await one("select telegram, telegram_id from site_members where id=$1", [existingSm.id]);
+    const et = await one("select telegram, telegram_id, nickname, birth_year, gender from users where id=$1", [existing.id]);
     check(et.telegram === "Ada_Typed" && et.telegram_id === null, `a typed t.me link fills the blank as a bare, unverified username (${et.telegram})`);
+    check(et.nickname === "Ada Asli" && et.birth_year === 1980,
+      `a form sent with an existing account's email does not overwrite its profile (${et.nickname}, ${et.birth_year})`);
+    check(et.gender === "female", "…it only fills what the account had blank");
 
     await p.locator(`[data-application="tolak-${RUN}@test.invalid"]`).getByRole("button", { name: "Tolak" }).click();
     await p.waitForTimeout(2000);
@@ -359,16 +369,22 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     check(await prof.p.locator("[data-telegram-link]").getAttribute("href") === "https://t.me/Sari_Cowork"
       && await prof.p.locator("[data-telegram-verified]").count() === 1, "the profile links to the member's Telegram chat, marked verified");
     check(await prof.p.locator("[data-member-photo] img").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false), "the profile shows the photo");
-    // Staff edit: birth year, and a new photo replaces the old.
+    // Sari has signed in (above): her profile is hers now (20261216090000).
+    // Staff see it read-only, and a forced save changes nothing.
     await prof.p.getByRole("button", { name: "Edit info member" }).click();
+    check(await prof.p.locator('[data-profile-locked="member"]').isVisible()
+      && await prof.p.locator('input[name="birth_year"]').isDisabled()
+      && await prof.p.locator('[data-member-photo] input[type="file"]').count() === 0,
+      "a member who has signed in: staff see the profile read-only, \"diatur oleh member\"");
+    await prof.p.evaluate(() => document.querySelectorAll("input[disabled], select[disabled]").forEach((e) => e.removeAttribute("disabled")));
     await prof.p.locator('input[name="birth_year"]').fill("1996");
-    await prof.p.locator('[data-member-photo] input[type="file"]').setInputFiles(photoFile);
-    await prof.p.waitForTimeout(1000);
+    await prof.p.locator('input[name="nickname"]').fill("Diganti Staf");
     await prof.p.getByRole("button", { name: "Simpan perubahan" }).click();
     await prof.p.waitForTimeout(2000);
-    const sm2 = await one("select birth_year, photo_key from site_members where id=$1", [sm.id]);
-    check(sm2.birth_year === 1996 && sm2.photo_key && sm2.photo_key !== sm.photo_key, "staff change the birth year and replace the photo");
-    check(fs.existsSync(path.join(process.cwd(), ".local-private", sm.photo_key)), "…the application keeps the photo it brought");
+    const sm2 = await one("select birth_year, nickname, photo_key from users where id=$1", [sm.user_id]);
+    check(sm2.birth_year === 1995 && sm2.nickname === "Sari" && sm2.photo_key === sm.photo_key,
+      "…and a forced save does not change it");
+    check(/diatur oleh member sendiri/.test(await prof.p.textContent("main")), "…staff are told the member keeps it");
     await prof.ctx.close();
 
     // The photo route: this site's staff yes; another site's staff and the public, not-found.
