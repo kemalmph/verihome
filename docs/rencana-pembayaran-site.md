@@ -240,8 +240,9 @@ Sesuai rencana, dengan beberapa penyesuaian:
      lulus KYC gateway sendiri.
    - **Usulan:** (a) hanya untuk site milik Cosystem (tanpa `owner_id`) di
      fase 3; site pihak ketiga hanya lewat (b), di fase 5.
-2. **Gateway:** tetap Xendit (integrasi sudah setengah jadi) atau yang lain
-   (Midtrans, dll.)?
+2. **Gateway:** ~~tetap Xendit atau yang lain (Midtrans, dll.)?~~
+   **Diputuskan owner 7 Des 2026: tetap Xendit.** Perbandingan dengan
+   Midtrans/DOKU (usulan 5 di bawah) tidak perlu lagi.
 3. **Biaya gateway** ditanggung siapa: site, member (biaya layanan
    ditambahkan ke tagihan), atau Cosystem? Apakah Cosystem mengambil fee
    platform di atasnya?
@@ -309,7 +310,8 @@ dengan PPN, per tagihan:
    - Iuran xenPlatform Rp25.000 per site per bulan ditanggung Cosystem dan
      tertutup oleh fee dari beberapa transaksi.
    - Site milik Cosystem (fase 3) tidak dikenai fee platform.
-5. **Bandingkan dengan gateway lain** sebelum keputusan 2 dikunci. Biaya
+5. ~~**Bandingkan dengan gateway lain** sebelum keputusan 2 dikunci.~~
+   Selesai: owner memilih tetap Xendit (7 Des 2026). Biaya
    tetap Rp4.000 adalah perubahan besar sejak integrasi Xendit dimulai.
    Midtrans dan DOKU belum dicek di sini.
 6. **Tampilkan ke site sebelum mengaktifkan** (fase 3, kartu Cosystem Pay):
