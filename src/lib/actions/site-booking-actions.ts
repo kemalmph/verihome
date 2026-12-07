@@ -291,7 +291,7 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     if (!unit || !site) return { error: "Not found." };
 
     if (unit.letting_mode !== "hourly" && unit.letting_mode !== "daily") {
-      return { error: `${unit.name} disewakan per bulan / kontrak. Kontrak dicatat lewat register, bukan booking.` };
+      return { error: `${unit.name} disewakan per bulan / kontrak. Buat kontraknya di halaman Kontrak, bukan booking.` };
     }
     if (unit.status !== "available") return { error: `${unit.name} sedang tidak bisa disewakan.` };
     if (unit.price === null) return { error: `${unit.name} belum punya harga. Isi harganya dulu di halaman site.` };

@@ -183,7 +183,14 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
         {/* ── what needs doing ────────────────────────────────────────── */}
         {(overdue.length > 0 || totals.unpriced > 0 || ending_soon.length > 0) && (
           <section className="mb-8 bg-white border border-line rounded-2xl shadow-card overflow-hidden">
-            <h2 className="px-5 py-3 bg-[#efeae8] text-sm font-semibold text-ink">Perlu tindakan</h2>
+            <h2 className="px-5 py-3 bg-[#efeae8] text-sm font-semibold text-ink flex items-center justify-between gap-3">
+              Perlu tindakan
+              {(overdue.length > 0 || ending_soon.length > 0) && (
+                <Link href={`/site/${site.slug}/kontrak`} className="text-xs font-semibold text-brand-ink hover:underline" data-dashboard-contracts>
+                  Buka Kontrak
+                </Link>
+              )}
+            </h2>
             <ul className="divide-y divide-[#e8e3e0]">
               {overdue.map((i) => (
                 <Action key={i.id} tone="alert"

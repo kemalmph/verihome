@@ -198,6 +198,11 @@ penunjuknya; unggahan baru disimpan dengan awalan akun. Route staf
 > <kode>" / "Otomatis dari sewa <kode>" yang menandai asalnya. Perubahan
 > pending → confirmed tidak mengaktifkan lagi member yang dinonaktifkan staf.
 > Tes: `scripts/test-residents-become-members.js`.
+>
+> Supaya aturan ini berbuah, kontrak perlu akun: subpanel **Kontrak**
+> (`/site/[id]/kontrak`, `create_unit_contract` di `20261218090000`) membuat
+> kontrak dengan akun penyewa, dan "Tautkan akun" di halaman kontrak menautkan
+> akun ke kontrak lama dari register.
 
 **Aturan:** orang yang menyewa unit hunian di sebuah **site** otomatis punya
 baris `site_members` aktif di site itu.
