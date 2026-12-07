@@ -1,10 +1,11 @@
 # Rencana: akun Cosystem & panel member site
 
-Status (7 Des 2026): **rencana final, semua keputusan owner sudah ada.** Fase 1
+Status (8 Des 2026): **rencana final, semua keputusan owner sudah ada.** Fase 1
 (profil jadi akun, PR #69), fase 2 (penyewa = member,
-`20261217090000_residents_become_members.sql`, PR #71) dan fase 3 (beranda &
-subhalaman site, PR #72) sudah dikerjakan;
-berikutnya fase 4 (Tagihan & Membership per site).
+`20261217090000_residents_become_members.sql`, PR #71), fase 3 (beranda &
+subhalaman site, PR #72) dan fase 4 (Tagihan & Membership per site, tanpa
+migration) sudah dikerjakan; berikutnya fase 5 (booking — masih mati) atau
+fase 7 (bersih-bersih kolom lama).
 
 Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
 
@@ -163,6 +164,39 @@ tempat") dengan tautan ke `/search-site` — bukan angka contoh.
   `/account/support` (placeholder) tidak lagi di sidebar, halamannya tetap
   (ditaut dari detail unit).
 
+### Catatan pembangunan fase 4
+
+- **Tagihan tidak hanya folio.** Rencana menyebut folio pribadi, tetapi uang
+  member ke site lewat tiga buku: folio (holder `member`), **termin kontrak**
+  (`reservation_instalments`; kontrak tanpa termin = `total_price` −
+  `reservation_payments`) dan **bulan membership di luar folio**
+  (`membership_periods` belum `paid_at`). Kalau hanya folio, penghuni coliving
+  melihat "Rp0" padahal sewanya jatuh tempo. Jadi "harus dibayar" per site =
+  folio terbuka + termin/bulan yang tanggalnya ≤ hari ini; sisanya "akan
+  ditagihkan". Yang sudah ada di folio (`folio_charges.reservation_id` /
+  `membership_period_id`) tidak dihitung dua kali. Aturan murni di
+  `src/lib/member/bill-rules.ts`, bacaan di `src/lib/member/bills-read.ts`.
+- Kontrak batal/kedaluwarsa dan pembayaran `refunded` tidak menagih; kontrak
+  `completed` yang masih punya termin `due` tetap menagih. Membership batal
+  tidak menagih; membership `expired` dengan bulan belum lunas tetap.
+- **`/account/site/[id]/tagihan`**: ringkasan (harus dibayar, lewat jatuh
+  tempo, akan ditagihkan), daftar "Di luar folio", lalu lembar folio yang
+  sama dengan staf dan tautan kirim (`StatementSheet` + "Cara membayar"),
+  per bulan (`?bulan=YYYY-MM`, dari bulan bergabung, maks 24 bulan), cetak /
+  simpan PDF. `credit_limit` dikosongkan sebelum dirender. Member yang punya
+  team diberi catatan bahwa pemakaian team ditagih ke team (keputusan #4).
+- **`/account/site/[id]/membership`**: yang berjalan (kartu kontrak +
+  membership dengan kuota), riwayat membership (status, lunas/belum),
+  semua kontrak dengan statusnya, booking per jam/harian atas nama orang itu
+  (90 hari + mendatang). Baca saja.
+- Member `inactive`: menu Dashboard (pemberitahuan + tagihan + kontak),
+  Tagihan, Membership. Event dan Peraturan tetap 404.
+- Beranda: bagian **Tagihan** di atas, satu baris per site yang masih harus
+  dibayar (termasuk site tempat ia sudah tidak aktif), tidak pernah
+  dijumlah. Dashboard site: kartu tagihan di kolom kanan.
+- Saat cetak, sidebar dan bilah bawah disembunyikan (`print:hidden`).
+- Tidak ada tombol atau rute bayar (`MEMBER_FEATURES.onlinePayment`).
+
 ## B. Data member jadi data akun
 
 ### Pembagian kolom
@@ -299,7 +333,7 @@ baris `site_members` aktif di site itu.
 | **1. Profil jadi akun** | migration B (kolom `users`, backfill, `profile_updated_at`), semua pembaca/penulis pindah (panel staf Members, formulir, persetujuan, foto, Telegram), aturan edit staf, `/account/profil` | ya |
 | **2. Penyewa = member** | migration C (fungsi kontrak, backfill), tes jalur front office & marketplace | ya |
 | **3. Beranda & subhalaman site** *(selesai)* | `requireSiteMember`, beranda baru (buang placeholder), sidebar "Site saya", Dashboard/Event/Peraturan site, `MEMBER_FEATURES` | tidak |
-| **4. Tagihan & riwayat** | Tagihan dan Membership per site, tagihan per site di beranda | tidak |
+| **4. Tagihan & riwayat** *(selesai)* | Tagihan dan Membership per site, tagihan per site di beranda | tidak |
 | **5. Booking** *(mati)* | booking dari subhalaman site | mungkin |
 | **6. Bayar online** *(mati)* | bukti bayar, lalu Cosystem Pay | lewat rencana pembayaran |
 | **7. Bersih-bersih** | hapus kolom profil lama di `site_members` | ya |

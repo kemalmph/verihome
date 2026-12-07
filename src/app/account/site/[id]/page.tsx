@@ -1,7 +1,8 @@
 import { SiteBanner } from "@/components/site/SiteBanner";
-import { ContractCard, EventRow, MemberChip, MembershipCard, SectionTitle, SiteInfoCard, card } from "@/components/member/MemberCards";
+import { BillSummary, ContractCard, EventRow, MemberChip, MembershipCard, SectionTitle, SiteInfoCard, card } from "@/components/member/MemberCards";
 import { requireSiteMember } from "@/lib/auth/member-access";
 import { memberContracts, memberEvents, memberMemberships, memberSiteInfo } from "@/lib/member/account-read";
+import { memberSiteBill } from "@/lib/member/bills-read";
 import { memberSiteHref } from "@/lib/member/site-nav";
 import { fmtDay } from "@/lib/member/format";
 import { getLocale } from "@/lib/i18n/server";
@@ -12,12 +13,12 @@ export const dynamic = "force-dynamic";
 /**
  * A site's dashboard for one of its members: who they are here (status,
  * team, member since), what they hold (contracts, memberships with this
- * month's quota), the next three events and how to reach the place.
- * Bills arrive in phase 4; booking and online payment stay hidden while
+ * month's quota), what they owe here (phase 4), the next three events and
+ * how to reach the place. Booking and online payment stay hidden while
  * MEMBER_FEATURES says so.
  *
- * An inactive member sees only the notice and the contact details (owner's
- * decision #2: no dashboard, no events).
+ * An inactive member sees only the notice, what they still owe and the
+ * contact details (owner's decision #2: bills and memberships, no events).
  */
 export default async function MemberSiteDashboard({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -25,8 +26,9 @@ export default async function MemberSiteDashboard({ params }: { params: Promise<
   const lang = await getLocale();
   const active = access.status === "active";
 
-  const [info, contracts, memberships, events] = await Promise.all([
+  const [info, { bill }, contracts, memberships, events] = await Promise.all([
     memberSiteInfo(access),
+    memberSiteBill({ userId: access.userId, siteId: access.siteId, memberId: access.memberId }),
     active ? memberContracts(access.userId, [access.siteId]) : Promise.resolve([]),
     active ? memberMemberships(access.userId, [{ siteId: access.siteId, memberId: access.memberId }]) : Promise.resolve([]),
     active ? memberEvents([access.siteId]) : Promise.resolve({ upcoming: [], past: [] }),
@@ -52,7 +54,10 @@ export default async function MemberSiteDashboard({ params }: { params: Promise<
             <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink">{t("member.inactive.title", lang)}</h2>
             <p className="text-sm text-ink-2 mt-2 leading-[1.65]">{t("member.inactive.body", lang)}</p>
           </section>
-          <div className="lg:col-span-5"><SiteInfoCard info={info} lang={lang} /></div>
+          <div className="lg:col-span-5 space-y-6">
+            <BillSummary bill={bill} lang={lang} href={memberSiteHref(access.siteId, "tagihan")} />
+            <SiteInfoCard info={info} lang={lang} />
+          </div>
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
@@ -84,7 +89,8 @@ export default async function MemberSiteDashboard({ params }: { params: Promise<
                 : <p className="text-sm text-ink-3">{t("member.events.none", lang)}</p>}
             </section>
           </div>
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 space-y-6">
+            <BillSummary bill={bill} lang={lang} href={memberSiteHref(access.siteId, "tagihan")} />
             <SiteInfoCard info={info} lang={lang} rulesHref={memberSiteHref(access.siteId, "peraturan")} />
           </div>
         </div>
