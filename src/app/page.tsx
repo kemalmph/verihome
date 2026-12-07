@@ -72,7 +72,7 @@ export default async function HomePage() {
              (owner, 7 Dec 2026). On a phone the whole photo is too short to
              carry the copy, so there it is cropped to a tall frame, focused on the
              work tables on the left. ── */}
-        <section className="relative h-[640px] md:h-auto overflow-hidden bg-panel">
+        <section className="relative h-[520px] md:h-auto overflow-hidden bg-panel">
           <Image
             src="/images/home/eco-hero.webp"
             alt={t("eco.hero.alt", lang)}
@@ -86,12 +86,12 @@ export default async function HomePage() {
           <div aria-hidden className="hidden md:block absolute inset-0 bg-[linear-gradient(90deg,rgba(17,19,19,.72)_0%,rgba(17,19,19,.5)_38%,rgba(17,19,19,0)_70%)]" />
           <div className="absolute inset-0 flex items-end md:items-center">
             <div className={`${wrap} w-full`}>
-            <div className="py-10 md:py-0 max-w-[640px] text-white">
-              <h1 className="text-[40px] md:text-[clamp(44px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] mb-6">
+            <div className="py-7 md:py-0 max-w-[640px] text-white">
+              <h1 className="text-[34px] md:text-[clamp(44px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] mb-3 md:mb-6">
                 {t("eco.hero.title", lang)}
                 <span className="text-brand">.</span>
               </h1>
-              <p className="text-lg md:text-xl leading-[1.55] text-white/90 mb-8 max-w-[480px]">
+              <p className="text-base md:text-xl leading-[1.55] text-white/90 mb-5 md:mb-8 max-w-[480px]">
                 {t("eco.hero.sub", lang)}
               </p>
               <div className="flex flex-wrap gap-3">

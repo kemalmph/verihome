@@ -2536,3 +2536,4 @@ Branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration.
   fokus ke lounge & layar Community Talk) dan teks menimpanya di bagian
   bawah dengan gradasi gelap dari bawah. Desktop tetap utuh tanpa crop.
 - Revisi owner 5: crop HP digeser ke area meja kerja (`object-[18%_center]`).
+- Revisi owner 6: hero HP dipendekkan 640 → 520px; judul 34px, jarak teks dirapatkan (desktop tidak berubah).
