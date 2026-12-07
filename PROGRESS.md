@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` **belum di produksi**, belum ada PR, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #__PR__**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -58,14 +58,15 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 7 Des 2026 (kanal pembayaran manual, permintaan owner) — belum ada PR
+### Sesi 7 Des 2026 (kanal pembayaran manual, permintaan owner) — PR #__PR__
 
 Branch `claude/eager-pasteur-unau57`. Owner: "Kerjakan yang manual dulu.
 Cosystem Pay menyusul." = fase 1 di `docs/rencana-pembayaran-site.md` (rincian
 yang dibangun ada di bagian "Fase 1: yang dibangun" dokumen itu).
 
-- Migration **`20261215090000_site_payment_channels.sql`** — **belum
-  diterapkan ke produksi.** Tabel `site_payment_channels` (RLS on, service_role
+- Migration **`20261215090000_site_payment_channels.sql`** — **sudah di
+  produksi** (owner: "Migrasi, update reference, pr, merge"), lewat MCP
+  `apply_migration`, tercatat sebagai **`20261207122745`**. Tabel `site_payment_channels` (RLS on, service_role
   saja), `payment_channel_id` di `reservation_payments`, `folio_payments`,
   `site_sales`, `membership_periods`; backfill kanal dari
   `sites.payment_methods` dan dari metode yang pernah dipakai; pembayaran lama
@@ -106,16 +107,22 @@ yang dibangun ada di bagian "Fase 1: yang dibangun" dokumen itu).
   `test-site-isolation` (fixture `S.channel`; enam panggilan kanal lintas site;
   dua baris matriks izin `site.settings`; snapshot B memuat
   `site_payment_channels`). Jalankan semuanya sebelum merge.
-- Sebelum merge: terapkan migration lewat MCP `apply_migration` setelah owner
-  setuju; cek sesudahnya jumlah kanal per site = jumlah `payment_methods` (+
-  nonaktif untuk metode yang pernah dipakai), pembayaran ber-`payment_method`
-  tanpa `payment_channel_id` = 0, RLS on, tanpa grant anon/authenticated.
+- Produksi, sebelum diterapkan: 1 site (Co&co Lokalima, kelima metode), 1
+  `reservation_payments` tanpa metode, migration terakhir `20261206152507`;
+  signature keempat fungsi yang dibungkus cocok. Sesudah: 5 kanal aktif
+  (Tunai, Transfer bank, QRIS, Kartu debit/kredit, E-wallet), 0 pembayaran
+  ber-metode tanpa kanal, RLS on, tanpa grant tabel/fungsi untuk
+  anon/authenticated, `service_role` bisa execute, 4 fungsi `_via`, 2 trigger.
+- Tes browser tetap **belum dijalankan** saat merge (image Docker Supabase
+  tidak bisa ditarik). Jalankan di sesi berikut yang punya stack lokal.
 - Belum: gambar QRIS statis per kanal; fase 2 (bukti bayar dari member);
   Cosystem Pay (fase 3+, menunggu lima keputusan owner).
-- System Reference **tidak diubah**. Bila owner minta: §2 (tabel dan kolom
-  baru), §13 (kanal = label rekonsiliasi, tetap debit `cash`), §21 (*Prices,
-  discounts, payment methods and cost* → kanal pembayaran; menu Back office;
-  "Cara membayar" di tagihan), masthead (40 migration, terakhir 15 Des).
+- System Reference diperbarui atas permintaan owner → **v56**
+  (`1796646606-ac1f`): masthead (40 migration, terakhir 15 Des), §2 (baris
+  `site_payment_channels`, kolom `payment_channel_id`, `sites.payment_methods`
+  deprecated, baris RLS), §13 (kanal = label, tetap debit `cash`; fungsi
+  `*_via`), §21 (subbagian baru *Payment channels*, baris front desk, baris
+  Back office › Kanal Pembayaran, Finance per kanal), footer + baris skema.
 
 ### Sesi 7 Des 2026 (rencana pembayaran site, permintaan owner)
 
