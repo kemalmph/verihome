@@ -10,6 +10,8 @@ import { getSite, listOwnerOptions } from "@/lib/actions/coworking-actions";
 import { SiteDetailForm } from "./SiteDetailForm";
 import { HouseRulesPanel } from "./HouseRulesPanel";
 import { getHouseRules } from "@/lib/actions/house-rule-actions";
+import { PaymentChannelsPanel } from "./PaymentChannelsPanel";
+import { listPaymentChannels } from "@/lib/actions/payment-channel-actions";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { unitTypeLabel, paymentStatusLabel } from "@/lib/coworking/taxonomy";
 
@@ -42,7 +44,7 @@ const waktu = (iso: string) =>
  * The site's own page: its dashboard. Panels and short facts, and a way into
  * every other part of the site (owner's order, 1 Dec 2026). The detail lives
  * on those pages — payment schedules on Finance, unit editing on Facilities.
- * Site details (name, address, hours, payment methods…) are kept here since
+ * Site details (name, address, hours, payment channels…) are kept here since
  * 6 Dec 2026, at the foot of the page.
  */
 export default async function SiteDashboardPage({ params }: { params: Promise<{ id: string }> }) {
@@ -55,12 +57,13 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
 
   // Site details (moved here from Facilities, owner 6 Dec 2026): the full
   // row from getSite; the owner list for a superadmin only, who alone sets it.
-  const [d, photos, detail, owners, houseRules] = await Promise.all([
+  const [d, photos, detail, owners, houseRules, channels] = await Promise.all([
     getSiteDashboard(id),
     listSitePhotos(id),
     getSite(id),
     access.actor.isSuperadmin ? listOwnerOptions() : Promise.resolve(null),
     getHouseRules(id),
+    listPaymentChannels(id),
   ]);
   if (!d || !detail) notFound();
 
@@ -266,6 +269,9 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
 
         {/* ── house rules (owner, 6 Dec 2026): site-wide, beside the site's details ── */}
         <HouseRulesPanel siteId={id} data={houseRules} canEdit={hasSitePermission(access.perms, "site.settings")} />
+
+        {/* ── payment channels (owner, 7 Dec 2026): where members' money comes in ── */}
+        <PaymentChannelsPanel siteId={id} channels={channels} canEdit={hasSitePermission(access.perms, "site.settings")} />
 
         {instalments && (
           <p className="text-sm text-ink-3">

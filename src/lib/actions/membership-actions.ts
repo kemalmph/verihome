@@ -7,7 +7,7 @@ import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { loadHolders, membershipRow, planSnapshot, validPeriod } from "@/lib/coworking/membership-rows";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
-import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
+import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
 
 /**
  * Memberships and the plans they are sold from.
@@ -331,7 +331,7 @@ export async function setMembershipStatus(siteId: string, membershipId: string, 
   return { success: true };
 }
 
-export async function setMembershipPayment(siteId: string, membershipId: string, payment_status: string, method?: string) {
+export async function setMembershipPayment(siteId: string, membershipId: string, payment_status: string, channelId?: string) {
   try { await requireRecordAccess("membership", membershipId, "site.billing", siteId); } catch { return { error: "Not found." }; }
   if (!["unpaid", "pending_verification", "paid", "refunded"].includes(payment_status)) {
     return { error: "Status pembayaran tidak dikenal." };
@@ -348,14 +348,14 @@ export async function setMembershipPayment(siteId: string, membershipId: string,
   // update to drift out of step with it. It is idempotent per period: a
   // second press settles nothing and posts nothing.
   if (payment_status === "paid") {
-    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
-    const { data, error } = await admin.rpc("settle_membership_payment_by", {
-      p_method: method,
+    if (!looksLikeUuid(String(channelId ?? ""))) return { error: "Pilih kanal pembayaran." };
+    const { data, error } = await admin.rpc("settle_membership_payment_via", {
+      p_channel_id: channelId,
       p_membership_id: membershipId,
     });
     if (error) {
       if (/on_folio/.test(error.message)) return { error: "Membership ini ditagihkan ke folio. Catat pembayarannya di folio." };
-      return { error: explainPaymentMethodError(error.message) ?? error.message };
+      return { error: explainPaymentChannelError(error.message) ?? error.message };
     }
     revalidatePath(`/site/${siteId}/members`);
     return {

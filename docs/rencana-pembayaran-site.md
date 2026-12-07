@@ -1,7 +1,9 @@
 # Rencana: pembayaran member ke site
 
-Status: **rencana, belum dikerjakan** (7 Des 2026). Belum ada migration atau
-kode untuk ini. Butir di "Keputusan owner" harus dijawab sebelum fase 2.
+Status (7 Des 2026): **fase 1 (kanal manual) dikerjakan** di branch
+`claude/eager-pasteur-unau57`, migration `20261215090000_site_payment_channels.sql`
+— lihat "Fase 1: yang dibangun" di bawah. Fase 2 dan seterusnya belum. Butir di
+"Keputusan owner" harus dijawab sebelum fase 3.
 
 ## Tujuan
 
@@ -196,6 +198,33 @@ Kanal manual tetap debit `cash` seperti sekarang.
 Fase 1 dan 2 berdiri sendiri dan berguna tanpa gateway. Klaim "pembayaran
 otomatis" di halaman publik baru boleh muncul setelah fase 3 jalan dan ada
 tesnya (aturan ROADMAP).
+
+## Fase 1: yang dibangun
+
+Sesuai rencana, dengan beberapa penyesuaian:
+
+- Tabel `site_payment_channels` dengan `kind` (`manual` | `cosystem`; yang
+  `cosystem` belum bisa dibuat dari aplikasi dan ditolak oleh fungsi `*_via`).
+- Kolom `payment_channel_id` di empat tabel pembayaran; FK komposit (kanal
+  harus satu site) di `folio_payments` dan `site_sales`.
+- Data lama: tiap site mendapat satu kanal per metode di `payment_methods`
+  (aktif), plus kanal nonaktif untuk metode yang pernah dipakai tapi sudah
+  dimatikan; pembayaran lama diisi `payment_channel_id`-nya. Site baru
+  mendapat lima kanal bawaan lewat trigger.
+- Fungsi `record_reservation_payment_via`, `record_folio_payment_via`,
+  `settle_site_sale_payment_via`, `settle_membership_payment_via` membungkus
+  fungsi uang yang sama dengan `*_by`; laporan `site_payments_by_channel`.
+- `sites.payment_methods` dan `*_by` **dibiarkan** supaya kode lama tetap jalan
+  di jendela antara migration diterapkan dan deploy; tidak lagi dibaca
+  aplikasi. Dihapus di migration berikutnya.
+- UI: panel **Kanal pembayaran** di Dashboard site (di bawah Peraturan;
+  tambah, ubah, nonaktifkan/aktifkan, urutkan; `site.settings`), semua form
+  "Catat pembayaran" / "Tandai lunas" memilih kanal, Finance "Uang masuk per
+  kanal", dan blok **Cara membayar** di tagihan (`/tagihan/[token]` dan
+  halaman tagihan staf) untuk kanal yang dicentang "Tampilkan di tagihan".
+  Pilihan metode bayar di Detail site dihapus.
+- **Belum:** gambar QRIS statis per kanal (`qr_image_key` di rencana) — butuh
+  unggahan R2; untuk sekarang nomor/instruksi berupa teks.
 
 ## Keputusan owner (sebelum fase 3)
 

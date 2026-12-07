@@ -16,7 +16,8 @@ import { PAYMENT_STATUSES, MEMBERSHIP_STATUS_LABEL, membershipEndsSoon } from "@
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 import { DiscountFields } from "@/components/forms/DiscountFields";
-import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
+import { PaymentChannelSelect } from "@/components/forms/PaymentChannelSelect";
+import type { PaymentChannelOption } from "@/lib/coworking/payment-channels";
 import { compressPhoto } from "@/lib/client/compress-photo";
 
 const inputCls = flow.field;
@@ -652,11 +653,11 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
 }
 
 export function MembershipControls({
-  siteId, membershipId, status, paymentStatus, canStatus = true, canPayment = true, onFolio = false, methods = [],
+  siteId, membershipId, status, paymentStatus, canStatus = true, canPayment = true, onFolio = false, channels = [],
 }: {
   siteId: string; membershipId: string; status: string; paymentStatus: string;
-  /** The site's payment methods, asked for when it is marked paid. */
-  methods?: string[];
+  /** The site's active payment channels, asked for when it is marked paid. */
+  channels?: PaymentChannelOption[];
   /** On a member folio: paid through the folio, not here. */
   onFolio?: boolean;
   /** site.members — change the membership's status. */
@@ -667,7 +668,7 @@ export function MembershipControls({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState(false);
-  const [method, setMethod] = useState(methods[0] ?? "");
+  const [channelId, setChannelId] = useState(channels[0]?.id ?? "");
   const [, startTransition] = useTransition();
 
   const change = async (fn: () => Promise<{ error?: string }>) => {
@@ -697,10 +698,10 @@ export function MembershipControls({
       ) : canPayment && paying ? (
         // Marking it paid posts to the ledger: ask how the money came in.
         <span className="inline-flex items-center gap-1.5" data-membership-pay>
-          <PaymentMethodSelect methods={methods} value={method} onChange={setMethod} label={null} className="w-36" />
+          <PaymentChannelSelect channels={channels} value={channelId} onChange={setChannelId} label={null} className="w-40" />
           <button type="button" disabled={busy} className="text-xs rounded-full bg-brand text-white px-3 py-1 font-semibold disabled:opacity-60"
             onClick={() => change(async () => {
-              const res = await setMembershipPayment(siteId, membershipId, "paid", method);
+              const res = await setMembershipPayment(siteId, membershipId, "paid", channelId);
               if (!res?.error) setPaying(false);
               return res;
             })}>

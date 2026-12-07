@@ -158,7 +158,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           </div>
           {(payable || cancellable || refundable) && (
             <div className="flex flex-wrap items-start gap-2">
-              {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.outstanding)} methods={r.payment_methods} />}
+              {payable && <MarkPaid reservationId={r.id} label={r.reservation_code} amount={rupiah(r.outstanding)} channels={r.payment_channels} />}
               {cancellable && <CancelBooking reservationId={r.id} label={r.reservation_code} />}
               {refundable && <RefundCancel reservationId={r.id} label={r.reservation_code} total={r.paid_total} />}
             </div>
@@ -231,7 +231,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             paidTotal={r.paid_total}
             outstanding={r.outstanding}
             payments={r.payments}
-            methods={r.payment_methods}
+            channels={r.payment_channels}
             instalments={r.instalments}
             months={r.months}
             canPay={canTakeMoney}

@@ -5,7 +5,7 @@ import { FolioLink } from "../../../folio/FolioLink";
 import { hasSitePermission as canOnSite } from "@/lib/auth/site-permissions";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission, type SitePermission } from "@/lib/auth/site-permissions";
-import { getSitePaymentMethods } from "@/lib/actions/site-finance-actions";
+import { getSitePaymentChannels } from "@/lib/actions/payment-channel-actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listMemberships, listPlans } from "@/lib/actions/membership-actions";
 import { listSiteMembers } from "@/lib/actions/site-member-actions";
@@ -119,7 +119,7 @@ export default async function MemberGroupPage({ params }: {
         <GroupMembershipsPanel
           siteId={site.id} groupId={group.id} rows={membershipLines}
           canStatus={can("site.members")} canBilling={can("site.billing")}
-          methods={can("site.billing") ? await getSitePaymentMethods(site.id) : []}
+          channels={can("site.billing") ? await getSitePaymentChannels(site.id) : []}
         />
 
         {can("site.members") && (

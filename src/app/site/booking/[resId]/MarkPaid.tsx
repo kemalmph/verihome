@@ -3,28 +3,29 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { markReservationPaid } from "@/lib/actions/site-booking-actions";
-import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
-import { paymentMethodLabel } from "@/lib/coworking/payment-methods";
+import { PaymentChannelSelect } from "@/components/forms/PaymentChannelSelect";
+import type { PaymentChannelOption } from "@/lib/coworking/payment-channels";
 
 /**
  * Records full payment for a front-office booking. Posts to the ledger, so it
  * asks first and names the amount; the server re-checks every rule.
  */
-export function MarkPaid({ reservationId, label, amount, methods }: {
-  reservationId: string; label: string; amount: string; methods: string[];
+export function MarkPaid({ reservationId, label, amount, channels }: {
+  reservationId: string; label: string; amount: string; channels: PaymentChannelOption[];
 }) {
   const router = useRouter();
-  const [method, setMethod] = useState(methods[0] ?? "");
+  const [channelId, setChannelId] = useState(channels[0]?.id ?? "");
+  const channelLabel = channels.find((c) => c.id === channelId)?.label ?? "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function onPay() {
     if (!confirm(
-      `Tandai ${label} lunas: terima sisa tagihan ${amount} (${paymentMethodLabel(method)}), dibayar hari ini?\n\n` +
+      `Tandai ${label} lunas: terima sisa tagihan ${amount} (${channelLabel}), dibayar hari ini?\n\n` +
       `Ini dicatat di buku besar sebagai uang masuk.`,
     )) return;
     setBusy(true); setError("");
-    const res = await markReservationPaid(reservationId, method);
+    const res = await markReservationPaid(reservationId, channelId);
     setBusy(false);
     if (!("success" in res) || !res.success) {
       setError(("error" in res && res.error) || "Gagal mencatat pembayaran.");
@@ -35,7 +36,7 @@ export function MarkPaid({ reservationId, label, amount, methods }: {
 
   return (
     <div className="flex flex-wrap items-start gap-2">
-      <PaymentMethodSelect methods={methods} value={method} onChange={setMethod} label={null} className="w-40" />
+      <PaymentChannelSelect channels={channels} value={channelId} onChange={setChannelId} label={null} className="w-44" />
       <button
         type="button"
         onClick={onPay}
