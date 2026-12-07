@@ -74,9 +74,9 @@ export default async function HomePage() {
              work tables on the left. ── */}
         <section className="relative h-[520px] md:h-auto overflow-hidden bg-panel">
           <Image
-            src="/images/home/eco-hero.webp"
+            src="/images/home/eco-hero-people.webp"
             alt={t("eco.hero.alt", lang)}
-            width={1672}
+            width={1671}
             height={941}
             preload
             sizes="100vw"

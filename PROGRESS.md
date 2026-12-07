@@ -2543,3 +2543,4 @@ Branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration.
   operator, anchor menu, Listings di header), §03 *Home* di menu akun
   menyebut halaman ekosistem; tanggal masthead 7 Des.
 - Foto kartu Coliving di homepage diganti `eco-coliving.webp` (taman dalam co-living, dari owner).
+- Foto hero homepage diganti `eco-hero-people.webp` (orang mengobrol di sofa lounge, dari owner). Nama file sengaja baru, bukan menimpa `eco-hero.webp`, supaya cache gambar Next/Vercel tidak menyajikan foto lama.
