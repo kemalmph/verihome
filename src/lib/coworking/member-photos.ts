@@ -3,11 +3,18 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { deletePrivate, presignedGetUrl, uploadPrivate } from "@/lib/r2/private";
+import { PHOTO_TYPES, type PhotoExt } from "@/lib/coworking/member-fields";
+import type { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Member profile photos (20261208090000): stored in the PRIVATE R2 bucket,
- * keyed by site, and only ever handed out through the member-photo route
- * after a site.members.view check.
+ * Profile photos (20261208090000; account data since 20261216090000): stored
+ * in the PRIVATE R2 bucket and only ever handed out through a route that
+ * checks access first — /api/site/[id]/member-photo for staff of a site the
+ * person is a member of, /api/account/photo for the person.
+ *
+ * Keys: member-photos/<site>/… for what came in through a site (a signup
+ * form application, and photos from before 20261216090000), and
+ * account-photos/<user>/… for an account's own photo set since.
  *
  * The browser shrinks a photo to at most 800 px JPEG before sending (see
  * compressPhoto), so real uploads are a few hundred KB; the server still
@@ -18,7 +25,10 @@ import { deletePrivate, presignedGetUrl, uploadPrivate } from "@/lib/r2/private"
  * the local test suites, which cannot reach R2. Never set in production.
  */
 
-export const MAX_PHOTO_BYTES = 900 * 1024;
+export { MAX_PHOTO_BYTES, readPhoto } from "@/lib/coworking/member-fields";
+
+const TYPES = PHOTO_TYPES;
+type Ext = PhotoExt;
 
 const local = () => process.env.PRIVATE_STORAGE === "local";
 const LOCAL_ROOT = path.join(process.cwd(), ".local-private");
@@ -28,33 +38,14 @@ const localPath = (key: string) => {
   return p;
 };
 
-const TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
-type Ext = keyof typeof TYPES;
-
-/** The image type from the file's own bytes, or null for anything else. */
-function sniff(b: Uint8Array): Ext | null {
-  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
-  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
-  if (b.length > 12 && String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP") return "webp";
-  return null;
-}
-
-/**
- * A photo from a form field: nothing (no file chosen), an error in
- * Indonesian, or the bytes and type ready to store.
- */
-export async function readPhoto(v: FormDataEntryValue | null):
-  Promise<null | { error: string } | { bytes: Buffer; ext: Ext }> {
-  if (!v || typeof v === "string" || v.size === 0) return null;
-  if (v.size > MAX_PHOTO_BYTES) return { error: "Foto terlalu besar. Pilih foto lain." };
-  const bytes = Buffer.from(await v.arrayBuffer());
-  const ext = sniff(bytes);
-  if (!ext) return { error: "Foto harus berupa JPG, PNG, atau WebP." };
-  return { bytes, ext };
-}
-
+/** A photo that came in through a site (a signup form application). */
 export async function storePhoto(siteId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
   return storeImage("member-photos", siteId, photo);
+}
+
+/** An account's own profile photo (users.photo_key). */
+export async function storeAccountPhoto(userId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
+  return storeImage("account-photos", userId, photo);
 }
 
 /**
@@ -62,7 +53,7 @@ export async function storePhoto(siteId: string, photo: { bytes: Buffer; ext: Ex
  * photos, and (20261209090000) site logos, headers, unit and facility
  * photos and floor plans under "site-photos".
  */
-export async function storeImage(prefix: "member-photos" | "site-photos", siteId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
+export async function storeImage(prefix: "member-photos" | "site-photos" | "account-photos", siteId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
   const key = `${prefix}/${siteId}/${randomUUID()}.${photo.ext}`;
   if (local()) {
     const p = localPath(key);
@@ -72,6 +63,17 @@ export async function storeImage(prefix: "member-photos" | "site-photos", siteId
     await uploadPrivate(photo.bytes, key, TYPES[photo.ext]);
   }
   return key;
+}
+
+/**
+ * Remove a replaced profile photo — unless something still points at it: an
+ * account, an application that brought it, or (until phase 7 drops it) the
+ * deprecated site_members.photo_key.
+ */
+export async function discardPhotoIfUnused(admin: ReturnType<typeof createAdminClient>, key: string): Promise<void> {
+  const counts = await Promise.all(["users", "site_member_applications", "site_members"].map((t) =>
+    admin.from(t).select("photo_key", { count: "exact", head: true }).eq("photo_key", key).then((r) => r.count ?? 1)));
+  if (counts.every((c) => c === 0)) await discardPhoto(key);
 }
 
 /** Best effort: a stored photo no row points at. */

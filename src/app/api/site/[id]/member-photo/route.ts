@@ -13,6 +13,10 @@ const notFound = () => new Response("Not found.", { status: 404 });
  * ?member=<site_members.id> or ?application=<site_member_applications.id>.
  * site.members.view on the site in the path; the row is looked up together
  * with that site, so another site's id is not-found like a missing one.
+ *
+ * A member's photo is their account's (users.photo_key, 20261216090000):
+ * served here only because they are a member of this site — the
+ * site_members row of this site is what leads to the account.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const siteId = await resolveSiteId((await params).id);
@@ -24,9 +28,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const id = member ?? application ?? "";
   if (!looksLikeUuid(id)) return notFound();
 
-  const { data } = await createAdminClient()
-    .from(member ? "site_members" : "site_member_applications")
-    .select("photo_key").eq("id", id).eq("site_id", siteId).maybeSingle();
-  if (!data?.photo_key) return notFound();
-  return photoResponse(data.photo_key as string);
+  const admin = createAdminClient();
+  let key: string | null = null;
+  if (member) {
+    const { data: sm } = await admin.from("site_members")
+      .select("user_id").eq("id", id).eq("site_id", siteId).maybeSingle();
+    if (!sm) return notFound();
+    const { data: u } = await admin.from("users").select("photo_key").eq("id", sm.user_id).maybeSingle();
+    key = (u?.photo_key as string | null) ?? null;
+  } else {
+    const { data } = await admin.from("site_member_applications")
+      .select("photo_key").eq("id", id).eq("site_id", siteId).maybeSingle();
+    key = (data?.photo_key as string | null) ?? null;
+  }
+  if (!key) return notFound();
+  return photoResponse(key);
 }

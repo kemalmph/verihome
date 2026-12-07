@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (fase 1 rencana panel member — profil member jadi data akun, `/account/profil`; migration `20261216090000` di produksi sebagai `20261207141644`; branch `claude/elegant-volta-9huphj`, **PR #69**; lihat "Sesi 7 Des 2026 (profil jadi akun)") · sebelumnya 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -57,6 +57,84 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 7 Des 2026 (profil jadi akun — fase 1 rencana panel member) — PR #69
+
+Branch `claude/elegant-volta-9huphj`. Fase 1 dari `docs/rencana-panel-member.md`
+("B. Data member jadi data akun"). **PR #69**; owner: "Migration, pr, merge".
+
+- Migration **`20261216090000_member_profile_to_account.sql`** — **sudah di
+  produksi** (persetujuan owner), lewat MCP `apply_migration`, tercatat
+  sebagai **`20261207141644`**. Percobaan pertama kena Bad Gateway; dicek
+  dulu (tidak tercatat, kolom belum ada) sebelum diulang. Sesudahnya: 9
+  kolom di `users`, 3 fungsi hanya service_role (anon/authenticated tidak
+  bisa execute), 0 akun terisi profil, 0 konflik. Isinya: kolom
+  `nickname`, `gender`, `profession`, `birth_year`, `social_media`,
+  `telegram`, `telegram_id`, `photo_key`, `profile_updated_at` di
+  `public.users` (CHECK sama dengan `site_members`); fungsi
+  `member_profile_conflicts()` dan `backfill_member_profile_to_account()`
+  (service_role saja; dipanggil sekali di migration, boleh dijalankan ulang
+  setelah deploy untuk menangkap tulisan kode lama di jendela deploy — hanya
+  mengisi yang kosong, tidak menyentuh profil yang `profile_updated_at`-nya
+  terisi); migration gagal bila ada nilai site yang tertinggal; kolom lama
+  di `site_members` diberi COMMENT deprecated (dihapus fase 7);
+  `users_ever_signed_in(uuid[])` (SECURITY DEFINER, baca
+  `auth.users.last_sign_in_at`, service_role saja).
+- Aturan backfill: per orang per kolom, nilai tidak-NULL dari baris
+  `site_members` yang terakhir diperbarui; Telegram sepasang, `telegram_id`
+  terverifikasi menang atas ketikan; kolom `users` yang sudah terisi tidak
+  ditimpa (termasuk Telegram ketikan di akun — tidak diganti yang terverifikasi).
+- Produksi (dicek read-only 7 Des): 25 baris `site_members`, 25 orang, **tidak
+  ada satu pun nilai profil** → backfill mengisi 0, konflik 0.
+- Kode: `src/lib/coworking/member-fields.ts` (validasi bersama:
+  `parseTelegram`, `parseBirthYear`, `parseUsername`, `parseGender`,
+  `readProfileFields`, `readPhoto`; `parseTelegram/parseBirthYear` pindah dari
+  `member-forms.ts`), `account-profile.ts` (`profileLocks`: `staff` /
+  `member` (pernah login) / null), `member-photos.ts`
+  (`storeAccountPhoto` → `account-photos/<user>/…`, `discardPhotoIfUnused`).
+  Panel staf Members: profil dibaca dari `users`; staf hanya boleh mengubah
+  profil (nama, telepon, username, field profil, foto) selama akun belum
+  pernah login dan bukan staf/pemilik — sesudahnya baca-saja "Diatur oleh
+  member" (`data-profile-locked`); pesan penolakan tidak menyebut site lain.
+  `addSiteMember` hanya mengisi yang kosong. Persetujuan formulir: profil ke
+  `users`, **hanya yang kosong**; Telegram hanya bila akun belum punya Telegram
+  sama sekali (formulir publik tidak bisa mengalihkan tagihan ke chat lain).
+  Route `/api/site/[id]/member-photo?member=` membaca `users.photo_key`
+  lewat baris `site_members` site itu. Tagihan Telegram
+  (`statementContact`) membaca `users.telegram_id`. Kolom lama tidak ditulis
+  lagi.
+- `/account/profil` + `updateMyProfile(fd)` / `getMyProfile()`
+  (`src/lib/actions/account-actions.ts`): daftar putih field, email
+  baca-saja, password lewat Supabase Auth dengan password lama (dicek di
+  client tanpa sesi), Telegram lewat tombol (diverifikasi token bot) atau
+  ketik, foto; set `profile_updated_at`. Foto sendiri: `/api/account/photo`.
+  Sidebar: tautan mati `/account/settings` → `/account/profil`. Teks lewat
+  `profile.*` / `account.nav.*` di `strings.ts`.
+- **Pengujian.** Postgres 16 lokal + shim (role anon/authenticated/
+  service_role, skema `auth` minimal, `search_path` dengan `extensions`):
+  41 migration masuk bersih; migration diuji dengan data contoh (konflik,
+  Telegram). `scripts/test-member-profile-account.js` **baru, 24/24 lulus**
+  (level database, rollback); `test-payment-channels` 28/28.
+  `check-migration-completeness` OK, `tsc` bersih, `next build` lulus.
+  `eslint`: 1 error **lama** di `BuildListingPageClient.tsx:141`
+  (setState di effect, sudah ada di main), tidak ada dari perubahan ini.
+- Tes browser **disesuaikan/ditulis tapi belum dijalankan** (stack Supabase
+  lokal tidak bisa dijalankan di sesi ini; mengunduh binary PostgREST/Auth
+  ditolak permission): `test-account-profile.js` (baru: field sisipan
+  diabaikan, username bentrok, Telegram ketik melepas id, password,
+  foto), `test-members-ui` (profil akun staf baca-saja; akun belum login bisa
+  diedit), `test-member-forms-and-statements` (profil di `users`; formulir
+  dengan email orang lain tidak menimpa; staf tidak bisa mengubah profil Sari
+  setelah login), `test-site-isolation` (snapshot B memuat profil akun
+  bersama; `updateSiteMember` A ke member yang pernah login tidak mengubah
+  profil dan tidak menyebut B). **Tetap belum dijalankan saat merge** —
+  jalankan di sesi berikut yang punya stack lokal. Setelah deploy, boleh
+  jalankan `select * from backfill_member_profile_to_account()` sekali lagi
+  (hanya mengisi yang kosong) untuk menangkap tulisan kode lama di jendela
+  deploy.
+- System Reference tidak diubah. Terdampak: §2 (kolom pindah ke `users`,
+  fungsi baru, kolom deprecated), §21 (akun/`/account/profil`, panel staf
+  Members), aturan akses (staf edit profil hanya sebelum login), daftar rute.
 
 ### Sesi 7 Des 2026 (rencana panel member, permintaan owner) — PR #68
 

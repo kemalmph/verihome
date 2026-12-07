@@ -53,13 +53,17 @@ export async function statementContact(siteId: string, holder: FolioHolder) {
   const admin = createAdminClient();
   if (holder.kind === "member") {
     const { data: m } = await admin.from("site_members")
-      .select("id, telegram, telegram_id, users!site_members_user_id_fkey(name, email, phone_whatsapp)")
+      // Telegram is the account's (20261216090000); only a verified id is sent to.
+      .select("id, users!site_members_user_id_fkey(name, email, phone_whatsapp, telegram, telegram_id)")
       .eq("id", holder.id).eq("site_id", siteId).maybeSingle();
     if (!m) return null;
-    const u = (Array.isArray(m.users) ? m.users[0] : m.users) as { name: string | null; email: string | null; phone_whatsapp: string | null } | null;
+    const u = (Array.isArray(m.users) ? m.users[0] : m.users) as {
+      name: string | null; email: string | null; phone_whatsapp: string | null;
+      telegram: string | null; telegram_id: number | null;
+    } | null;
     return {
       name: u?.name ?? u?.email ?? "Member", email: u?.email ?? null, phone: u?.phone_whatsapp ?? null,
-      telegram: (m.telegram as string | null) ?? null, telegramId: (m.telegram_id as number | null) ?? null,
+      telegram: u?.telegram ?? null, telegramId: u?.telegram_id ?? null,
     };
   }
   const { data: g } = await admin.from("site_member_groups")
