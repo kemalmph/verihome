@@ -1,343 +1,309 @@
-# Rencana: panel & dashboard member site
+# Rencana: akun Cosystem & panel member site
 
-Status (7 Des 2026): **rencana, belum ada kode atau migration.** Butir di
-"Keputusan owner" sebaiknya dijawab sebelum fase 1 dikerjakan; semuanya punya
-usulan bawaan, jadi pekerjaan bisa mulai dengan usulan itu bila owner setuju.
+Status (7 Des 2026): **rencana, belum ada kode atau migration.**
+
+Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
+
+- **A. Semua disatukan di `/account`.** Satu akun, satu tempat. Dari sana orang
+  bisa masuk ke **subhalaman per site** tempat ia member.
+- **B. Data member jadi data akun.** Nama panggilan, foto, Telegram, dan
+  seterusnya milik orangnya, bukan milik site — diisi sekali, dipakai di semua
+  site.
+- **C. Penyewa hunian otomatis jadi member site itu**, kecuali hunian/property
+  itu tidak punya pengelola site.
+- **D. Booking dan bayar online** disiapkan tempatnya tapi **dimatikan dulu**.
+
+Butir yang masih terbuka ada di "Keputusan owner (sisa)"; semuanya punya
+usulan bawaan.
 
 ## Tujuan
 
-Member site — user Cosystem yang punya baris di `site_members` untuk sebuah
-site — punya panel sendiri untuk:
+Cosystem adalah satu ekosistem: satu orang bisa **menyewa kamar di sebuah
+coliving dan sekaligus member di sebuah coworking**, plus menyewa unit lewat
+marketplace. `/account` adalah rumahnya di ekosistem itu:
 
-1. **Melihat informasi yang penting baginya** di site itu: status member,
-   membership dan kuotanya, unit/kontrak, tagihan, event, peraturan, kontak site.
-2. **Mengedit data pribadinya sendiri** tanpa harus minta staf.
-3. **Melihat event** site yang memang ditujukan untuk member.
-4. **Booking** dan **bayar online** — **disiapkan tempatnya, tapi dimatikan**
-   untuk sementara. Tidak ada aksi server untuk keduanya di fase ini.
+1. **Beranda** yang menggabungkan semua tempat dan semua tagihannya.
+2. **Profil** yang ia atur sendiri, berlaku di semua site.
+3. **Subhalaman per site**: info penting site itu — membership dan kuota,
+   kamar/kontrak, tagihan, event, peraturan, kontak.
+4. Booking dan bayar online: tempatnya ada, fiturnya mati (D).
 
-Panel ini untuk member, bukan staf: tidak ada data member lain, tidak ada
+Panel ini milik orangnya, bukan staf: tidak ada data member lain, tidak ada
 catatan internal staf, tidak ada angka keuangan site.
 
 ## Yang sudah ada (titik berangkat)
 
-- **`site_members`** (20261201210000): satu baris per (site, user), `status`
-  `active`/`inactive`, `company_name`, `notes` (catatan staf), `joined_on`,
-  `group_id` (team), `gender`, `profession`, `nickname`, `birth_year`,
-  `social_media`, `telegram` + `telegram_id`, `photo_key` (R2 privat).
-  Service-role saja (RLS on, tanpa policy).
-- **`public.users`**: `name`, `email` (login), `phone_whatsapp`, `username`.
-  Dipakai lintas site — satu orang, satu profil.
-- **`memberships`** → `site_member_id`; paket, periode, kuota per bulan
-  (`day_passes_per_month`, `meeting_room_hours_per_month`), status bayar.
-  Pemakaian kuota dihitung `membership_usage(membership_id, bulan)`.
-- **`unit_reservations`** (`user_id`, `membership_id`, `event_id`): booking
-  ruang dan kontrak hunian.
-- **Folio** (`folio_charges`/`folio_payments`, `src/lib/coworking/folio-read.ts`,
-  holder `member` atau `group`), lembar tagihan `StatementSheet`, tagihan
-  publik bertoken `/tagihan/[token]` yang sudah menampilkan "Cara membayar"
-  dari `site_payment_channels` (PR #62).
-- **`events`**: `visibility` `internal` / `members` / `public`, `status`
-  `draft` / `confirmed` / `cancelled` / `done`; ruangnya lewat
-  `unit_reservations.event_id`.
-- **Peraturan** (`house-rules-read.ts`, `HouseRulesView`), banner site
-  (header + logo), kontak site (PR #49), `TelegramConnect`.
-- **Aksi staf** `updateSiteMember` (`src/lib/actions/site-member-actions.ts`)
-  — sumber aturan validasi (`parseTelegram`, `parseBirthYear`,
-  `parseUsername`, `claimUsername`, `readPhoto`/`storePhoto`).
-- **Login**: email atau username (`src/lib/auth/username.ts`); member baru
-  dari formulir pendaftaran memilih username + password.
-- **Masalah sekarang:** user yang hanya member (bukan staf/pemilik) mendarat
-  di `/account` (`landingPath` → fallback), yang isinya masih placeholder
-  marketplace VeriHome lama. Member belum punya tempat apa pun.
+- **`/account`** (dulu `/dashboard`), dengan `AccountSidebar`:
+  - **nyata:** `/account/unit` (sewa marketplace dari tabel `bookings`,
+    `src/lib/guest/unit.ts`), `/account/bookings`, `/account/viewings`,
+    `/account/statement` (laporan akun + kredit/cashback), `/account/receipts`;
+  - **placeholder:** halaman beranda `/account` (angka contoh, konsultasi
+    palsu), `/account/appointments`, sebagian `/account/saved`;
+  - **tautan mati:** `/account/settings` di sidebar, halamannya tidak ada.
+  - `landingPath` sudah mengirim orang yang bukan staf/pemilik ke `/account`.
+- **`site_members`**: satu baris per (site, user). Selain kolom hubungan
+  (`status`, `joined_on`, `group_id`, `company_name`, `notes`, `added_by`),
+  saat ini juga menyimpan **data pribadi per site**: `nickname`, `gender`,
+  `profession`, `birth_year`, `social_media`, `telegram`, `telegram_id`,
+  `photo_key`. Baris dibuat hanya lewat formulir pendaftaran atau staf.
+- **`public.users`**: `name`, `email`, `phone_whatsapp`, `username`.
+- **`memberships`**, **`unit_reservations`** (`user_id`, `letting_mode`
+  `hourly`/`daily`/`monthly`/`lease`), **folio** (`folio-read.ts`,
+  `StatementSheet`, `/tagihan/[token]` dengan "Cara membayar" dari
+  `site_payment_channels`), **`events`** (`visibility`
+  `internal`/`members`/`public`), **peraturan**, banner & kontak site,
+  `TelegramConnect`.
+- **`properties.site_id`**: listing marketplace bisa ditautkan ke site;
+  hampir semuanya `NULL`.
+- Aksi staf `updateSiteMember` dan persetujuan formulir
+  (`member-form-actions.ts`) — sumber aturan validasi. Persetujuan formulir
+  **hanya mengisi field yang kosong** pada member yang sudah ada.
 
-## Bentuk panel
-
-### Rute
+## Struktur `/account`
 
 ```
-/member                      Beranda ekosistem: semua site orang ini (lihat bagian berikut)
-/member/[id]                 Dashboard
-/member/[id]/profil          Data pribadi (bisa diedit)
-/member/[id]/event           Event (daftar) — /event/[eventId] untuk detail
-/member/[id]/tagihan         Tagihan & riwayat bayar
-/member/[id]/membership      Membership, kuota, booking & kontrak (baca saja)
-/member/[id]/peraturan       Peraturan site
-/api/member/[id]/photo       foto profil sendiri (link R2 berumur pendek)
+/account                         Beranda ekosistem
+/account/profil                  Profil (data akun, termasuk ex-data member) + password
+/account/site/[id]               Dashboard site (subhalaman member)
+/account/site/[id]/event         Event site itu (+ /event/[eventId])
+/account/site/[id]/tagihan       Tagihan & riwayat bayar di site itu
+/account/site/[id]/membership    Membership, kuota, booking & kontrak (baca saja)
+/account/site/[id]/peraturan     Peraturan site
+/account/unit, /bookings, /viewings, /statement, /receipts, /saved   tetap (marketplace)
+/api/account/photo               foto profil sendiri (link R2 berumur pendek)
 ```
 
-`[id]` = id site, sejajar dengan `/site/[id]` milik staf.
+- `/account/settings` (tautan mati) diganti `/account/profil`.
+- `/account/appointments` dan isi placeholder beranda **dibuang**.
+- `landingPath` tidak perlu diubah: sudah ke `/account`. Staf/pemilik yang juga
+  member masuk ke `/account` lewat menu akun di header (`accountAreas`).
 
-### Navigasi
+### Sidebar (`AccountSidebar`)
 
-- Sidebar sendiri (pola `AppSidebar`/`DashboardUserMenu`), di ponsel jadi
-  bilah bawah — member lebih banyak membuka dari HP.
-- `MenuInput` mendapat `memberSites`. Orang yang juga staf/pemilik melihat grup
-  tambahan "Membership saya" di sidebar biasa; yang hanya member tidak melihat
-  menu staf sama sekali.
-- `landingPath`: bila tidak ada menu staf/pemilik tetapi ada site member aktif
-  → `/member` (bukan `/account`).
-- Banner site (foto header + logo bulat) di atas setiap halaman, seperti panel
-  staf.
+```
+Beranda
+Profil
+── Site saya ─────────
+  Lokalima Coliving        → /account/site/<id>
+  Co&co Coworking          → /account/site/<id>
+── Marketplace ───────
+  Unit Saya · Bookings · Viewings · Tersimpan
+Laporan akun
+```
 
-### Dashboard (`/member/[id]`)
+Grup "Site saya" hanya muncul bila ada site; "Marketplace" hanya item yang
+berisi. Di dalam subhalaman site, sub-menu site (Dashboard, Event, Tagihan,
+Membership, Peraturan) tampil di bawah nama site yang aktif. Di ponsel jadi
+bilah bawah + pemilih site.
 
-Urutan dari yang paling sering dicari:
+### Beranda (`/account`)
 
-1. **Sapaan** pakai `nickname` (fallback nama depan), foto, status member,
-   team (bila ada), "member sejak `joined_on`".
-2. **Tagihan** — sisa yang harus dibayar (folio `owed`), jatuh tempo terdekat,
-   tombol "Lihat tagihan". Bila lunas: "Tidak ada tagihan".
-   Tombol **Bayar online** tidak tampil (lihat "Fitur yang dimatikan").
-3. **Membership aktif** — nama paket, periode, sisa hari, status bayar periode;
-   kuota bulan ini: jam ruang rapat terpakai/jatah, day pass terpakai/jatah
-   (`membership_usage`). Peringatan bila berakhir ≤ 14 hari.
-4. **Unit / kontrak** (bila punya reservasi berjalan di site ini): unit,
-   periode kontrak, tanggal berakhir. Untuk hunian ini kartu utama.
-5. **Event mendatang** — 3 terdekat, tautan ke semua event.
-6. **Info site** — jam buka, alamat + Maps, kontak (email, WhatsApp,
-   Telegram, media sosial), tautan Peraturan.
-7. Kartu **Booking ruang** — hanya bila fitur aktif (sekarang tidak).
+Gabungan semua yang dimiliki orang itu, urut dari yang paling mendesak:
 
-### Profil (`/member/[id]/profil`)
+1. **Sapaan** (nama panggilan, fallback nama depan) dan foto.
+2. **Tagihan** dari semua site — **per site, tidak pernah dijumlah jadi satu
+   tombol bayar**, karena setiap site penerima uang yang berbeda (pemilik,
+   kanal, buku besar sendiri): "Lokalima Coliving — Rp X · Co&co — Rp Y",
+   masing-masing ke `/account/site/[id]/tagihan`.
+3. **Kartu per site**, wajahnya sesuai jenis site:
+   - hunian → kamar/unit, kontrak sampai kapan, sisa hari;
+   - workspace → paket membership, periode, sisa kuota bulan ini.
+4. **Sewa marketplace** yang tidak punya site (property tanpa `site_id`) —
+   kartu dari `/account/unit`.
+5. **Event mendatang dari semua site** dalam satu linimasa, berlabel nama site.
+6. Nanti: "Jelajahi site lain" (`/search-site`); booking lintas site (ikut
+   saklar booking).
 
-Dibagi dua, dan halaman menjelaskan bedanya:
+Orang tanpa site dan tanpa sewa melihat beranda kosong yang jujur ("Belum ada
+tempat") dengan tautan ke `/search-site` — bukan angka contoh.
 
-| bagian | field | berlaku untuk | bisa diedit member? |
-|---|---|---|---|
-| **Akun** (`users`) | nama, nomor WhatsApp | semua site | ya |
-| | username | login | ya (unik, aturan `parseUsername`) |
-| | password | login | ya (password lama + baru, lewat Supabase Auth) |
-| | email | login | **tidak** di fase ini — tampil saja, "hubungi pengelola" |
-| **Di site ini** (`site_members`) | nama panggilan, jenis kelamin, profesi, tahun lahir, media sosial, perusahaan penagihan | site ini | ya |
-| | Telegram | site ini | ya, lewat `TelegramConnect` (menghasilkan `telegram_id` terverifikasi); mengetik username baru menghapus `telegram_id` seperti di aksi staf |
-| | foto | site ini | ya (unggah/ganti/hapus, `readPhoto`/`storePhoto`) |
-| | status, team, tanggal bergabung, batas kredit | — | **tidak** — tampil saja |
-| | `notes` | — | **tidak ditampilkan sama sekali** (catatan staf) |
+### Subhalaman site (`/account/site/[id]`)
 
-Aksi baru `updateMyMemberProfile(siteId, fd)` di
-`src/lib/actions/member-self-actions.ts`:
+- **Dashboard:** banner site, status member, team, "member sejak"; tagihan
+  site ini; membership aktif + kuota (`membership_usage`), peringatan bila
+  berakhir ≤ 14 hari; kamar/kontrak berjalan; 3 event terdekat; info site
+  (jam, alamat + Maps, kontak, peraturan).
+- **Event:** `visibility IN ('members','public')` dan `status = 'confirmed'`;
+  tab "Sudah lewat" (90 hari); `internal`/`draft` tidak pernah tampil; event
+  batal ≤ 7 hari lagi tampil berlabel "Dibatalkan". Detail tanpa
+  `expected_attendees`/`notes`. Tombol "Tambahkan ke kalender" (`.ics`).
+  Belum ada RSVP.
+- **Tagihan:** folio pribadi (holder `member`), lembar per periode
+  (`buildStatement` + `StatementSheet`), "Cara membayar" dari kanal manual,
+  cetak/unduh.
+- **Membership:** riwayat membership, kuota, booking/kontrak milik orang ini di
+  site ini — baca saja.
+- **Peraturan:** `HouseRulesView`.
 
-- Penjaga `requireSiteMember(siteId)` dulu, baru validasi; `site_member` dicari
-  dari `user_id` sesi + `site_id` — **tidak pernah dari id yang dikirim form**.
-- Hanya field di tabel atas yang dibaca dari `FormData`; field lain diabaikan
-  (daftar putih, bukan daftar hitam).
-- Validasi dipakai ulang dari `site-member-actions.ts` (dipindah ke modul
-  bersama `src/lib/coworking/member-fields.ts` agar staf dan member memakai
-  aturan yang sama).
-- Mengubah nama/telepon akun yang juga staf/pemilik **boleh** di sini, karena
-  yang mengubah orangnya sendiri (berbeda dengan aksi staf yang menolak).
-- Belum ada jejak perubahan (audit trail) untuk `site_members`/`users` —
-  migration `20261121143013` hanya audit paparan tabel ke anon. Usulan:
-  kolom `site_members.self_updated_at` (kapan member terakhir mengubah
-  profilnya), ditampilkan ke staf sebagai "diubah oleh member, <tanggal>".
-  Itu satu migration kecil di fase 2; riwayat isi perubahan lengkap tidak
-  dibuat kecuali owner minta.
+## B. Data member jadi data akun
 
-### Event (`/member/[id]/event`)
+### Pembagian kolom
 
-- Yang tampil: `visibility IN ('members','public')` dan `status = 'confirmed'`
-  (mendatang); tab "Sudah lewat" untuk `done`/`confirmed` yang lewat 90 hari
-  terakhir. `internal` dan `draft` **tidak pernah** tampil.
-- Event yang dibatalkan tetap tampil dengan label "Dibatalkan" bila tanggalnya
-  ≤ 7 hari lagi, supaya member yang sudah berencana datang tahu.
-- Detail: judul, deskripsi, waktu (zona Jakarta), ruang (nama unit dari
-  reservasi event), penyelenggara (`host_name`). Tidak menampilkan
-  `expected_attendees` dan `notes`.
-- Tombol "Tambahkan ke kalender" (file `.ics`, tanpa akun Google).
-- **Belum:** daftar ikut / RSVP — tabel `events` memang belum punya
-  pendaftaran. Bisa jadi fase lanjutan.
+| tetap di `site_members` (hubungan dengan site) | pindah ke `users` (milik orangnya) |
+|---|---|
+| `status`, `joined_on`, `group_id`, `notes` (catatan staf), `added_by`, `credit_limit`, `company_name` (perusahaan penagih bisa beda per site) | `nickname`, `gender`, `profession`, `birth_year`, `social_media`, `telegram`, `telegram_id`, `photo_key` |
 
-### Tagihan (`/member/[id]/tagihan`)
+`name`, `phone_whatsapp`, `username` memang sudah di `users`.
 
-- Folio member sendiri (holder `member`): tagihan terbuka, pembayaran,
-  saldo; lembar per periode memakai `buildStatement` + `StatementSheet`
-  (yang sama dengan `/tagihan/[token]`).
-- Blok "Cara membayar" dari kanal manual yang ditampilkan di tagihan
-  (sama dengan `/tagihan`), dengan catatan "Setelah transfer, kabari pengelola".
-- Tombol unduh/cetak.
-- Folio **team** (holder `group`): lihat Keputusan owner #3.
+### Migration (`…_member_profile_to_account.sql`)
 
-### Membership & booking (`/member/[id]/membership`)
+1. Tambah kolom di `users` dengan CHECK yang sama dengan di `site_members`.
+2. **Backfill**: per user dan per kolom, ambil nilai tidak-`NULL` dari baris
+   `site_members` yang **terakhir diperbarui**, hanya bila kolom di `users`
+   masih kosong. `telegram_id` terverifikasi menang atas `telegram` ketikan.
+   Jumlah konflik (orang dengan nilai berbeda di dua site) dicek sebelum dan
+   sesudah, seperti pola migration kanal pembayaran.
+3. Kolom lama di `site_members` **dibiarkan** selama jendela deploy, ditandai
+   deprecated; dihapus di migration berikutnya setelah semua pembaca pindah
+   (pola `sites.payment_methods`).
+4. Kolom `users.profile_updated_at` (kapan orangnya terakhir mengubah profil).
+5. `site_member_applications` tidak berubah — itu isian formulir; persetujuan
+   menyalinnya ke `users`.
 
-Baca saja: riwayat membership (paket, periode, status, status bayar), kuota
-per bulan, daftar booking/kontrak milik user ini di site ini (unit, waktu,
-status, kode). Tombol "Booking baru" tidak tampil selama fitur dimatikan.
+Foto: kunci R2 lama (berawalan id site) tetap sah, cukup dipindah
+penunjuknya; unggahan baru disimpan dengan awalan akun. Route staf
+`/api/site/[id]/member-photo` membaca `users.photo_key` — tetap dengan syarat
+`site.members.view` **dan** orang itu member site tersebut.
 
-## Fitur yang dimatikan: booking & bayar online
+### Siapa boleh mengubah data akun
 
-- Satu modul `src/lib/member/features.ts`:
+- **Orangnya sendiri**, kapan saja, di `/account/profil`.
+- **Persetujuan formulir pendaftaran** tetap **hanya mengisi yang kosong**.
+  Ini penting: formulir publik bisa diisi siapa saja dengan email orang lain;
+  kalau persetujuan boleh menimpa, orang asing bisa mengubah profil akun
+  korban di semua site.
+- **Staf site** hanya boleh mengedit data akun selama **akun itu belum pernah
+  login** (akun yang dibuat staf untuk member yang belum aktif). Setelah
+  orangnya pernah login, profil miliknya: staf melihatnya baca-saja dengan
+  catatan "diatur oleh member". Alasannya: data ini kini tampil di semua site,
+  jadi staf site A tidak boleh mengubah apa yang dilihat site B. Aturan
+  "akun staf/pemilik tidak diubah dari sini" (`isPlainMember`) tetap.
+  Cara ini tidak membocorkan ke staf bahwa orangnya juga member di site lain.
+- Email tetap tidak bisa diganti dari mana pun di fase ini.
 
-  ```ts
-  export const MEMBER_FEATURES = { booking: false, onlinePayment: false } as const;
-  ```
+## C. Penyewa hunian otomatis jadi member
 
-  Konstanta di kode, bukan env var dan bukan kolom database: mematikannya tidak
-  butuh migration, dan menyalakannya butuh deploy yang disengaja (beserta
-  tesnya). Ketika fiturnya benar-benar dibangun, saklar ini bisa naik jadi
-  pengaturan per site (owner site memilih) — itu keputusan nanti.
-- **Selama `false`:** tombol, kartu, dan rute untuk keduanya **tidak dirender**
-  sama sekali; tidak ada server action untuk keduanya. Saat dibangun nanti,
-  setiap aksi wajib memeriksa saklar di server, bukan hanya menyembunyikan
-  tombol.
-- **Booking** nanti memakai `create_unit_reservation_if_available` (penjaga
-  double-booking), unit khusus member (PR #32), dan memotong kuota
-  `membership_usage` — sama dengan front office.
-- **Bayar online** nanti mengikuti `docs/rencana-pembayaran-site.md`: fase 2
-  (member mengunggah bukti bayar — bisa dinyalakan lebih dulu karena tidak
-  butuh gateway) lalu fase 3 Cosystem Pay. Penghalang §20.7 (site pihak
-  ketiga) tetap berlaku.
+**Aturan:** orang yang menyewa unit hunian di sebuah **site** otomatis punya
+baris `site_members` aktif di site itu.
 
-## Satu orang, banyak site (arah ekosistem)
+- **Pemicu:** `unit_reservations` dengan `letting_mode IN ('monthly','lease')`
+  di site berjenis hunian (kelompok `residence`: kos, coliving, apartemen —
+  `taxonomy.ts`), status `pending`/`confirmed`. Juga sewa marketplace
+  (`bookings`) pada property yang `site_id`-nya terisi.
+- **Pengecualian ("tidak ada pengelola site"):** property marketplace dengan
+  `site_id IS NULL` — tidak ada site, jadi tidak ada keanggotaan; sewanya
+  tetap tampil di `/account/unit` seperti sekarang.
+- **Bukan pemicu:** booking per jam/harian (ruang rapat, day pass) oleh tamu
+  di coworking — tamu tidak otomatis jadi member.
+- **Cara:** di database, dalam fungsi pembuat reservasi/kontrak (bukan di kode
+  aplikasi), `INSERT … ON CONFLICT (site_id, user_id) DO UPDATE SET status =
+  'active'` bila baris lama `inactive`. Dengan begitu front office, formulir,
+  dan jalur mana pun yang membuat kontrak ikut. `added_by` = staf yang membuat
+  kontrak; `notes` = "Otomatis dari kontrak <kode>".
+- **Backfill** di migration yang sama: semua kontrak hunian yang masih
+  berjalan.
+- **Saat kontrak berakhir:** tidak ada yang otomatis; status tetap urusan
+  operator, seperti aturan `site_members` sekarang ("status is the operator's,
+  not a date"). Lihat Keputusan sisa #3.
 
-Arah Cosystem: satu orang hidup di satu ekosistem — misalnya **menyewa kamar di
-sebuah coliving dan sekaligus member di sebuah coworking**. Panel ini
-dirancang untuk kasus itu sejak awal, bukan untuk "satu site" yang kebetulan
-bisa lebih dari satu.
+## D. Fitur yang dimatikan: booking & bayar online
 
-### Beranda ekosistem (`/member`)
-
-Halaman pertama setelah login, **selalu** (juga bila baru satu site — supaya
-tidak berubah bentuk saat site kedua datang). Isinya gabungan semua site:
-
-- **Kartu per site**, dengan wajah yang sesuai jenisnya: hunian → kamar/unit,
-  kontrak sampai kapan; workspace → paket membership, sisa kuota bulan ini.
-  Klik → dashboard site itu (`/member/[id]`).
-- **Tagihan dari semua site**, tetapi **per site, tidak pernah dijumlah jadi
-  satu tombol bayar**: setiap site penerima uang yang berbeda (pemilik, kanal,
-  buku besar sendiri). Ditampilkan sebagai daftar "Lokalima Coliving — Rp X ·
-  Co&co Coworking — Rp Y".
-- **Event dari semua site** dalam satu linimasa, berlabel nama site.
-- **Profil akun** (nama, WhatsApp, username, password) diedit **sekali** di
-  sini, berlaku di semua site.
-- Nanti: "Jelajahi site lain" ke `/search-site`, dan booking lintas site
-  (mis. penghuni coliving pesan day pass di coworking) — ikut saklar booking.
-
-Pemilih site di sidebar / bilah bawah untuk pindah antar dashboard site.
-
-### Data profil: sekali untuk semua, atau per site
-
-Nama panggilan, foto, Telegram, profesi, media sosial kini disimpan per site
-(`site_members`). Di ekosistem, mengisinya ulang di setiap site itu
-merepotkan. Fase 2 (tanpa migration): form Profil punya pilihan
-**"Pakai untuk semua site saya"** yang menulis nilai yang sama ke semua baris
-`site_members` milik orang itu. Memindahkan field ini ke tingkat akun
-(`users`) adalah perubahan skema yang lebih besar — Keputusan #10.
-
-### Privasi antar site
-
-Hanya **orangnya sendiri** yang melihat gabungan. Staf site A tetap tidak
-melihat bahwa orang itu juga di site B, apalagi tagihan atau kontraknya di
-sana — panel staf tidak berubah. Setiap bacaan di beranda tetap dijaga per
-site (`requireSiteMember` untuk tiap site yang ditampilkan).
-
-### Siapa yang dihitung "member" sebuah site
-
-Sekarang baris `site_members` hanya dibuat lewat formulir pendaftaran atau
-staf menambah member. **Penyewa hunian yang kontraknya dibuat lewat front
-office tidak otomatis jadi `site_members`** — hanya punya
-`unit_reservations.user_id`. Kalau dibiarkan, penghuni coliving tidak melihat
-site tempat ia tinggal. Usulan: kontrak/booking jangka panjang di site hunian
-otomatis membuat (atau mengaktifkan) baris `site_members` untuk penyewanya —
-Keputusan #9.
+- `src/lib/member/features.ts`:
+  `export const MEMBER_FEATURES = { booking: false, onlinePayment: false } as const;`
+  Konstanta kode — mematikannya tanpa migration, menyalakannya butuh deploy
+  yang disengaja beserta tesnya. Nanti bisa naik jadi pengaturan per site.
+- Selama `false`: tombol, kartu, dan rute **tidak dirender**; tidak ada server
+  action. Saat dibangun, setiap aksi wajib memeriksa saklar di server.
+- Booking nanti lewat `create_unit_reservation_if_available`, unit khusus
+  member, potong kuota `membership_usage`. Bayar online mengikuti
+  `docs/rencana-pembayaran-site.md` (fase 2 bukti bayar, lalu Cosystem Pay);
+  §20.7 tetap berlaku.
 
 ## Akses & keamanan
 
-- `requireSiteMember(siteId)` di `src/lib/auth/member-access.ts`: sesi wajib;
-  `site_members` dengan `user_id = sesi` dan `site_id = siteId`; site aktif.
-  Bukan member → `notFound()` (tidak membocorkan bahwa site itu ada). Dipakai
-  di setiap halaman, route dan aksi `/member/**`.
-- Member `inactive`: lihat Keputusan owner #2.
-- Semua bacaan lewat admin client (tabel-tabel ini service-role saja), **selalu
-  difilter** `site_id` + `site_member_id`/`user_id` milik sesi. Tidak ada id
-  member/folio/membership dari URL atau form yang dipercaya tanpa dicocokkan
-  ke sesi.
-- Tipe data untuk member dibuat terpisah (mis. `MemberSelfView`) dan dipilih
-  kolomnya secara eksplisit — jangan `select("*")` lalu mengirim ke client,
-  supaya `notes`, `credit_limit`, `added_by` tidak ikut terserialisasi ke
-  komponen client.
-- Foto: route baru `/api/member/[id]/photo` hanya untuk foto sendiri; route
-  staf `/api/site/[id]/member-photo` tidak diubah.
-- Staf yang juga member: izin staf tidak membuka data member lain di panel
-  member — panel member selalu "diri sendiri".
-
-## Model data
-
-**Fase 1 dan 3 tidak butuh migration**: semua kolom sudah ada. Fase 2 hanya
-butuh `site_members.self_updated_at` (lihat Profil). Bila Keputusan #6
-(email bisa diganti) atau RSVP event diambil, migration menyusul lewat
-`supabase/migrations/` seperti biasa.
+- `requireAccountUser()` untuk semua `/account/**`; `requireSiteMember(siteId)`
+  (`src/lib/auth/member-access.ts`) untuk `/account/site/[id]/**`: baris
+  `site_members` milik sesi di site itu, site aktif; bukan member →
+  `notFound()`.
+- Bacaan lewat admin client, **selalu difilter** `user_id` sesi (dan
+  `site_id`). Tidak ada id member/folio/membership dari URL atau form yang
+  dipercaya tanpa dicocokkan ke sesi.
+- Tipe data untuk client dipilih kolomnya secara eksplisit (`AccountSiteView`
+  dsb.) — `notes`, `credit_limit`, `added_by` tidak pernah terserialisasi.
+- Aksi `updateMyProfile(fd)` (`src/lib/actions/account-actions.ts`): daftar
+  putih field; validasi dipakai bersama dengan aksi staf lewat
+  `src/lib/coworking/member-fields.ts`; password lewat Supabase Auth dengan
+  password lama.
+- **Privasi antar site:** hanya orangnya yang melihat gabungan. Staf site A
+  tidak melihat keanggotaan, kontrak, atau tagihannya di site B. Data akun
+  (nama panggilan, foto, dll.) memang terlihat oleh semua site tempat ia
+  member — halaman Profil menjelaskan ini.
 
 ## UI
 
-- Token dan aturan dari `DESIGN.md` (`@theme` di `globals.css`), tanpa hex.
-- Mobile-first; kartu dashboard satu kolom di ponsel, dua kolom di desktop.
-- Dwibahasa lewat `src/lib/i18n/strings.ts`, kunci `member.*`; nama halaman
-  ID: Dashboard, Profil, Event, Tagihan, Membership, Peraturan.
+- Token dan aturan dari `DESIGN.md`, tanpa hex. Mobile-first.
+- Dwibahasa lewat `src/lib/i18n/strings.ts` (`account.*`, `member.*`).
+- `/account` sekarang campuran bahasa Inggris ("My Account", "Saved Listings");
+  ikut dirapikan ke i18n.
 
 ## Fase
 
 | fase | isi | migration? |
 |---|---|---|
-| **1. Kerangka & baca** | `requireSiteMember`, beranda ekosistem `/member` (kartu per site, tagihan per site, linimasa event gabungan), pemilih site, layout + sidebar/bilah bawah, landing member, Dashboard, Event, Peraturan, `MEMBER_FEATURES` | tidak |
-| **2. Profil** | halaman Profil, `updateMyMemberProfile`, modul validasi bersama, ganti password, foto sendiri, Telegram | kecil: `self_updated_at` |
-| **3. Tagihan & riwayat** | Tagihan (folio + lembar + cara membayar), Membership & booking (baca saja) | tidak |
-| **4. Booking** *(dimatikan)* | booking ruang dari panel, potong kuota | mungkin |
-| **5. Bayar online** *(dimatikan)* | bukti bayar (fase 2 rencana pembayaran), lalu Cosystem Pay | ya, lewat rencana pembayaran |
+| **1. Profil jadi akun** | migration B (kolom `users`, backfill, `profile_updated_at`), semua pembaca/penulis pindah (panel staf Members, formulir, persetujuan, foto, Telegram), aturan edit staf, `/account/profil` | ya |
+| **2. Penyewa = member** | migration C (fungsi kontrak, backfill), tes jalur front office & marketplace | ya |
+| **3. Beranda & subhalaman site** | `requireSiteMember`, beranda baru (buang placeholder), sidebar "Site saya", Dashboard/Event/Peraturan site, `MEMBER_FEATURES` | tidak |
+| **4. Tagihan & riwayat** | Tagihan dan Membership per site, tagihan per site di beranda | tidak |
+| **5. Booking** *(mati)* | booking dari subhalaman site | mungkin |
+| **6. Bayar online** *(mati)* | bukti bayar, lalu Cosystem Pay | lewat rencana pembayaran |
+| **7. Bersih-bersih** | hapus kolom profil lama di `site_members` | ya |
 
-## Keputusan owner
+Fase 1 dulu karena mengubah tempat data; halaman yang dibangun sesudahnya
+langsung membaca dari `users`.
+
+## Keputusan owner (sisa)
 
 Usulan bawaan dicetak tebal.
 
-1. **URL** pakai id site (`/member/[id]`, **usulan**) atau slug site
-   (`/member/co-co-lokalima`, lebih enak dibaca, tapi slug bisa berubah)?
-2. **Member `inactive`**: **masih bisa masuk, tapi hanya melihat Profil dan
-   Tagihan** (supaya bisa melunasi sisa tagihan), tanpa event dan info member;
-   atau ditolak sepenuhnya?
-3. **Folio team**: **member hanya melihat folio pribadinya**; folio team
-   dilihat staf saja — atau semua anggota team boleh melihat tagihan team?
-   (Belum ada penanda "PIC team".)
-4. **Booking & bayar online selama dimatikan**: **disembunyikan total**
-   (usulan), atau tampil sebagai tombol abu-abu "Segera hadir"?
-5. **Edit profil langsung tersimpan** (**usulan**, staf melihat tanggal
-   terakhir diubah member) atau perlu disetujui staf dulu?
-6. **Email**: **tidak bisa diganti member di fase ini** (usulan; email = login
-   dan alamat tagihan, ganti email butuh verifikasi) — atau langsung dibuat
-   alur ganti email terverifikasi?
-7. **Event**: tampilkan event `public` juga (**usulan: ya**) atau hanya
-   `members`? Perlu RSVP "Saya ikut" di fase berikutnya?
-8. **`/account` lama** (placeholder marketplace): dibiarkan untuk pengguna
-   marketplace, member diarahkan ke `/member` (**usulan**) — atau `/account`
-   dirombak jadi pintu untuk semuanya?
-
-9. **Penyewa hunian = member site itu?** **Usulan: ya, otomatis** saat
-   kontrak dibuat (dan untuk kontrak yang sudah berjalan, diisi lewat
-   migration backfill). Alternatif: staf menambahkannya manual seperti sekarang.
-10. **Profil ekosistem**: fase 2 pakai pilihan **"Pakai untuk semua site
-    saya"** (usulan, tanpa migration), atau langsung pindahkan nama panggilan,
-    foto, dan Telegram ke tingkat akun (migration, dan panel staf ikut berubah)?
+1. **URL site** pakai id (`/account/site/[id]`, **usulan**) atau slug (lebih
+   enak dibaca, tapi slug bisa berubah)?
+2. **Member `inactive`**: **subhalaman site tetap bisa dibuka untuk Tagihan
+   dan Membership saja** (supaya bisa melunasi sisa tagihan), tanpa event —
+   atau hilang sama sekali?
+3. **Kontrak hunian berakhir**: keanggotaan **tetap aktif sampai staf
+   menonaktifkan** (usulan, sesuai aturan sekarang), atau otomatis `inactive`
+   saat kontrak selesai dan tidak ada kontrak/membership lain?
+4. **Folio team**: **member hanya melihat folio pribadinya** — atau anggota
+   team juga melihat tagihan team?
+5. **Booking & bayar online selama mati**: **disembunyikan total** atau tombol
+   abu-abu "Segera hadir"?
+6. **Event**: tampilkan `public` juga (**usulan: ya**)? RSVP nanti?
+7. **Staf mengedit profil member**: aturan "**hanya selama akun belum pernah
+   login**" (usulan) — atau staf tetap boleh mengoreksi kapan saja?
 
 ## Tes
 
-- `scripts/test-member-portal.js` (Playwright, pola `test-site-isolation`):
-  - member A site X melihat datanya; member B tidak bisa membuka
-    `/member/[X]` milik A lewat id apa pun; bukan member → 404;
-  - member site X tidak bisa membuka `/member/[Y]`;
-  - orang yang member di X dan Y melihat keduanya di beranda; tagihan tetap
-    per site; staf X tidak melihat apa pun tentang keanggotaannya di Y;
-  - "Pakai untuk semua site saya" hanya menulis baris milik orang itu;
-  - event `internal`/`draft` tidak tampil, `members`/`public` tampil;
-  - `notes` dan `credit_limit` tidak muncul di HTML/payload RSC;
-  - `updateMyMemberProfile` mengabaikan `status`, `group_id`, `notes`,
-    `site_member_id` yang disisipkan ke form; username bentrok ditolak;
-  - member `inactive` sesuai Keputusan #2;
-  - tidak ada tombol/rute booking dan bayar online selama saklar `false`;
-  - landing: user yang hanya member → `/member`; staf + member → menu staf,
-    grup "Membership saya" ada.
-- `test-admin-nav` disesuaikan untuk grup sidebar baru.
+- `scripts/test-account-portal.js` (Playwright, pola `test-site-isolation`):
+  - orang yang member di X dan Y melihat keduanya di beranda, tagihan per
+    site; staf X tidak melihat apa pun tentang Y;
+  - `/account/site/[Y]` untuk bukan member Y → 404, lewat id apa pun;
+  - event `internal`/`draft` tidak tampil; `notes`/`credit_limit` tidak ada di
+    HTML/payload RSC;
+  - `updateMyProfile` mengabaikan `status`, `group_id`, `notes`, `user_id`
+    sisipan; username bentrok ditolak;
+  - formulir dengan email orang lain tidak menimpa profilnya;
+  - staf tidak bisa mengedit profil akun yang pernah login;
+  - kontrak hunian baru → baris `site_members` aktif; booking per jam tamu →
+    tidak; property tanpa `site_id` → tidak;
+  - tidak ada tombol/rute booking dan bayar online selama saklar `false`.
+- Level database (pola `test-payment-channels.js`): backfill B (konflik antar
+  site, `telegram_id` menang), pemicu C dan backfill-nya.
+- `test-admin-nav`, `test-members-ui`, `test-site-isolation` disesuaikan
+  (data profil kini dibaca dari `users`).
 
 ## System Reference
 
-Tidak diubah oleh rencana ini. Bila dikerjakan, bagian yang terkena: §21
-(subbagian baru panel member), aturan akses/peran (gerbang member di luar
-izin staf), dan daftar rute. Owner yang memutuskan isinya.
+Tidak diubah oleh rencana ini. Bila dikerjakan: §2 (kolom pindah dari
+`site_members` ke `users`, pemicu keanggotaan), §21 (akun & subhalaman
+member, penyewa = member), aturan akses, daftar rute. Owner yang memutuskan
+isinya.
