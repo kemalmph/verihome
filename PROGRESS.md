@@ -63,6 +63,13 @@ tangan di sini akan basi pada commit berikutnya.
 Branch `claude/elegant-volta-9huphj`. Fase 1 dari `docs/rencana-panel-member.md`
 ("B. Data member jadi data akun"). **PR #69**; owner: "Migration, pr, merge".
 
+- **System Reference versi 57** (`1796653397-5011`) — diperbarui atas permintaan
+  owner ("Update reference") untuk fase 1: §2 (kolom profil + 3 fungsi di
+  `users`; baris `site_members` dan `site_member_applications`), §16
+  (`/account/profil`, jadi delapan halaman), §21 (aturan edit profil staf,
+  foto akun), masthead (41 migration) dan footer. RLS `users` di §2 tidak
+  diubah. Dicatat di PR susulan **PR #XX**.
+
 - Migration **`20261216090000_member_profile_to_account.sql`** — **sudah di
   produksi** (persetujuan owner), lewat MCP `apply_migration`, tercatat
   sebagai **`20261207141644`**. Percobaan pertama kena Bad Gateway; dicek
