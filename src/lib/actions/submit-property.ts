@@ -1,6 +1,7 @@
 "use server";
 
 import { Resend } from "resend";
+import { EMAIL_FROM } from "@/lib/email/from";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function slugify(text: string) {
@@ -90,7 +91,7 @@ export async function submitProperty(formData: FormData) {
 
   // Send emails (fire and forget — don't fail the submission if email fails)
   const resend = new Resend(process.env.RESEND_API_KEY ?? "dummy");
-  const emailFrom = "Cosystem <onboarding@resend.dev>";
+  const emailFrom = EMAIL_FROM;
 
   await Promise.allSettled([
     // Confirmation to owner

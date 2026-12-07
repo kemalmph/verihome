@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Resend } from "resend";
+import { EMAIL_FROM } from "@/lib/email/from";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
   // Send booking confirmation to user
   if (payer_email) {
     await resend.emails.send({
-      from: "Cosystem <onboarding@resend.dev>",
+      from: EMAIL_FROM,
       to: payer_email,
       subject: "Your consultation is confirmed — Cosystem",
       html: `
