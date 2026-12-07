@@ -3,7 +3,7 @@ import { Footer } from "@/components/layout/Footer";
 import { getLocale } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/strings";
 
-const CONTACT_EMAIL = "contact@cosystem.co";
+const CONTACT_EMAIL = "team@cosystem.co";
 
 export async function generateMetadata() {
   const lang = await getLocale();
@@ -16,7 +16,7 @@ export async function generateMetadata() {
 /**
  * The route every CTA on the homepage points at.
  *
- * The email is contact@cosystem.co (owner, 3 Dec 2026). The
+ * The email is team@cosystem.co (owner, 7 Dec 2026; was contact@, briefly connect@). The
  * WhatsApp button renders only when NEXT_PUBLIC_WHATSAPP holds a number —
  * a button that opens a chat with nobody is worse than no button, because
  * the visitor blames themselves and leaves.
