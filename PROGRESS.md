@@ -2535,3 +2535,4 @@ Branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration.
 - Revisi owner 4: di HP foto hero di-crop jadi bingkai tinggi (640px,
   fokus ke lounge & layar Community Talk) dan teks menimpanya di bagian
   bawah dengan gradasi gelap dari bawah. Desktop tetap utuh tanpa crop.
+- Revisi owner 5: crop HP digeser ke area meja kerja (`object-[18%_center]`).
