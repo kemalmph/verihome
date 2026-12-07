@@ -1,6 +1,8 @@
 # Rencana: akun Cosystem & panel member site
 
-Status (7 Des 2026): **rencana final, semua keputusan owner sudah ada; belum ada kode atau migration.**
+Status (7 Des 2026): **rencana final, semua keputusan owner sudah ada.** Fase 1
+(profil jadi akun, PR #69) dan fase 2 (penyewa = member,
+`20261217090000_residents_become_members.sql`) sudah dikerjakan; berikutnya fase 3.
 
 Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
 
@@ -183,6 +185,19 @@ penunjuknya; unggahan baru disimpan dengan awalan akun. Route staf
 - Email tetap tidak bisa diganti dari mana pun di fase ini.
 
 ## C. Penyewa hunian otomatis jadi member
+
+> **Dibangun (fase 2)** di `20261217090000_residents_become_members.sql`, dengan
+> tiga penyesuaian terhadap rencana di bawah: (1) lewat **trigger** AFTER
+> INSERT/UPDATE di `unit_reservations` dan `bookings`, bukan di dalam tiap fungsi
+> pembuat kontrak — supaya jalur mana pun (RPC, impor register, akun yang
+> ditautkan belakangan) kena aturan yang sama; (2) sewa marketplace hanya
+> `booking_type = 'long_term'` yang **`confirmed`** — `pending` di marketplace
+> adalah tahanan belum bayar yang kedaluwarsa sendiri dalam 48 jam, dan
+> `short_stay` setara menginap harian; (3) `added_by` NULL karena kedua tabel
+> tidak mencatat siapa pembuat kontraknya — catatan "Otomatis dari kontrak
+> <kode>" / "Otomatis dari sewa <kode>" yang menandai asalnya. Perubahan
+> pending → confirmed tidak mengaktifkan lagi member yang dinonaktifkan staf.
+> Tes: `scripts/test-residents-become-members.js`.
 
 **Aturan:** orang yang menyewa unit hunian di sebuah **site** otomatis punya
 baris `site_members` aktif di site itu.
