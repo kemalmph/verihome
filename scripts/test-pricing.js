@@ -287,13 +287,13 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 
   // ── a channel the site switched off is refused (20261215090000) ─────────
   {
-    // Payment channels are on the dashboard, beside Detail site (7 Dec 2026).
-    const { ctx, p } = await open(sup, `/site/${slug}`);
+    // Payment channels: Back office → Kanal Pembayaran (7 Dec 2026).
+    const { ctx, p } = await open(sup, `/site/${slug}/payment-channels`);
     p.once("dialog", (d) => d.accept());
     await p.locator('[data-panel="payment-channels"] [data-channel="E-wallet"]').getByRole("button", { name: "Nonaktifkan" }).click();
     await p.waitForTimeout(2000);
     const ew = await one("select id, is_active from site_payment_channels where site_id=$1 and method='ewallet'", [site.id]);
-    check(ew && ew.is_active === false, `dashboard: e-wallet channel switched off (${ew?.is_active})`);
+    check(ew && ew.is_active === false, `Kanal Pembayaran: e-wallet channel switched off (${ew?.is_active})`);
     await ctx.close();
     const r2 = await one("select id from unit_reservations where unit_id=$1 and membership_id=$2 and pass_units=0 limit 1", [desk.id, ms.id]);
     const e = await fails("select record_reservation_payment_via($2, $1, null, null, null, null, null)", [r2.id, ew.id], /payment_channel_not_accepted/);

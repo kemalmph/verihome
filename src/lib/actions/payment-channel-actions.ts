@@ -120,7 +120,7 @@ export async function createPaymentChannel(siteId: string, input: PaymentChannel
       })
       .select("id").single();
     if (error) return { error: explainWrite(error, f.label) };
-    revalidatePath(`/site/${access.siteId}`);
+    revalidatePath(`/site/${access.siteId}/payment-channels`);
     return { success: true as const, id: data.id as string };
   });
 }
@@ -137,7 +137,7 @@ export async function updatePaymentChannel(siteId: string, id: string, input: Pa
     const { error } = await createAdminClient().from("site_payment_channels")
       .update(f).eq("id", c.id).eq("site_id", access.siteId);
     if (error) return { error: explainWrite(error, f.label) };
-    revalidatePath(`/site/${access.siteId}`);
+    revalidatePath(`/site/${access.siteId}/payment-channels`);
     return { success: true as const };
   });
 }
@@ -165,7 +165,7 @@ export async function setPaymentChannelActive(siteId: string, id: string, active
     const { error } = await admin.from("site_payment_channels")
       .update({ is_active: active === true }).eq("id", c.id).eq("site_id", access.siteId);
     if (error) return { error: explainWrite(error, c.label as string) };
-    revalidatePath(`/site/${access.siteId}`);
+    revalidatePath(`/site/${access.siteId}/payment-channels`);
     return { success: true as const };
   });
 }
@@ -191,7 +191,7 @@ export async function movePaymentChannel(siteId: string, id: string, direction: 
         .update({ sort_order: k + 1 }).eq("id", list[k]).eq("site_id", access.siteId);
       if (error) return { error: error.message };
     }
-    revalidatePath(`/site/${access.siteId}`);
+    revalidatePath(`/site/${access.siteId}/payment-channels`);
     return { success: true as const };
   });
 }

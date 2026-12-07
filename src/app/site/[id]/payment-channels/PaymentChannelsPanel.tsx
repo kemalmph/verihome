@@ -9,8 +9,8 @@ import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/coworking/payment-met
 import type { PaymentChannel } from "@/lib/coworking/payment-channels";
 
 /**
- * Payment channels (20261215090000, owner 7 Dec 2026), on the dashboard
- * beside the site's details: where the site's money comes in — a bank
+ * Payment channels (20261215090000, owner 7 Dec 2026), on their own page in
+ * Back office (moved off the dashboard the same day): where the site's money comes in — a bank
  * account, the cash drawer, a static QRIS, an EDC. Staff pick one when they
  * record a payment; the method is fixed per channel and copied onto it.
  * Channels marked "tampil di tagihan" show, with their account details, on
@@ -19,7 +19,7 @@ import type { PaymentChannel } from "@/lib/coworking/payment-channels";
  * Manual only for now: Cosystem Pay (money through the platform, recorded
  * automatically) is named here as not yet available — no promise of a date.
  *
- * site.settings edits; everyone who sees the dashboard reads.
+ * The page requires site.settings, so canEdit is true there.
  */
 export function PaymentChannelsPanel({ siteId, channels, canEdit }: {
   siteId: string;
@@ -49,10 +49,9 @@ export function PaymentChannelsPanel({ siteId, channels, canEdit }: {
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-10" data-panel="payment-channels">
       <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-ink">Kanal pembayaran</h2>
+          <h2 className="text-lg font-semibold text-ink">Daftar kanal</h2>
           <p className="text-sm text-ink-3 mt-0.5 max-w-2xl">
-            Ke mana uang member masuk: rekening, laci kasir, QRIS, EDC. Staf memilih kanal saat mencatat
-            pembayaran, jadi uang masuk bisa dicocokkan per rekening di Finance.
+            Rekening, laci kasir, QRIS, EDC. Urutan di sini = urutan pilihan di form pembayaran.
           </p>
         </div>
         {canEdit && editing === null && (

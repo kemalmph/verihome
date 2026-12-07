@@ -33,7 +33,7 @@ export function paymentChannelText(label: string | null | undefined, method: str
 /** The readable message for the database's refusal. */
 export function explainPaymentChannelError(message: string): string | null {
   if (/payment_channel_not_accepted/.test(message)) {
-    return "Kanal pembayaran ini tidak aktif atau bukan milik site ini. Pilih kanal lain, atau atur di Dashboard → Kanal pembayaran.";
+    return "Kanal pembayaran ini tidak aktif atau bukan milik site ini. Pilih kanal lain, atau atur di Back office → Kanal Pembayaran.";
   }
   return null;
 }

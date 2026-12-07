@@ -217,8 +217,9 @@ Sesuai rencana, dengan beberapa penyesuaian:
 - `sites.payment_methods` dan `*_by` **dibiarkan** supaya kode lama tetap jalan
   di jendela antara migration diterapkan dan deploy; tidak lagi dibaca
   aplikasi. Dihapus di migration berikutnya.
-- UI: panel **Kanal pembayaran** di Dashboard site (di bawah Peraturan;
-  tambah, ubah, nonaktifkan/aktifkan, urutkan; `site.settings`), semua form
+- UI: halaman **Back office → Kanal Pembayaran** (`/site/[id]/payment-channels`,
+  `site.settings`; semula panel di Dashboard, dipindah atas permintaan owner;
+  tambah, ubah, nonaktifkan/aktifkan, urutkan), semua form
   "Catat pembayaran" / "Tandai lunas" memilih kanal, Finance "Uang masuk per
   kanal", dan blok **Cara membayar** di tagihan (`/tagihan/[token]` dan
   halaman tagihan staf) untuk kanal yang dicentang "Tampilkan di tagihan".

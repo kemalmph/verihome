@@ -292,7 +292,7 @@ function ChannelCard({ rows }: { rows: ChannelTotal[] }) {
           </tbody>
         </table>
       )}
-      <Foot>Pembayaran booking, folio, penjualan lepas dan membership, menurut tanggal bayar. Semua kanal tetap masuk akun kas di buku besar; pembagian ini untuk mencocokkan tiap laci kasir, rekening, dan settlement QRIS/kartu. Kanal diatur di Dashboard site → Kanal pembayaran.</Foot>
+      <Foot>Pembayaran booking, folio, penjualan lepas dan membership, menurut tanggal bayar. Semua kanal tetap masuk akun kas di buku besar; pembagian ini untuk mencocokkan tiap laci kasir, rekening, dan settlement QRIS/kartu. Kanal diatur di Back office → Kanal Pembayaran.</Foot>
     </Card>
   );
 }

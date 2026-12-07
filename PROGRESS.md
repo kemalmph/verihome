@@ -76,8 +76,13 @@ yang dibangun ada di bagian "Fase 1: yang dibangun" dokumen itu).
 - Kode: `src/lib/actions/payment-channel-actions.ts` (CRUD, `site.settings`;
   daftar kanal `site.view`), `src/lib/coworking/payment-channels.ts`
   (tipe/teks), `payment-channels-read.ts` (`server-only`, untuk tagihan),
-  `PaymentChannelSelect` menggantikan `PaymentMethodSelect` (dihapus), panel
-  `src/app/site/[id]/PaymentChannelsPanel.tsx` di Dashboard. Semua aksi
+  `PaymentChannelSelect` menggantikan `PaymentMethodSelect` (dihapus), halaman
+  **Back office → Kanal Pembayaran** `src/app/site/[id]/payment-channels/`
+  (`site.settings`, ikon `payments`, di `SITE_PAGES` setelah Foto & Denah).
+  Semula panel di Dashboard; owner minta dipindah jadi panel sendiri di Back
+  office (sesi yang sama). Tes yang memuat daftar halaman site ikut:
+  `test-admin-nav`, `test-site-isolation` (lintas site, matriks izin,
+  sidebar), `test-members-ui`, `test-pricing`. Semua aksi
   pembayaran (booking, tandai lunas, folio, penjualan lepas, membership,
   membership grup) kini menerima id kanal; urutan tetap penjaga akses →
   validasi. Finance: kartu "Uang masuk per kanal" (`section#kanal-pembayaran`).
@@ -96,8 +101,8 @@ yang dibangun ada di bagian "Fase 1: yang dibangun" dokumen itu).
   `check-migration-completeness` OK, `tsc` bersih, `eslint` 0 error,
   `next build` lulus.
 - Tes browser yang **disesuaikan tapi belum dijalankan**: `test-pricing`
-  (pilih kanal per label, nonaktifkan kanal E-wallet di panel, total per
-  kanal), `test-member-groups` (label "Kanal pembayaran"),
+  (pilih kanal per label, nonaktifkan kanal E-wallet di halaman Kanal
+  Pembayaran, total per kanal), `test-member-groups` (label "Kanal pembayaran"),
   `test-site-isolation` (fixture `S.channel`; enam panggilan kanal lintas site;
   dua baris matriks izin `site.settings`; snapshot B memuat
   `site_payment_channels`). Jalankan semuanya sebelum merge.
@@ -109,7 +114,7 @@ yang dibangun ada di bagian "Fase 1: yang dibangun" dokumen itu).
   Cosystem Pay (fase 3+, menunggu lima keputusan owner).
 - System Reference **tidak diubah**. Bila owner minta: §2 (tabel dan kolom
   baru), §13 (kanal = label rekonsiliasi, tetap debit `cash`), §21 (*Prices,
-  discounts, payment methods and cost* → kanal pembayaran; panel Dashboard;
+  discounts, payment methods and cost* → kanal pembayaran; menu Back office;
   "Cara membayar" di tagihan), masthead (40 migration, terakhir 15 Des).
 
 ### Sesi 7 Des 2026 (rencana pembayaran site, permintaan owner)
