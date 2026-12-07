@@ -274,7 +274,7 @@ export const STRINGS = {
   "eco.cat.res.d":       { id: "Kelola dan rawat komunitas hunian dengan mudah.", en: "Operate and nurture residential communities with ease." },
   "eco.cat.cowork.a":    { id: "Lounge coworking yang terang dengan meja bersama dan tanaman", en: "Bright coworking lounge with shared desks and greenery" },
   "eco.cat.hub.a":       { id: "Gedung creative hub dengan workshop dan kegiatan komunitas", en: "A creative hub building with workshops and community activities" },
-  "eco.cat.live.a":      { id: "Kamar bersama co-living yang hangat", en: "Warm co-living shared room" },
+  "eco.cat.live.a":      { id: "Taman dalam co-living dengan koridor kamar, bangku, dan area makan bersama", en: "Co-living courtyard with room corridors, benches and a shared dining area" },
   "eco.cat.res.a":       { id: "Ruang tamu apartemen terkelola dengan balkon", en: "Managed apartment living room with a balcony" },
   "eco.list.kicker":     { id: "Jelajahi ruang",   en: "Explore spaces" },
   "eco.list.title":      { id: "Temukan tempat untuk bekerja, berkarya, dan terhubung.", en: "Find a place to work, create, and connect." },

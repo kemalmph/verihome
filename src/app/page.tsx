@@ -40,7 +40,7 @@ const CATEGORIES: { title: StringKey; desc: StringKey; img: string; alt: StringK
   {
     title: "eco.cat.live.t",
     desc: "eco.cat.live.d",
-    img: "/images/home/model-hostel-coliving.jpg",
+    img: "/images/home/eco-coliving.webp",
     alt: "eco.cat.live.a",
     icon: <><path d="M5 22h38v20H5zM9 22V9h30v13M5 31h38M13 42v-7M35 42v-7" /><path d="M15 15h18" /></>,
   },

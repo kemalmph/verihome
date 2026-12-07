@@ -2542,3 +2542,4 @@ Branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration.
   doors on the public site* (`/` halaman ekosistem, `/for-operators` pitch
   operator, anchor menu, Listings di header), §03 *Home* di menu akun
   menyebut halaman ekosistem; tanggal masthead 7 Des.
+- Foto kartu Coliving di homepage diganti `eco-coliving.webp` (taman dalam co-living, dari owner).
