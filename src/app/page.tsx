@@ -69,9 +69,10 @@ export default async function HomePage() {
       <Navbar />
       <main className="bg-cream-2">
         {/* ── Hero: the photo whole, full width, no crop; the copy sits on it
-             from md up (owner, 7 Dec 2026). A phone shows the photo too short
-             to carry the copy, so there it sits on a dark band below. ── */}
-        <section className="relative bg-panel">
+             (owner, 7 Dec 2026). On a phone the whole photo is too short to
+             carry the copy, so there it is cropped to a tall frame, focused on
+             the lounge and the Community Talk screen. ── */}
+        <section className="relative h-[640px] md:h-auto overflow-hidden bg-panel">
           <Image
             src="/images/home/eco-hero.webp"
             alt={t("eco.hero.alt", lang)}
@@ -79,10 +80,11 @@ export default async function HomePage() {
             height={941}
             preload
             sizes="100vw"
-            className="block w-full h-auto"
+            className="absolute inset-0 w-full h-full object-cover object-[68%_center] md:static md:block md:h-auto"
           />
+          <div aria-hidden className="md:hidden absolute inset-0 bg-[linear-gradient(0deg,rgba(15,17,18,.85)_0%,rgba(15,17,18,.55)_50%,rgba(15,17,18,.1)_100%)]" />
           <div aria-hidden className="hidden md:block absolute inset-0 bg-[linear-gradient(90deg,rgba(17,19,19,.72)_0%,rgba(17,19,19,.5)_38%,rgba(17,19,19,0)_70%)]" />
-          <div className="md:absolute md:inset-0 md:flex md:items-center">
+          <div className="absolute inset-0 flex items-end md:items-center">
             <div className={`${wrap} w-full`}>
             <div className="py-10 md:py-0 max-w-[640px] text-white">
               <h1 className="text-[40px] md:text-[clamp(44px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] mb-6">

@@ -2532,3 +2532,6 @@ Branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration.
   (teks putih, gradasi gelap dari kiri) mulai `md`; foto tetap utuh. Di HP
   foto terlalu pendek untuk menampung teks, jadi teks ada di pita gelap di
   bawah foto.
+- Revisi owner 4: di HP foto hero di-crop jadi bingkai tinggi (640px,
+  fokus ke lounge & layar Community Talk) dan teks menimpanya di bagian
+  bawah dengan gradasi gelap dari bawah. Desktop tetap utuh tanpa crop.
