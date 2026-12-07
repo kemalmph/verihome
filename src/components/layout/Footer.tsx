@@ -18,8 +18,6 @@ const LINKS: { href: string; label: StringKey; alpha?: boolean }[] = [
   // early, so they carry an "alpha" chip.
   { href: "/listings", label: "nav.r.marketplace", alpha: true },
   { href: "/list-your-property", label: "footer.listProperty", alpha: true },
-  // The public directory of sites with their house rules (owner, 6 Dec 2026).
-  { href: "/search-site", label: "dir.title", alpha: true },
   { href: "/contact", label: "footer.contact" },
   { href: "/terms", label: "footer.terms" },
   { href: "/privacy", label: "footer.privacy" },

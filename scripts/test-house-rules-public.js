@@ -7,7 +7,7 @@
  *   2. the A4 sheet /site/[id]/peraturan, and as a contract annex with
  *      ?reservasi= (tenant, unit, signature lines) — another site's
  *      reservation is not-found, and a stranger is refused;
- *   3. the public directory /search-site (20261214090000): opt-in per site, active
+ *   3. the public directory on /listings (20261214090000): opt-in per site, active
  *      only, filtered by type, occupants, married couples and pets; the
  *      directory's image route opens listed sites only;
  *   4. the opt-in is set from Detail site.
@@ -132,10 +132,16 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     {
       // The directory was /tempat for its first day; old links redirect, filters intact.
       const old = await fetch(`${BASE}/tempat?hewan=allowed`, { redirect: "manual" });
-      check(old.status === 308 && old.headers.get("location")?.endsWith("/search-site?hewan=allowed"),
-        `/tempat redirects to /search-site with its query (${old.status} ${old.headers.get("location")})`);
+      check(old.status === 308 && old.headers.get("location")?.endsWith("/listings?hewan=allowed"),
+        `/tempat redirects to /listings with its query (${old.status} ${old.headers.get("location")})`);
     }
-    r = await get("/search-site");
+    {
+      // /search-site was merged into /listings (7 Dec 2026).
+      const old = await fetch(`${BASE}/search-site?jenis=kos`, { redirect: "manual" });
+      check(old.status === 308 && old.headers.get("location")?.endsWith("/listings?jenis=kos"),
+        `/search-site redirects to /listings with its query (${old.status} ${old.headers.get("location")})`);
+    }
+    r = await get("/listings");
     check(r.status === 200, "directory opens without login");
     let n = names(r.text);
     check(n.includes(K.name) && n.includes(W.name), "listed active sites are shown");
@@ -155,10 +161,10 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
       ["?penghuni=bogus", [K.name, W.name]],
     ];
     for (const [qs, want] of filters) {
-      n = names((await get(`/search-site${qs}`)).text);
+      n = names((await get(`/listings${qs}`)).text);
       check(JSON.stringify(n.sort()) === JSON.stringify([...want].sort()), `filter ${qs} → ${want.join(", ") || "nothing"} (${n.join(", ")})`);
     }
-    r = await get("/search-site?penghuni=female", "en");
+    r = await get("/listings?penghuni=female", "en");
     check(r.text.includes("Find a space") && r.text.includes("Women only"), "directory in English");
 
     // A logo key on the unlisted and the closed site: the route still refuses
@@ -171,7 +177,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     }
 
     await q("update sites set logo_key=null where id = any($1::uuid[])", [[H.id, C.id]]);
-    await page.goto(`${BASE}/search-site?jenis=kos`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/listings?jenis=kos`, { waitUntil: "networkidle" });
     await page.screenshot({ path: `${OUT}/directory.png`, fullPage: true });
 
     // ── 4. opt-in from Detail site ──
@@ -183,7 +189,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await page.getByRole("button", { name: "Simpan perubahan" }).click();
     await page.waitForTimeout(1500);
     check((await one("select listed_publicly from sites where id=$1", [H.id])).listed_publicly === true, "ticking it lists the site");
-    check(names((await get("/search-site")).text).includes(H.name), "...and it appears on /search-site");
+    check(names((await get("/listings")).text).includes(H.name), "...and it appears on /listings");
     await page.locator("section").filter({ has: page.getByRole("heading", { name: "Detail site" }) }).getByRole("button", { name: "Ubah" }).click();
     await page.locator('input[name="listed_publicly"]').uncheck();
     await page.getByRole("button", { name: "Simpan perubahan" }).click();

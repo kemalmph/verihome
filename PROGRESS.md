@@ -2545,3 +2545,24 @@ Branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration.
 - Foto kartu Coliving di homepage diganti `eco-coliving.webp` (taman dalam co-living, dari owner).
 - Foto hero homepage diganti `eco-hero-people.webp` (orang mengobrol di sofa lounge, dari owner). Nama file sengaja baru, bukan menimpa `eco-hero.webp`, supaya cache gambar Next/Vercel tidak menyajikan foto lama.
 - Foto Coliving, foto hero, dan catatan versi 54 di atas masuk lewat **PR #60**.
+
+## Sesi 7 Des 2026 (filter /search-site digabung ke /listings)
+
+Branch `claude/great-carson-ydo0ey`, **PR #61**, tanpa migration.
+
+- `/listings` kini satu halaman pencarian: form filter properti (area, jenis
+  properti, harga) + filter tempat dari `/search-site` (jenis tempat,
+  penghuni, pasutri, hewan). Hasil: bagian "Cari tempat" (kartu site) lalu
+  "Semua Listing" (properti). Filter properti menyembunyikan bagian site, dan
+  filter tempat menyembunyikan bagian properti (properti tidak punya aturan
+  rumah, jadi tidak ditampilkan seolah cocok).
+- Logika & kartu direktori dipindah ke `src/components/listings/SiteDirectory.tsx`;
+  `src/app/search-site/page.tsx` dihapus. `/search-site` dan `/tempat`
+  redirect 308 ke `/listings` dengan query utuh (`next.config.ts`).
+  `/api/search-site/[slug]/brand` tetap (rute gambar).
+- Link di homepage (band komunitas), footer (entri direktori dihapus, sudah
+  ada Listings), dan Detail site diarahkan ke `/listings`.
+- `scripts/test-house-rules-public.js` disesuaikan (+ cek redirect
+  `/search-site`). `npm run build` lulus; tes belum dijalankan — Docker/Supabase
+  lokal gagal start di container ini.
+- System Reference **versi 55** (owner: "update reference"): §01 *Two front doors*, §02 opt-in direktori, dan §21 *The public directory* kini menyebut direktori di `/listings` (PR #61) dan redirect `/search-site`.
