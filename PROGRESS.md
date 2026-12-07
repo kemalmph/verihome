@@ -2528,3 +2528,7 @@ Branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration.
 - Revisi owner 2: foto hero baru (`eco-hero.webp`, lounge "Community Talk")
   ditampilkan utuh tanpa crop, selebar layar, di bawah judul hero. Foto
   Managed Residences diganti `eco-residence.webp` (apartemen terkelola).
+- Revisi owner 3: judul, subjudul, dan tombol hero kini menimpa foto
+  (teks putih, gradasi gelap dari kiri) mulai `md`; foto tetap utuh. Di HP
+  foto terlalu pendek untuk menampung teks, jadi teks ada di pita gelap di
+  bawah foto.

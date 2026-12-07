@@ -68,15 +68,28 @@ export default async function HomePage() {
     <>
       <Navbar />
       <main className="bg-cream-2">
-        {/* ── Hero: the copy, then the photo whole (owner, 7 Dec 2026: no crop) ── */}
-        <section>
-          <div className={wrap}>
-            <div className="pt-14 pb-10 md:pt-[84px] md:pb-12 max-w-[760px]">
-              <h1 className="text-[44px] md:text-[clamp(46px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] text-ink mb-6">
+        {/* ── Hero: the photo whole, full width, no crop; the copy sits on it
+             from md up (owner, 7 Dec 2026). A phone shows the photo too short
+             to carry the copy, so there it sits on a dark band below. ── */}
+        <section className="relative bg-panel">
+          <Image
+            src="/images/home/eco-hero.webp"
+            alt={t("eco.hero.alt", lang)}
+            width={1672}
+            height={941}
+            preload
+            sizes="100vw"
+            className="block w-full h-auto"
+          />
+          <div aria-hidden className="hidden md:block absolute inset-0 bg-[linear-gradient(90deg,rgba(17,19,19,.72)_0%,rgba(17,19,19,.5)_38%,rgba(17,19,19,0)_70%)]" />
+          <div className="md:absolute md:inset-0 md:flex md:items-center">
+            <div className={`${wrap} w-full`}>
+            <div className="py-10 md:py-0 max-w-[640px] text-white">
+              <h1 className="text-[40px] md:text-[clamp(44px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] mb-6">
                 {t("eco.hero.title", lang)}
                 <span className="text-brand">.</span>
               </h1>
-              <p className="text-lg md:text-xl leading-[1.55] text-ink-3 mb-8 max-w-[480px]">
+              <p className="text-lg md:text-xl leading-[1.55] text-white/90 mb-8 max-w-[480px]">
                 {t("eco.hero.sub", lang)}
               </p>
               <div className="flex flex-wrap gap-3">
@@ -94,16 +107,8 @@ export default async function HomePage() {
                 </Link>
               </div>
             </div>
+            </div>
           </div>
-          <Image
-            src="/images/home/eco-hero.webp"
-            alt={t("eco.hero.alt", lang)}
-            width={1672}
-            height={941}
-            preload
-            sizes="100vw"
-            className="block w-full h-auto"
-          />
         </section>
 
         {/* ── Explore spaces ──────────────────────────────────────── */}
