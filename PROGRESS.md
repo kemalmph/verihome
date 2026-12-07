@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (subpanel **Kontrak** di panel site + "Tautkan akun" + fungsi `create_unit_contract`, dan fase 2 rencana panel member — penyewa hunian otomatis jadi member; migration `20261217090000` dan `20261218090000` **belum di produksi**, menunggu persetujuan owner; branch `claude/nifty-lamport-7gkk9j`, PR belum dibuat; lihat "Sesi 7 Des 2026 (subpanel Kontrak)" dan "Sesi 7 Des 2026 (penyewa jadi member)") · sebelumnya 2026-12-07 (fase 1 rencana panel member — profil member jadi data akun, `/account/profil`; migration `20261216090000` di produksi sebagai `20261207141644`; branch `claude/elegant-volta-9huphj`, **PR #69**; lihat "Sesi 7 Des 2026 (profil jadi akun)") · sebelumnya 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (subpanel **Kontrak** di panel site + "Tautkan akun" + fungsi `create_unit_contract`, dan fase 2 rencana panel member — penyewa hunian otomatis jadi member; migration `20261217090000` dan `20261218090000` di produksi sebagai `20261207150125` dan `20261207150202`; System Reference v58; branch `claude/nifty-lamport-7gkk9j`, **PR #71**; lihat "Sesi 7 Des 2026 (subpanel Kontrak)" dan "Sesi 7 Des 2026 (penyewa jadi member)") · sebelumnya 2026-12-07 (fase 1 rencana panel member — profil member jadi data akun, `/account/profil`; migration `20261216090000` di produksi sebagai `20261207141644`; branch `claude/elegant-volta-9huphj`, **PR #69**; lihat "Sesi 7 Des 2026 (profil jadi akun)") · sebelumnya 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -58,7 +58,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 7 Des 2026 (subpanel Kontrak, permintaan owner)
+### Sesi 7 Des 2026 (subpanel Kontrak, permintaan owner) — PR #71
 
 Branch `claude/nifty-lamport-7gkk9j`, lanjutan sesi fase 2. Owner bertanya
 bagaimana kontrak dikelola sekarang (jawab: hanya lewat impor register, tanpa
@@ -68,7 +68,19 @@ alamat), tidak disimpan di repo**; dipakai untuk bentuk form (no. kontrak,
 "mulai … sampai dengan …" inklusif, harga per bulan + nilai kontrak, lunas di
 muka atau termin).
 
-- Migration **`20261218090000_unit_contracts.sql`** — **belum di produksi**.
+- Owner: "Migrasi, pr, update reference, merge". **PR #71** (kedua sesi ini
+  dalam satu PR).
+- **Produksi:** kedua migration diterapkan lewat MCP `apply_migration`
+  sebelum merge — `20261217090000` tercatat **`20261207150125`**,
+  `20261218090000` tercatat **`20261207150202`**. Dicek: kedua trigger ada,
+  member tetap 25 (backfill 0, sesuai perkiraan), fungsi tidak bisa dieksekusi
+  anon/authenticated, `create_unit_contract` bisa oleh service_role.
+- **System Reference versi 58** (`1796655802-8d55`) — atas permintaan owner:
+  §2 (baris baru "Residents and contracts", baris `site_members`), §21
+  (*Tenants without accounts*, *Booking at the front desk*, *Members only*:
+  kontrak cukup member, *The site menu*: baris Kontrak, subbagian baru
+  *Contracts and residents*), masthead (43 migration) dan footer.
+- Migration **`20261218090000_unit_contracts.sql`** — di produksi (lihat atas).
   `create_unit_contract(unit, user, tenant_name, contact, starts_on, ends_on,
   monthly_rate, total, contract_ref, status, notes, instalments jsonb)`: kunci
   per unit, hari Jakarta utuh (berakhir 23:59:59 hari terakhir, konvensi
@@ -105,18 +117,15 @@ muka atau termin).
   `test-admin-nav` disesuaikan (`/kontrak`). **Tidak ada tes browser untuk
   halaman Kontrak** dan halaman belum dicoba di browser: stack Supabase lokal
   tidak bisa dijalankan di sesi ini.
-- System Reference tidak diubah. Terdampak bila owner minta: §2 (fungsi
-  `create_unit_contract`), §16/§21 (rute `/site/[id]/kontrak`, menu site),
-  aturan unit khusus member untuk kontrak.
+- System Reference diperbarui ke versi 58 (lihat atas).
 
-### Sesi 7 Des 2026 (penyewa jadi member — fase 2 rencana panel member)
+### Sesi 7 Des 2026 (penyewa jadi member — fase 2 rencana panel member) — PR #71
 
 Branch `claude/nifty-lamport-7gkk9j`. Fase 2 dari `docs/rencana-panel-member.md`
 ("C. Penyewa hunian otomatis jadi member"). Owner: "Jalankan fase berikut".
 
-- Migration **`20261217090000_residents_become_members.sql`** — **belum di
-  produksi** (menunggu persetujuan owner; terapkan lewat MCP
-  `apply_migration`, jangan `supabase db push`). Isinya:
+- Migration **`20261217090000_residents_become_members.sql`** — di produksi
+  sebagai `20261207150125` (PR #71, lihat sesi subpanel Kontrak). Isinya:
   `enroll_site_member(site, user, joined_on, note)` (insert aktif, atau
   aktifkan lagi baris `inactive`; baris aktif tidak disentuh),
   `reservation_makes_member(...)` (kontrak `monthly`/`lease` dengan akun,
@@ -152,9 +161,7 @@ Branch `claude/nifty-lamport-7gkk9j`. Fase 2 dari `docs/rencana-panel-member.md`
   coworking → tidak; baris `inactive` staf dibiarkan.
   `test-payment-channels` 28/28, `test-member-profile-account` 24/24,
   `check-migration-completeness` OK. Tidak ada perubahan TypeScript.
-- System Reference tidak diubah. Terdampak bila owner minta: §2
-  (`site_members`: pemicu keanggotaan, dua trigger + dua fungsi), §21
-  (penyewa = member).
+- System Reference versi 58 memuat fase ini (§2, §21).
 - **Berikutnya: fase 3** (beranda `/account` & subhalaman site,
   `requireSiteMember`, `MEMBER_FEATURES`).
 
