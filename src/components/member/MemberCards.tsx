@@ -2,6 +2,7 @@ import Link from "next/link";
 import { t, type Lang } from "@/lib/i18n/strings";
 import { eventTile, fmtDay, fmtEventWhen } from "@/lib/member/format";
 import type { MemberContract, MemberEvent, MemberMembership, MemberSiteInfo } from "@/lib/member/account-read";
+import type { DueItem, SiteBill } from "@/lib/member/bill-rules";
 
 /**
  * Pieces of the member pages (/account and /account/site/[id]). Server
@@ -147,5 +148,71 @@ export function SiteInfoCard({ info, lang, rulesHref }: { info: MemberSiteInfo; 
         </Link>
       )}
     </section>
+  );
+}
+
+export const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
+
+/**
+ * What is owed at one site: due now (with the overdue part), and what is
+ * coming. Shown per site on the home page and on the site's dashboard —
+ * never added up across sites, every site is a different payee.
+ */
+export function BillSummary({ bill, lang, href, siteName }: { bill: SiteBill; lang: Lang; href?: string; siteName?: string }) {
+  const settled = bill.owedNow <= 0;
+  return (
+    <div className={`${card} p-5`} data-member-bill={settled ? "settled" : "owed"}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-ink-3">{t("member.bills.title", lang)}{siteName ? ` · ${siteName}` : ""}</p>
+          {settled ? (
+            <p className="text-lg font-extrabold tracking-[-0.03em] text-ink mt-0.5">{t("member.bills.settled", lang)}</p>
+          ) : (
+            <>
+              <p className="text-xs text-ink-3 mt-1">{t("member.bills.owedNow", lang)}</p>
+              <p className="text-2xl font-extrabold tracking-[-0.03em] text-ink tabular-nums" data-member-bill-owed>{rupiah(bill.owedNow)}</p>
+            </>
+          )}
+        </div>
+        {bill.overdue > 0 && <Chip tone="warn">{rupiah(bill.overdue)} {t("member.bills.overdue", lang)}</Chip>}
+      </div>
+      {bill.upcoming > 0 && (
+        <p className="text-sm text-ink-3 mt-2 tabular-nums">{t("member.bills.upcoming", lang)}: {rupiah(bill.upcoming)}</p>
+      )}
+      {href && (
+        <Link href={href} className="inline-block mt-3 text-sm font-semibold text-brand-ink hover:underline">{t("member.bills.see", lang)} →</Link>
+      )}
+    </div>
+  );
+}
+
+/** "Termin 2/4", "Bulan ke-3", or "Sisa pembayaran". */
+export function duePart(d: DueItem, lang: Lang) {
+  if (!d.part) return t("member.bills.remaining", lang);
+  if (d.part.kind === "instalment") return `${t("member.bills.instalment", lang)} ${d.part.no}${d.part.of ? `/${d.part.of}` : ""}`;
+  return `${t("member.bills.monthNo", lang)}${d.part.no}`;
+}
+
+export function DueList({ items, lang, overdueBefore }: { items: DueItem[]; lang: Lang; overdueBefore?: string }) {
+  return (
+    <ul className="divide-y divide-line">
+      {items.map((d) => {
+        const late = overdueBefore ? d.dueOn < overdueBefore : false;
+        return (
+          <li key={`${d.code}-${d.part?.kind ?? "rest"}-${d.part?.no ?? 0}`} className="py-3 flex items-start justify-between gap-3" data-member-due={d.source}>
+            <div className="min-w-0">
+              <p className="font-semibold text-ink truncate">{d.label}</p>
+              <p className="text-sm text-ink-3">
+                {duePart(d, lang)} · {d.code} · {t("member.bills.dueOn", lang)} {fmtDay(d.dueOn, lang)}
+              </p>
+            </div>
+            <div className="text-right shrink-0">
+              <p className="tabular-nums font-semibold text-ink">{rupiah(d.amount)}</p>
+              {late && <Chip tone="warn">{t("member.bills.overdue", lang)}</Chip>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

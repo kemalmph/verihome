@@ -18,7 +18,7 @@ export function MemberSiteBar({ siteId, status }: { siteId: string; status: "act
   if (items.length < 2) return null;
   return (
     <nav aria-label="Menu tempat" data-member-site-bar
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-line shadow-lift flex justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+      className="md:hidden print:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-line shadow-lift flex justify-around px-2 pb-[env(safe-area-inset-bottom)]">
       {items.map((i) => {
         const href = memberSiteHref(siteId, i.seg);
         const active = i.seg ? pathname === href || pathname.startsWith(`${href}/`) : pathname === href;

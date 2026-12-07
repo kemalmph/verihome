@@ -1,0 +1,124 @@
+import { SiteBanner } from "@/components/site/SiteBanner";
+import { BillSummary, DueList, SectionTitle, card } from "@/components/member/MemberCards";
+import { StatementSheet } from "@/components/folio/StatementSheet";
+import { PrintButton } from "@/components/print/PrintButton";
+import { PRINT_CSS } from "@/components/print/print.css";
+import { requireSiteMember } from "@/lib/auth/member-access";
+import { memberSiteInfo } from "@/lib/member/account-read";
+import { memberSiteBill } from "@/lib/member/bills-read";
+import { statementMonths, statementPeriod } from "@/lib/member/bill-rules";
+import { buildStatement } from "@/lib/coworking/folio-read";
+import { invoicePaymentChannels } from "@/lib/coworking/payment-channels-read";
+import { jakartaToday } from "@/lib/coworking/folio-statements";
+import { getLocale } from "@/lib/i18n/server";
+import { t, type Lang } from "@/lib/i18n/strings";
+
+export const dynamic = "force-dynamic";
+
+const monthLabel = (ym: string, lang: Lang) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/**
+ * A member's bills at one site (docs/rencana-panel-member.md phase 4):
+ *
+ *   1. what is owed now and what is coming — folio and outside it together;
+ *   2. outside the folio: contract instalments and membership months paid
+ *      straight to the site, due and later;
+ *   3. the personal folio as the same statement staff print and a sent link
+ *      opens (StatementSheet), one month at a time, with "how to pay" from
+ *      the site's manual channels. Print / save as PDF.
+ *
+ * Open to an inactive member too (owner's decision #2: to settle what is
+ * left). The folio is the member's own; the team's folio stays with staff
+ * (decision #4). Paying online is not offered while MEMBER_FEATURES says so —
+ * there is no button and no action here.
+ */
+export default async function MemberSiteBills({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ bulan?: string }>;
+}) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const access = await requireSiteMember(id, { next: `/account/site/${id}/tagihan` });
+  const today = jakartaToday();
+  const period = statementPeriod(sp.bulan, today);
+  const key = { userId: access.userId, siteId: access.siteId, memberId: access.memberId };
+
+  const [lang, info, { folio, bill }, channels] = await Promise.all([
+    getLocale(),
+    memberSiteInfo(access),
+    memberSiteBill(key, today),
+    invoicePaymentChannels(access.siteId),
+  ]);
+  const st = folio ? buildStatement(folio, period.from, period.to) : null;
+  const hasFolio = !!folio && (folio.charges.length > 0 || folio.payments.length > 0);
+  const months = statementMonths(access.joinedOn, today);
+  const outside = bill.dueItems.length + bill.laterItems.length;
+
+  return (
+    <div className="max-w-4xl" data-member-bills={access.siteId}>
+      <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
+      <div className="no-print">
+        <SiteBanner siteId={access.siteId} name={info.name} brand={info.brand} imageBase={`/api/account/site/${access.siteId}/photo`} />
+        <p className="text-sm font-semibold text-ink-3 text-center">{info.name}</p>
+        <h1 className="text-[36px] md:text-[48px] leading-[1.02] font-extrabold tracking-[-0.045em] text-ink text-center">{t("member.bills.title", lang)}</h1>
+
+        <div className="mt-8 grid gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-5 space-y-4">
+            <BillSummary bill={bill} lang={lang} />
+            <p className="text-xs text-ink-3 leading-[1.6]">{t("member.bills.howToPay", lang)}</p>
+            {access.groupId && <p className="text-xs text-ink-3 leading-[1.6]" data-member-bills-team>{t("member.bills.team", lang)}</p>}
+          </div>
+
+          <section className={`${card} p-5 lg:col-span-7`} data-member-bills-outside>
+            <SectionTitle>{t("member.bills.outside", lang)}</SectionTitle>
+            <p className="text-sm text-ink-3 -mt-1 mb-3">{t("member.bills.outsideNote", lang)}</p>
+            {outside === 0 ? (
+              <p className="text-sm text-ink-3">{t("member.bills.noneOutside", lang)}</p>
+            ) : (
+              <div className="space-y-4">
+                {bill.dueItems.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-ink-3">{t("member.bills.dueNow", lang)}</p>
+                    <DueList items={bill.dueItems} lang={lang} overdueBefore={today} />
+                  </div>
+                )}
+                {bill.laterItems.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-ink-3">{t("member.bills.later", lang)}</p>
+                    <DueList items={bill.laterItems} lang={lang} />
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="mt-10 mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">{t("member.bills.folio", lang)}</h2>
+            <p className="text-sm text-ink-3">{t("member.bills.folioNote", lang)}</p>
+          </div>
+          {hasFolio && (
+            <form className="flex flex-wrap items-end gap-2" data-member-bills-period>
+              <label className="text-xs font-semibold text-ink-2">{t("member.bills.month", lang)}
+                <select name="bulan" defaultValue={period.month} className="block h-10 px-3 rounded-lg border border-line-strong bg-white text-sm">
+                  {months.map((m) => <option key={m} value={m}>{monthLabel(m, lang)}</option>)}
+                </select>
+              </label>
+              <button type="submit" className="h-10 px-4 rounded-lg border border-line-strong bg-white text-sm font-medium text-ink-2">{t("member.bills.show", lang)}</button>
+              <PrintButton label={t("member.bills.print", lang)} />
+            </form>
+          )}
+        </div>
+      </div>
+
+      {hasFolio && st ? (
+        <StatementSheet site={{ name: info.name, address: info.address }} st={st} holder={{ kind: "member", id: access.memberId }}
+          from={period.from} to={period.to} today={today} channels={channels} />
+      ) : (
+        <p className={`${card} no-print p-5 text-sm text-ink-3`}>{t("member.bills.noFolio", lang)}</p>
+      )}
+    </div>
+  );
+}

@@ -212,7 +212,7 @@ export function AccountSidebarNav({ userName, isActiveClient = false, sites, mar
   return (
     <>
       {/* ── Phone: top bar that is itself the toggle ──────────────────── */}
-      <details ref={drawer} className="md:hidden">
+      <details ref={drawer} className="md:hidden print:hidden">
         <summary
           aria-label="Menu"
           className="list-none cursor-pointer fixed top-0 left-0 right-0 h-14 bg-panel flex items-center px-4 z-50 gap-3 [&::-webkit-details-marker]:hidden"
@@ -231,7 +231,7 @@ export function AccountSidebarNav({ userName, isActiveClient = false, sites, mar
       </details>
 
       {/* ── Desktop: full, or folded to an icon rail ──────────────────── */}
-      <aside className="hidden md:flex fixed top-0 left-0 h-full w-(--dash-sidebar-w) transition-[width] bg-panel text-white flex-col z-40 overflow-hidden">
+      <aside className="hidden md:flex print:hidden fixed top-0 left-0 h-full w-(--dash-sidebar-w) transition-[width] bg-panel text-white flex-col z-40 overflow-hidden">
         <div className="px-8 py-10 whitespace-nowrap collapsed:px-0 collapsed:text-center">
           <Link href="/" aria-label="Cosystem" className="inline-block collapsed:hidden">
             <Logo variant="light" height={26} />

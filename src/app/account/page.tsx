@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AccountSidebar } from "@/components/layout/AccountSidebar";
-import { ContractCard, EventRow, MemberChip, MembershipCard, SectionTitle, card } from "@/components/member/MemberCards";
+import { ContractCard, EventRow, MemberChip, MembershipCard, SectionTitle, card, rupiah } from "@/components/member/MemberCards";
 import { requireAccountUser } from "@/lib/auth/member-access";
 import { memberContracts, memberEvents, memberMemberships, myMemberSites } from "@/lib/member/account-read";
+import { mySiteBills } from "@/lib/member/bills-read";
 import { memberSiteHref } from "@/lib/member/site-nav";
 import { guestUnitOverview } from "@/lib/guest/unit";
 import { fmtDay } from "@/lib/member/format";
@@ -18,8 +19,9 @@ export const dynamic = "force-dynamic";
  * "Beranda"). Everything here is theirs and nobody else's: one card per site
  * they belong to — a room or office contract, or a membership with this
  * month's quota — a marketplace stay, and upcoming events from every site,
- * each labelled with its site. Bills per site arrive in phase 4, never summed
- * into one total: every site is a different payee.
+ * each labelled with its site. Bills come first, per site and never summed
+ * into one total: every site is a different payee (phase 4). An inactive
+ * membership still shows its bill — decision #2 keeps it payable.
  *
  * Someone with no place sees an honest empty page with the directory — the
  * placeholder figures and the made-up consultation that stood here are gone.
@@ -35,7 +37,8 @@ export default async function AccountHome() {
     guestUnitOverview().catch(() => null),
   ]);
   const activeSites = sites.filter((s) => s.memberStatus === "active");
-  const [contracts, memberships, events] = await Promise.all([
+  const [bills, contracts, memberships, events] = await Promise.all([
+    mySiteBills(me.id, sites.map((s) => ({ siteId: s.id, memberId: s.memberId }))),
     memberContracts(me.id, activeSites.map((s) => s.id)),
     memberMemberships(me.id, activeSites.map((s) => ({ siteId: s.id, memberId: s.memberId }))),
     memberEvents(activeSites.map((s) => s.id)),
@@ -46,6 +49,11 @@ export default async function AccountHome() {
   const siteName = new Map(sites.map((s) => [s.id, s.name]));
   const marketStay = stay?.current ?? stay?.next ?? null;
   const nothing = sites.length === 0 && !marketStay && !stay?.tenancy;
+  // Sites where something is owed now, most first; each its own line and link.
+  const owing = sites
+    .map((s) => ({ site: s, bill: bills.get(s.id) }))
+    .filter((x): x is { site: typeof sites[number]; bill: NonNullable<typeof x.bill> } => !!x.bill && x.bill.owedNow > 0)
+    .sort((a, b) => b.bill.owedNow - a.bill.owedNow);
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -78,6 +86,27 @@ export default async function AccountHome() {
         ) : (
           <div className="grid gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7 space-y-8">
+              {owing.length > 0 && (
+                <section data-account-bills>
+                  <SectionTitle>{t("member.bills.title", lang)}</SectionTitle>
+                  <ul className={`${card} divide-y divide-line`}>
+                    {owing.map(({ site, bill }) => (
+                      <li key={site.id} data-account-bill={site.id}>
+                        <Link href={memberSiteHref(site.id, "tagihan")} className="flex items-center justify-between gap-3 p-4 hover:bg-canvas transition-colors">
+                          <div className="min-w-0">
+                            <p className="font-bold text-ink truncate">{site.name}</p>
+                            {bill.overdue > 0 && (
+                              <p className="text-xs font-semibold text-amber-900 tabular-nums">{rupiah(bill.overdue)} {t("member.bills.overdue", lang)}</p>
+                            )}
+                          </div>
+                          <span className="text-lg font-extrabold tracking-[-0.03em] text-ink tabular-nums whitespace-nowrap">{rupiah(bill.owedNow)} →</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               {sites.length > 0 && (
                 <section>
                   <SectionTitle>{t("account.home.places", lang)}</SectionTitle>
