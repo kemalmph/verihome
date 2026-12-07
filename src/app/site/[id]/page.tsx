@@ -42,7 +42,7 @@ const waktu = (iso: string) =>
  * The site's own page: its dashboard. Panels and short facts, and a way into
  * every other part of the site (owner's order, 1 Dec 2026). The detail lives
  * on those pages — payment schedules on Finance, unit editing on Facilities.
- * Site details (name, address, hours, payment methods…) are kept here since
+ * Site details (name, address, hours…) are kept here since
  * 6 Dec 2026, at the foot of the page.
  */
 export default async function SiteDashboardPage({ params }: { params: Promise<{ id: string }> }) {

@@ -163,8 +163,8 @@ const RUN = Date.now().toString(36);
   await page.goto(gpage, { waitUntil: "domcontentloaded" });
   for (const code of firstTerm) await bp.getByLabel(`Pilih ${code}`).check();
   check(await bp.getByRole("button", { name: /Tandai lunas \(Rp1\.600\.000\)/ }).isVisible(), "settle button shows the total of the selection");
-  // One payment method for the batch (20261205090000), written on every period it settles.
-  await bp.getByLabel("Metode bayar").selectOption("transfer");
+  // One payment channel for the batch (20261215090000); its method is written on every period it settles.
+  await bp.getByLabel("Kanal pembayaran").selectOption({ label: "Transfer bank" });
   await bp.getByRole("button", { name: /Tandai lunas/ }).click();
   await page.waitForTimeout(2500);
   const paid = await q(`select payment_status from memberships where membership_code = any($1)`, [firstTerm]);

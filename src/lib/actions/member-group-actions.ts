@@ -8,7 +8,7 @@ import { looksLikeUuid } from "@/lib/coworking/resolve";
 import {
   loadHolders, membershipRow, nextTerm, planSnapshot, validPeriod, type MemberHolder,
 } from "@/lib/coworking/membership-rows";
-import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
+import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
 
 /**
  * Member groups (site_member_groups, 20261201220000): a company or other
@@ -423,7 +423,7 @@ export async function setGroupMembershipsStatus(siteId: string, groupId: string,
  * same function as a single one, which is idempotent per period; a failure
  * stops nothing already settled and is reported by membership code.
  */
-export async function settleGroupMemberships(siteId: string, groupId: string, membershipIds: string[], method: string) {
+export async function settleGroupMemberships(siteId: string, groupId: string, membershipIds: string[], channelId: string) {
   return siteGuard(async () => {
     await requireSiteAccess(siteId, "site.billing");
     const g = await siteGroup(siteId, groupId);
@@ -436,7 +436,7 @@ export async function settleGroupMemberships(siteId: string, groupId: string, me
       .from("memberships").select("id, membership_code, payment_status, status")
       .eq("site_id", siteId).eq("group_id", groupId).in("id", list);
     if ((ms?.length ?? 0) !== list.length) return { error: "Not found." };
-    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
+    if (!looksLikeUuid(String(channelId ?? ""))) return { error: "Pilih kanal pembayaran." };
 
     let settled = 0;
     const already: string[] = [];
@@ -444,8 +444,8 @@ export async function settleGroupMemberships(siteId: string, groupId: string, me
     for (const m of ms!) {
       if (m.status === "cancelled") { failed.push(`${m.membership_code} (dibatalkan)`); continue; }
       if (m.payment_status === "paid") { already.push(m.membership_code as string); continue; }
-      const { error } = await admin.rpc("settle_membership_payment_by", { p_method: method, p_membership_id: m.id });
-      if (error) failed.push(`${m.membership_code} (${/on_folio/.test(error.message) ? "ditagihkan ke folio" : explainPaymentMethodError(error.message) ?? error.message})`);
+      const { error } = await admin.rpc("settle_membership_payment_via", { p_channel_id: channelId, p_membership_id: m.id });
+      if (error) failed.push(`${m.membership_code} (${/on_folio/.test(error.message) ? "ditagihkan ke folio" : explainPaymentChannelError(error.message) ?? error.message})`);
       else settled++;
     }
     revalidatePath(`/site/${siteId}/members`);

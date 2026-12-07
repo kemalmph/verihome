@@ -6,7 +6,8 @@ import { requireRecordAccess, siteGuard } from "@/lib/auth/site-access";
 import { explainFolioError } from "@/lib/actions/folio-actions";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
-import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
+import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
+import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { splitByWeight } from "@/lib/coworking/bundle-cost";
 
 /**
@@ -551,10 +552,10 @@ export async function cancelSiteReservation(reservationId: string) {
  */
 async function takePayment(
   reservationId: string,
-  opts: { amount: number | null; paidOn: string | null; instalmentId: string | null; notes: string | null; method: string | null },
+  opts: { amount: number | null; paidOn: string | null; instalmentId: string | null; notes: string | null; channelId: string | null },
 ) {
   const access = await requireRecordAccess("reservation", reservationId, "site.billing");
-  if (!isPaymentMethod(opts.method)) return { error: "Pilih metode bayar." };
+  if (!looksLikeUuid(String(opts.channelId ?? ""))) return { error: "Pilih kanal pembayaran." };
   const admin = createAdminClient();
 
   const { data: r } = await admin
@@ -579,8 +580,8 @@ async function takePayment(
     };
   }
 
-  const { error } = await admin.rpc("record_reservation_payment_by", {
-    p_method: opts.method,
+  const { error } = await admin.rpc("record_reservation_payment_via", {
+    p_channel_id: opts.channelId,
     p_reservation_id: reservationId,
     p_amount: opts.amount,
     p_paid_on: opts.paidOn,
@@ -601,7 +602,7 @@ async function takePayment(
     if (/instalment_not_due/.test(m)) return { error: "Cicilan ini sudah lunas atau dibatalkan." };
     if (/instalment_amount_mismatch/.test(m)) return { error: "Cicilan dibayar sebesar nilainya." };
     if (/instalment_not_found/.test(m)) return { error: "Not found." };
-    const pm = explainPaymentMethodError(m);
+    const pm = explainPaymentChannelError(m);
     if (pm) return { error: pm };
     return { error: m };
   }
@@ -614,8 +615,8 @@ async function takePayment(
 }
 
 /** The whole remaining balance ("Tandai lunas"). */
-export async function markReservationPaid(reservationId: string, method: string) {
-  return siteGuard(() => takePayment(reservationId, { amount: null, paidOn: null, instalmentId: null, notes: null, method }));
+export async function markReservationPaid(reservationId: string, channelId: string) {
+  return siteGuard(() => takePayment(reservationId, { amount: null, paidOn: null, instalmentId: null, notes: null, channelId }));
 }
 
 /**
@@ -632,7 +633,7 @@ export async function recordReservationPayment(reservationId: string, fd: FormDa
     if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) return { error: "Jumlah harus lebih dari Rp0." };
     const paidOn = txt(fd, "paid_on");
     if (paidOn && !DATE.test(paidOn)) return { error: "Tanggal bayar tidak valid." };
-    return takePayment(reservationId, { amount, paidOn, instalmentId, notes: txt(fd, "notes"), method: txt(fd, "payment_method") });
+    return takePayment(reservationId, { amount, paidOn, instalmentId, notes: txt(fd, "notes"), channelId: txt(fd, "payment_channel_id") });
   });
 }
 

@@ -1,4 +1,6 @@
 import type { FolioHolder, FolioStatement } from "@/lib/coworking/folio-read";
+import type { InvoiceChannel } from "@/lib/coworking/payment-channels-read";
+import { paymentMethodLabel } from "@/lib/coworking/payment-methods";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const tgl = (ymd: string) =>
@@ -8,15 +10,17 @@ const KIND: Record<string, string> = { charge: "Tagihan", payment: "Pembayaran",
 /**
  * The folio statement as a printable sheet: the staff page
  * (/site/[id]/folio/[holder]/tagihan) and the public page a sent link opens
- * (/tagihan/[token]) render the same document.
+ * (/tagihan/[token]) render the same document. `channels` are the site's
+ * payment channels marked to show on a statement (20261215090000): how to pay.
  */
-export function StatementSheet({ site, st, holder, from, to, today }: {
+export function StatementSheet({ site, st, holder, from, to, today, channels = [] }: {
   site: { name: string; address: string | null };
   st: FolioStatement;
   holder: FolioHolder;
   from: string;
   to: string;
   today: string;
+  channels?: InvoiceChannel[];
 }) {
   return (
       <article className="print-sheet max-w-3xl mx-auto bg-white border border-line rounded-2xl p-8 text-ink" data-statement>
@@ -86,6 +90,23 @@ export function StatementSheet({ site, st, holder, from, to, today }: {
                 <li key={i} className="py-1.5 flex justify-between gap-3">
                   <span className="text-ink-2">{u.description}</span>
                   <span className="tabular-nums whitespace-nowrap">{rupiah(u.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {channels.length > 0 && (
+          <section className="mb-6" data-statement-channels>
+            <p className="text-sm font-semibold mb-2">Cara membayar</p>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {channels.map((c) => (
+                <li key={c.id} className="border border-line rounded-xl p-3 text-sm" data-statement-channel={c.label}>
+                  <p className="font-semibold">{c.label} <span className="text-xs font-normal text-ink-3">· {paymentMethodLabel(c.method)}</span></p>
+                  {c.bank_name && <p className="text-ink-2">{c.bank_name}</p>}
+                  {c.account_number && <p className="font-mono tabular-nums text-base tracking-wide">{c.account_number}</p>}
+                  {c.account_holder && <p className="text-ink-2">a.n. {c.account_holder}</p>}
+                  {c.instructions && <p className="text-xs text-ink-3 mt-1 whitespace-pre-line">{c.instructions}</p>}
                 </li>
               ))}
             </ul>

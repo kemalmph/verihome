@@ -251,11 +251,11 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     const { ctx, p } = await open(fin, `/site/${slug}/finance`);
     const row = p.locator(`section#penjualan [data-sale="${vSale.sale_code}"]`);
     check(/Diskon Rp10\.000/.test(await row.textContent()), "Finance shows the sale's discount");
-    await row.getByRole("combobox", { name: "Metode bayar" }).selectOption("qris");
+    await row.getByRole("combobox", { name: "Kanal pembayaran" }).selectOption({ label: "QRIS" });
     await row.getByRole("button", { name: "Tandai lunas" }).click();
     await p.waitForTimeout(2000);
-    const s = await one("select status, payment_method from site_sales where id=$1", [vSale.id]);
-    check(s.status === "paid" && s.payment_method === "qris", `sale paid by QRIS (${s.status}, ${s.payment_method})`);
+    const s = await one("select s.status, s.payment_method, c.label from site_sales s left join site_payment_channels c on c.id = s.payment_channel_id where s.id=$1", [vSale.id]);
+    check(s.status === "paid" && s.payment_method === "qris" && s.label === "QRIS", `sale paid through the QRIS channel (${s.status}, ${s.payment_method}, ${s.label})`);
     const legs = await all("select account, direction, amount from ledger_entries where site_sale_id=$1", [vSale.id]);
     check(legs.length === 2 && legs.every((l) => Number(l.amount) === 90000), `ledger posts the net Rp90.000 (${legs.map((l) => l.amount).join(",")})`);
     // The zero sale: paid with nothing posted.
@@ -267,8 +267,8 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     check(zs.status === "paid", `a sale discounted to nothing is settled (${zs.status})`);
     check((await all("select 1 from ledger_entries where site_sale_id=$1", [z.id])).length === 0, "…with nothing posted");
     await p.reload();
-    const qris = await p.locator('section#metode-bayar [data-method="qris"]').textContent().catch(() => "");
-    check(/QRIS/.test(qris) && /Rp90\.000/.test(qris), `Finance: money in by method (${qris.replace(/\s+/g, " ")})`);
+    const qris = await p.locator('section#kanal-pembayaran [data-channel="QRIS"]').textContent().catch(() => "");
+    check(/QRIS/.test(qris) && /Rp90\.000/.test(qris), `Finance: money in by channel (${qris.replace(/\s+/g, " ")})`);
     check(await p.locator("section#margin").count() === 0, "site finance (no site.revenue) sees no margin card");
     await ctx.close();
   }
@@ -276,29 +276,28 @@ const ymd = (d) => d.toISOString().slice(0, 10);
   // ── 5. booking payment by transfer, from the booking page ────────────────
   {
     const { ctx, p } = await open(fin, `/site/booking/${flexRes.reservation_code}`);
-    await p.locator("form", { hasText: "Catat pembayaran" }).getByRole("combobox", { name: "Metode bayar" }).selectOption("transfer");
+    await p.locator("form", { hasText: "Catat pembayaran" }).getByRole("combobox", { name: "Kanal pembayaran" }).selectOption({ label: "Transfer bank" });
     await p.getByRole("button", { name: "Simpan pembayaran" }).click();
     await p.waitForTimeout(2500);
     const pay = await one("select amount, payment_method from reservation_payments where reservation_id=$1", [flexRes.id]);
     check(!!pay && Number(pay.amount) === 90000 && pay.payment_method === "transfer", `booking paid by transfer (${pay?.amount}, ${pay?.payment_method})`);
-    check(/Transfer bank/.test(await p.textContent("body")), "payment list names the method");
+    check(/Transfer bank/.test(await p.textContent("body")), "payment list names the channel");
     await ctx.close();
   }
 
-  // ── a method the site does not accept is refused ─────────────────────────
+  // ── a channel the site switched off is refused (20261215090000) ─────────
   {
-    // Site details, payment methods included, are on the dashboard (6 Dec 2026).
-    const { ctx, p } = await open(sup, `/site/${slug}`);
-    await p.locator("section", { has: p.getByRole("heading", { name: "Detail site" }) }).getByRole("button", { name: "Ubah" }).click();
-    await p.locator('[data-payment-methods] input[value="ewallet"]').uncheck();
-    await p.getByRole("button", { name: "Simpan perubahan" }).click();
+    // Payment channels: Back office → Kanal Pembayaran (7 Dec 2026).
+    const { ctx, p } = await open(sup, `/site/${slug}/payment-channels`);
+    p.once("dialog", (d) => d.accept());
+    await p.locator('[data-panel="payment-channels"] [data-channel="E-wallet"]').getByRole("button", { name: "Nonaktifkan" }).click();
     await p.waitForTimeout(2000);
-    const s = await one("select payment_methods from sites where id=$1", [site.id]);
-    check(!s.payment_methods.includes("ewallet") && s.payment_methods.length === 4, `site settings: e-wallet switched off (${s.payment_methods})`);
+    const ew = await one("select id, is_active from site_payment_channels where site_id=$1 and method='ewallet'", [site.id]);
+    check(ew && ew.is_active === false, `Kanal Pembayaran: e-wallet channel switched off (${ew?.is_active})`);
     await ctx.close();
     const r2 = await one("select id from unit_reservations where unit_id=$1 and membership_id=$2 and pass_units=0 limit 1", [desk.id, ms.id]);
-    const e = await fails("select record_reservation_payment_by('ewallet', $1, null, null, null, null, null)", [r2.id], /payment_method_not_accepted/);
-    check(e === true, `payment by a method the site does not accept is refused (${e})`);
+    const e = await fails("select record_reservation_payment_via($2, $1, null, null, null, null, null)", [r2.id, ew.id], /payment_channel_not_accepted/);
+    check(e === true, `payment through a switched-off channel is refused (${e})`);
     check((await all("select 1 from reservation_payments where reservation_id=$1", [r2.id])).length === 0, "…and nothing is recorded");
   }
 
@@ -322,7 +321,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     await p.reload();
     const row = p.locator(`[data-membership="${m.membership_code}"]`);
     await row.getByRole("combobox", { name: "Status pembayaran" }).selectOption("paid");
-    await row.locator("[data-membership-pay]").getByRole("combobox").selectOption("card");
+    await row.locator("[data-membership-pay]").getByRole("combobox").selectOption({ label: "Kartu debit/kredit" });
     await row.getByRole("button", { name: "Simpan lunas" }).click();
     await p.waitForTimeout(2500);
     const per = await all("select payment_method, paid_at from membership_periods where membership_id=$1", [m.id]);
@@ -338,7 +337,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     check(Number(c.amount) === 45000, `folio charge is net of the discount (${c.amount})`);
     const { ctx, p } = await open(fin, `/site/${slug}/folio/m-${sm.id}`);
     const f = p.locator("form", { hasText: "Catat pembayaran" });
-    await f.getByRole("combobox", { name: "Metode bayar" }).selectOption("cash");
+    await f.getByRole("combobox", { name: "Kanal pembayaran" }).selectOption({ label: "Tunai" });
     await f.getByRole("button", { name: "Catat pembayaran" }).click();
     await p.waitForTimeout(2500);
     const fp = await one("select amount, payment_method from folio_payments where site_member_id=$1", [sm.id]);

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { buildStatement, loadFolio, type FolioHolder } from "@/lib/coworking/folio-read";
 import { jakartaToday, statementByToken } from "@/lib/coworking/folio-statements";
 import { StatementSheet } from "@/components/folio/StatementSheet";
+import { invoicePaymentChannels } from "@/lib/coworking/payment-channels-read";
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
 
@@ -30,9 +31,11 @@ export default async function PublicStatementPage({ params }: { params: Promise<
   const holder: FolioHolder = send.site_member_id
     ? { kind: "member", id: send.site_member_id as string }
     : { kind: "group", id: send.group_id as string };
-  const [folio, { data: site }] = await Promise.all([
+  const [folio, { data: site }, channels] = await Promise.all([
     loadFolio(send.site_id as string, holder),
     admin.from("sites").select("name, address").eq("id", send.site_id).maybeSingle(),
+    // How to pay: only the channels the operator marked for statements.
+    invoicePaymentChannels(send.site_id as string),
   ]);
   if (!folio || !site) notFound();
   const from = send.period_from as string;
@@ -49,7 +52,7 @@ export default async function PublicStatementPage({ params }: { params: Promise<
         <PrintButton label="Cetak / simpan PDF" />
       </div>
       <StatementSheet site={site as { name: string; address: string | null }} st={st} holder={holder}
-        from={from} to={to} today={today} />
+        from={from} to={to} today={today} channels={channels} />
     </main>
   );
 }

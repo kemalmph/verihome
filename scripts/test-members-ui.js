@@ -316,7 +316,7 @@ const RUN = Date.now().toString(36);
   const slugRow = (await q(`select slug from sites where id = $1`, [site.id]))[0];
 
   for (const [label, seg] of [["slug", slugRow.slug], ["uuid", site.id]]) {
-    for (const page_ of ["", "/dashboard", "/front-office", "/facilities", "/calendar", "/finance", "/prices", "/photos", "/members"]) {
+    for (const page_ of ["", "/dashboard", "/front-office", "/facilities", "/calendar", "/finance", "/prices", "/photos", "/payment-channels", "/members"]) {
       const r = await page.goto(`${BASE}/site/${seg}${page_}`, { waitUntil: "domcontentloaded" });
       check(r?.status() === 200, `${label}${page_ || " (site)"} → ${r?.status()}`);
     }

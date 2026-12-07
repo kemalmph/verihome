@@ -7,7 +7,8 @@ import { createSiteSale, settleSiteSale, voidSiteSale } from "@/lib/actions/site
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 import { DiscountFields } from "@/components/forms/DiscountFields";
-import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
+import { PaymentChannelSelect } from "@/components/forms/PaymentChannelSelect";
+import type { PaymentChannelOption } from "@/lib/coworking/payment-channels";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const smallBtn =
@@ -195,13 +196,13 @@ export function NewSaleForm({ siteId, catalog, members, canManualDiscount = fals
 }
 
 /** Void (unpaid only) and, for finance, mark paid. */
-export function SaleControls({ saleId, canSettle, canVoid, methods = [] }: {
+export function SaleControls({ saleId, canSettle, canVoid, channels = [] }: {
   saleId: string; canSettle: boolean; canVoid: boolean;
-  /** The site's payment methods, for marking it paid. */
-  methods?: string[];
+  /** The site's active payment channels, for marking it paid. */
+  channels?: PaymentChannelOption[];
 }) {
   const router = useRouter();
-  const [method, setMethod] = useState(methods[0] ?? "");
+  const [channelId, setChannelId] = useState(channels[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [, startTransition] = useTransition();
@@ -218,9 +219,9 @@ export function SaleControls({ saleId, canSettle, canVoid, methods = [] }: {
     <div className="flex flex-wrap items-center justify-end gap-2">
       {canSettle && (
         <>
-          <PaymentMethodSelect methods={methods} value={method} onChange={setMethod} label={null} className="w-36" />
+          <PaymentChannelSelect channels={channels} value={channelId} onChange={setChannelId} label={null} className="w-40" />
           <button type="button" disabled={busy} className={pill.primarySm}
-            onClick={() => run(() => settleSiteSale(saleId, method))}>
+            onClick={() => run(() => settleSiteSale(saleId, channelId))}>
             Tandai lunas
           </button>
         </>

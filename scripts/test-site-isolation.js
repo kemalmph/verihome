@@ -165,6 +165,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.item = (await one("insert into items(site_id, name, cost_price, sell_price) values ($1,$2,1000,5000) returning id", [S.id, `Air ${tag}`])).id;
     // A walk-in sale (20261201230000), unpaid, with one line.
     S.sale = (await one("insert into site_sales(site_id, sale_code, buyer_name, total) values ($1,$2,$3,10000) returning id", [S.id, `PJ-ISO${tag}-${RUN}`, `Pembeli ${tag}`])).id;
+    // A new site gets a channel per accepted method (20261215090000).
+    S.channel = (await one("select id from site_payment_channels where site_id=$1 and method='cash' and is_active", [S.id])).id;
     await q("insert into site_sale_items(sale_id, item_id, name, qty, sell_price, cost_price) values ($1,$2,'Air',2,5000,1000)", [S.sale, S.item]);
     // A bundle with the meeting room (20261201235000), and one of goods only.
     S.bundle = (await one("insert into site_bundles(site_id, name, price) values ($1,$2,200000) returning id", [S.id, `Paket ${tag}`])).id;
@@ -315,6 +317,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select id, label, category from amenities where site_id=$1 order by id", [B.id]),
       q("select id, label, category from house_rules where site_id=$1 order by id", [B.id]),
       q("select * from site_house_rules where site_id=$1 order by rule_id", [B.id]),
+      q("select * from site_payment_channels where site_id=$1 order by id", [B.id]),
     ]);
     return JSON.stringify(parts);
   }
@@ -438,6 +441,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createSiteSale(A, bundle B)", "createSiteSale", [A.id, F({ lines: JSON.stringify([{ bundle_id: B.goodsBundle, qty: 1 }]) })]],
     ["createSiteReservation(A, bundle B)", "createSiteReservation", [A.id, F({ bundle_id: B.bundle, tenant_name: "HACK", [`slot_date_${B.room}`]: "2031-02-02", [`slot_time_${B.room}`]: "10:00" })]],
     ["voidSiteSale(saleB)", "voidSiteSale", [B.sale, F({ reason: "HACK" })]],
+    // Payment channels (20261215090000).
+    ["createPaymentChannel(B)", "createPaymentChannel", [B.id, { label: `HACK ${RUN}`, method: "cash" }]],
+    ["updatePaymentChannel(B, chB)", "updatePaymentChannel", [B.id, B.channel, { label: "HACK" }]],
+    ["updatePaymentChannel(A, chB)", "updatePaymentChannel", [A.id, B.channel, { label: "HACK" }]],
+    ["setPaymentChannelActive(B, chB)", "setPaymentChannelActive", [B.id, B.channel, false]],
+    ["setPaymentChannelActive(A, chB)", "setPaymentChannelActive", [A.id, B.channel, false]],
+    ["movePaymentChannel(A, chB)", "movePaymentChannel", [A.id, B.channel, "down"]],
     // Signup forms, group folio in bulk, statements (owner, 5 Dec 2026).
     ["listMemberForms(B)", "listMemberForms", [B.id]],
     ["listApplications(B)", "listApplications", [B.id]],
@@ -500,7 +510,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
   const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
-    `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`,
+    `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/finance`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`, `/site/${B.slug}/payment-channels`,
     `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
     `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
@@ -577,6 +587,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["settleGroupMemberships", [A.id, A.group, []], ["site.billing"]],
     ["setMembershipStatus", [A.id, A.mem, "bogus"], ["site.members"]],
     ["setMembershipPayment", [A.id, A.mem, "bogus"], ["site.billing"]],
+    // Payment channels: an empty name reaches validation after the guard.
+    ["createPaymentChannel", [A.id, { label: "", method: "cash" }], ["site.settings"]],
+    ["updatePaymentChannel", [A.id, A.channel, { label: "" }], ["site.settings"]],
     ["createEvent", [A.id, F()], ["site.events"]],
     ["bookRoomForEvent", [A.id, A.event, A.retired, T1, T2, 0], ["site.events"]],
     ["setEventStatus", [A.id, A.event, "bogus"], ["site.events"]],
@@ -679,6 +692,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     [`/site/${A.slug}/staff`, ["site.staff"]],
     [`/site/${A.slug}/prices`, ["site.units", "site.catalog"]],
     [`/site/${A.slug}/photos`, ["site.settings"]],
+    [`/site/${A.slug}/payment-channels`, ["site.settings"]],
     [`/site/${A.slug}/folio`, ["site.billing", "site.members"]],
     [`/site/${A.slug}/folio/m-${A.sm}`, ["site.billing", "site.members"]],
     [`/site/${A.slug}/folio/m-${A.sm}/tagihan`, ["site.billing", "site.members"]],
@@ -873,7 +887,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     check(/Refund membership belum/.test(refundedFromUnpaid.text)
       && (await one("select payment_status from memberships where id=$1", [mid])).payment_status === "unpaid",
       "'refunded' is refused even from unpaid (superadmin)");
-    const settle = await call("setMembershipPayment", [A.id, mid, "paid", "cash"], "finance");
+    const settle = await call("setMembershipPayment", [A.id, mid, "paid", A.channel], "finance");
     check(!refused(settle) && (await one("select payment_status from memberships where id=$1", [mid])).payment_status === "paid",
       "finance settles a membership to paid through settle_membership_payment");
     const ledger0 = JSON.stringify(await q("select id from ledger_entries order by id"));
@@ -886,7 +900,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     }
     const ledger1 = JSON.stringify(await q("select id from ledger_entries order by id"));
     check(ledger0 === ledger1, "the ledger is untouched by every refused transition");
-    const again = await call("setMembershipPayment", [A.id, mid, "paid", "cash"], "finance");
+    const again = await call("setMembershipPayment", [A.id, mid, "paid", A.channel], "finance");
     check(/Sudah lunas sebelumnya/.test(again.text) && JSON.stringify(await q("select id from ledger_entries order by id")) === ledger1,
       "paid → paid again posts nothing");
     const pg = await page(`/site/${A.slug}/members`, "finance");
@@ -908,7 +922,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["/members", ["site.members.view"]], ["/facilities", ["site.view"]],
     ["/calendar", ["site.reservations.view"]], ["/finance", ["site.billing"]],
     ["/staff", ["site.staff"]], ["/prices", ["site.units", "site.catalog"]],
-    ["/photos", ["site.settings"]],
+    ["/photos", ["site.settings"]], ["/payment-channels", ["site.settings"]],
   ];
   for (const who of A_SIDE) {
     const r = await page(`/site/${A.slug}`, who);

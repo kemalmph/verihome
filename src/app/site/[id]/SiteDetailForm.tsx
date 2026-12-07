@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { updateSite } from "@/lib/actions/coworking-actions";
 import { SITE_STATUSES, SITE_TYPE_GROUPS, siteStatusLabel, siteTypeLabel } from "@/lib/coworking/taxonomy";
-import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/coworking/payment-methods";
 
 interface Site {
   id: string;
@@ -18,8 +18,6 @@ interface Site {
   opening_time: string | null;
   closing_time: string | null;
   notes: string | null;
-  /** Accepted payment methods (20261205090000). */
-  payment_methods?: string[] | null;
   /** Email, social media accounts and contacts (20261210090000). */
   email?: string | null;
   social_media?: string | null;
@@ -114,13 +112,10 @@ export function SiteDetailForm({
           <Item label="Kontak" className="sm:col-span-2">
             {site.contact && <span className="whitespace-pre-line" data-site-contact>{site.contact}</span>}
           </Item>
-          <Item label="Metode bayar diterima" className="sm:col-span-2">
-            {(site.payment_methods ?? []).map(paymentMethodLabel).join(", ")}
-          </Item>
           <Item label="Direktori publik" className="sm:col-span-2">
             <span data-site-listed>
               {site.listed_publicly
-                ? <>Tampil di <a href="/listings" className="text-brand-ink hover:underline">/listings</a></>
+                ? <>Tampil di <Link href="/listings" className="text-brand-ink hover:underline">/listings</Link></>
                 : "Tidak tampil"}
             </span>
           </Item>
@@ -210,21 +205,6 @@ export function SiteDetailForm({
         <Field label="Kontak" className="sm:col-span-2" hint="Nama, nomor telepon, jam bisa dihubungi — bebas, satu per baris">
           <textarea name="contact" rows={3} maxLength={2000} defaultValue={site.contact ?? ""} className={inputCls} />
         </Field>
-
-        <div className="sm:col-span-2">
-          <input type="hidden" name="payment_methods_present" value="1" />
-          <span className="block text-sm font-medium text-ink mb-1">Metode bayar diterima</span>
-          <div className="flex flex-wrap gap-x-5 gap-y-2" data-payment-methods>
-            {PAYMENT_METHODS.map((m) => (
-              <label key={m.value} className="inline-flex items-center gap-2 text-sm text-ink-2">
-                <input type="checkbox" name="payment_methods" value={m.value}
-                  defaultChecked={(site.payment_methods ?? []).includes(m.value)} />
-                {m.label}
-              </label>
-            ))}
-          </div>
-          <span className="block text-xs text-ink-3 mt-1">Pilihan yang muncul saat mencatat pembayaran. Semua tetap dibukukan ke akun kas.</span>
-        </div>
 
         <div className="sm:col-span-2">
           <input type="hidden" name="listed_publicly_present" value="1" />

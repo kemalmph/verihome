@@ -100,11 +100,12 @@ const STAFF_URLS = {
 const SITE_READERS = ["superadmin", "admin_general", "admin_finance"];
 function addSitePages(slug) {
   // Menu order (1 Dec 2026): Dashboard, Front office, Member, Facilities,
-  // Bookings & Calendar, Finance; Back office: Staff, Prices, Foto & Denah.
+  // Bookings & Calendar, Finance; Back office: Staff, Prices, Foto & Denah, Kanal Pembayaran.
   for (const sub of ["", "/members", "/facilities", "/calendar"]) STAFF_URLS[`/site/${slug}${sub}`] = SITE_READERS;
   STAFF_URLS[`/site/${slug}/front-office`] = ["superadmin", "admin_general"];
   STAFF_URLS[`/site/${slug}/prices`] = ["superadmin", "admin_general"];
   STAFF_URLS[`/site/${slug}/photos`] = ["superadmin", "admin_general"];
+  STAFF_URLS[`/site/${slug}/payment-channels`] = ["superadmin", "admin_general"];
   STAFF_URLS[`/site/${slug}/finance`] = ["superadmin", "admin_finance"];
   STAFF_URLS[`/site/${slug}/staff`] = ["superadmin"];
 }
@@ -133,7 +134,7 @@ const PEOPLE = {
   site_owner:     { roles: [], owner: false, siteOwner: true },
 };
 const SITE_OWNER_SLUG = `navsiteowner-${RUN}`;
-const SITE_OWNER_PAGES = ["", "/front-office", "/members", "/facilities", "/calendar", "/finance", "/staff", "/prices", "/photos"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
+const SITE_OWNER_PAGES = ["", "/front-office", "/members", "/facilities", "/calendar", "/finance", "/staff", "/prices", "/photos", "/payment-channels"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
 const LANDING = {
   superadmin: "/admin", admin_general: "/admin", admin_listings: "/admin", admin_finance: "/admin",
   surveyor: "/survey", owner: "/owner", owner_finance: "/admin", guest: "/account", invited_owner: "/account",

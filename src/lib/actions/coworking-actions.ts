@@ -6,7 +6,6 @@ import {
   accessibleSiteIds, getSiteActor, requireRecordAccess, requireSiteAccess,
 } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isPaymentMethod } from "@/lib/coworking/payment-methods";
 import {
   isLettingMode, isSiteStatus, isSiteType, isUnitStatus, isUnitType,
 } from "@/lib/coworking/taxonomy";
@@ -137,7 +136,7 @@ export async function getSite(siteId: string) {
 
   const { data: site } = await admin
     .from("sites")
-    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes, payment_methods, email, social_media, contact, listed_publicly")
+    .select("id, name, slug, status, site_type, area, address, google_maps_url, owner_id, opening_time, closing_time, notes, email, social_media, contact, listed_publicly")
     .eq("id", siteId)
     .maybeSingle();
 
@@ -264,13 +263,8 @@ export async function updateSite(fd: FormData): Promise<{ error?: string }> {
     return { error: "Media sosial dan kontak masing-masing maksimal 2000 karakter." };
   }
 
-  // Payment methods (20261205090000), only when the form carries the
-  // checkboxes — another form posting here must not empty them.
-  let paymentMethods: string[] | undefined;
-  if (fd.has("payment_methods_present")) {
-    paymentMethods = [...new Set(fd.getAll("payment_methods").map(String))].filter(isPaymentMethod);
-    if (paymentMethods.length === 0) return { error: "Pilih minimal satu metode bayar." };
-  }
+  // Payment methods are no longer set here: a site's payment channels
+  // (20261215090000) have their own panel and actions.
 
   // Public directory (20261214090000), only when the form carries the box —
   // another form posting here must not take a site off it.
@@ -279,7 +273,6 @@ export async function updateSite(fd: FormData): Promise<{ error?: string }> {
   const { error } = await admin
     .from("sites")
     .update({
-      ...(paymentMethods ? { payment_methods: paymentMethods } : {}),
       ...(listed !== undefined ? { listed_publicly: listed } : {}),
       name,
       status,

@@ -5,11 +5,13 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSiteDashboard, type DashboardInstalment } from "@/lib/actions/coworking-dashboard";
 import { listMemberships } from "@/lib/actions/membership-actions";
 import {
-  getSitePaymentMethods, listUnpaidBookings, marginSummary, paymentsByMethod,
-  type MarginLine, type MethodTotal,
+  listUnpaidBookings, marginSummary, paymentsByChannel,
+  type MarginLine, type ChannelTotal,
 } from "@/lib/actions/site-finance-actions";
+import { getSitePaymentChannels } from "@/lib/actions/payment-channel-actions";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { paymentMethodLabel } from "@/lib/coworking/payment-methods";
+import { paymentChannelText } from "@/lib/coworking/payment-channels";
 import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
 import { SaleControls } from "../front-office/SaleForms";
@@ -45,13 +47,13 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
     getSiteDashboard(id), listMemberships(id), listUnpaidBookings(id), listSiteSales(id, { status: "unpaid", limit: 200 }),
   ]);
   const folios = await listFolios(id);
-  // This month so far (Jakarta): money in by method; margin for site.revenue.
+  // This month so far (Jakarta): money in by channel; margin for site.revenue.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
   const monthStart = `${today.slice(0, 8)}01`;
   const seeMargin = hasSitePermission(access.perms, "site.revenue");
-  const [methods, byMethod, margin] = await Promise.all([
-    getSitePaymentMethods(id),
-    paymentsByMethod(id, monthStart, today),
+  const [channels, byChannel, margin] = await Promise.all([
+    getSitePaymentChannels(id),
+    paymentsByChannel(id, monthStart, today),
     seeMargin ? marginSummary(id, monthStart, today) : Promise.resolve(null as MarginLine[] | null),
   ]);
   const folioOwed = folios.reduce((n, f) => n + f.owed, 0);
@@ -243,7 +245,7 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="tabular-nums font-semibold text-ink whitespace-nowrap">{rupiah(x.total)}</span>
-                    <SaleControls saleId={x.id} canSettle canVoid methods={methods} />
+                    <SaleControls saleId={x.id} canSettle canVoid channels={channels} />
                   </div>
                 </li>
               ))}
@@ -252,8 +254,8 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
           <Foot>Tandai lunas setelah uangnya diterima: kas dan pendapatan penjualan masuk buku besar sekaligus.</Foot>
         </Card>
 
-        {/* ── money in by method (20261205090000) ─────────────────────── */}
-        <MethodCard rows={byMethod} />
+        {/* ── money in by channel (20261215090000) ────────────────────── */}
+        <ChannelCard rows={byChannel} />
 
         {/* ── margin: site.revenue only (§20.7) ───────────────────────── */}
         {margin && <MarginCard rows={margin} />}
@@ -262,18 +264,23 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
   );
 }
 
-function MethodCard({ rows }: { rows: MethodTotal[] }) {
+function ChannelCard({ rows }: { rows: ChannelTotal[] }) {
   const total = rows.reduce((n, r) => n + r.amount, 0);
   return (
-    <Card title="Uang masuk bulan ini per metode bayar" id="metode-bayar">
+    <Card title="Uang masuk bulan ini per kanal pembayaran" id="kanal-pembayaran">
       {rows.length === 0 ? (
         <Empty>Belum ada uang masuk bulan ini.</Empty>
       ) : (
         <table className="w-full text-sm">
           <tbody>
             {rows.map((r) => (
-              <tr key={r.method} className="border-b border-line last:border-0" data-method={r.method}>
-                <td className="px-5 py-3 text-ink">{paymentMethodLabel(r.method)}</td>
+              <tr key={r.channelId ?? `method-${r.method}`} className="border-b border-line last:border-0"
+                data-channel={r.label ?? ""} data-method={r.method}>
+                <td className="px-5 py-3 text-ink">
+                  {paymentChannelText(r.label, r.method)}
+                  {r.label && <span className="text-xs text-ink-3"> · {paymentMethodLabel(r.method)}</span>}
+                  {!r.channelId && r.method !== "unrecorded" && <span className="text-xs text-ink-3"> · sebelum kanal</span>}
+                </td>
                 <td className="px-5 py-3 text-ink-3 text-right">{r.payments} transaksi</td>
                 <td className="px-5 py-3 text-right tabular-nums font-semibold text-ink whitespace-nowrap">{rupiah(r.amount)}</td>
               </tr>
@@ -285,7 +292,7 @@ function MethodCard({ rows }: { rows: MethodTotal[] }) {
           </tbody>
         </table>
       )}
-      <Foot>Pembayaran booking, folio, penjualan lepas dan membership, menurut tanggal bayar. Semua metode tetap masuk akun kas di buku besar; pembagian ini untuk mencocokkan laci kasir, rekening, dan settlement QRIS/kartu.</Foot>
+      <Foot>Pembayaran booking, folio, penjualan lepas dan membership, menurut tanggal bayar. Semua kanal tetap masuk akun kas di buku besar; pembagian ini untuk mencocokkan tiap laci kasir, rekening, dan settlement QRIS/kartu. Kanal diatur di Back office → Kanal Pembayaran.</Foot>
     </Card>
   );
 }

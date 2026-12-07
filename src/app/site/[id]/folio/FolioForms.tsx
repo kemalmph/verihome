@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { recordFolioPayment, setCreditLimit, adjustFolioCharge } from "@/lib/actions/folio-actions";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
-import { PaymentMethodSelect } from "@/components/forms/PaymentMethodSelect";
+import { PaymentChannelSelect } from "@/components/forms/PaymentChannelSelect";
+import type { PaymentChannelOption } from "@/lib/coworking/payment-channels";
 
 /** Money received on a folio. The server allocates it to the oldest charges. */
-export function FolioPaymentForm({ siteId, kind, id, owed, methods = [] }: {
+export function FolioPaymentForm({ siteId, kind, id, owed, channels = [] }: {
   siteId: string; kind: "member" | "group"; id: string; owed: number;
-  /** The site's payment methods. */
-  methods?: string[];
+  /** The site's active payment channels. */
+  channels?: PaymentChannelOption[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -44,12 +45,12 @@ export function FolioPaymentForm({ siteId, kind, id, owed, methods = [] }: {
         <input name="paid_on" type="date" className={flow.field} />
       </label>
       <label className="block">
-        <span className={flow.label}>Metode bayar</span>
-        <PaymentMethodSelect methods={methods} label={null} />
+        <span className={flow.label}>Kanal pembayaran</span>
+        <PaymentChannelSelect channels={channels} label={null} />
       </label>
       <label className="block">
         <span className={flow.label}>Catatan</span>
-        <input name="notes" className={flow.field} placeholder="Rekening BCA, dll." />
+        <input name="notes" className={flow.field} placeholder="mis. no. referensi" />
       </label>
       <button type="submit" disabled={busy || owed <= 0} className={`${pill.primarySm} h-12`}>
         {busy ? "Menyimpan…" : "Catat pembayaran"}

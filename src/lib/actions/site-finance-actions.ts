@@ -73,21 +73,29 @@ export async function listUnpaidBookings(siteId: string): Promise<UnpaidBooking[
 }
 
 /**
- * Money received at the site between two Jakarta dates, by payment method
- * (20261205090000) — for reconciling the cash drawer, the bank account and
- * the QRIS / card settlements. site.billing. "unrecorded" is money taken
- * before methods were recorded.
+ * Money received at the site between two Jakarta dates, by payment channel
+ * (20261215090000) — for reconciling each cash drawer, bank account and
+ * QRIS / card settlement. site.billing. A payment without a channel (taken
+ * before methods were recorded) has a null channel and method "unrecorded".
  */
-export interface MethodTotal { method: string; payments: number; amount: number }
+export interface ChannelTotal {
+  channelId: string | null;
+  label: string | null;
+  method: string;
+  payments: number;
+  amount: number;
+}
 
-export async function paymentsByMethod(siteId: string, from: string, to: string): Promise<MethodTotal[]> {
+export async function paymentsByChannel(siteId: string, from: string, to: string): Promise<ChannelTotal[]> {
   await requireSiteAccess(siteId, "site.billing");
-  const { data } = await createAdminClient().rpc("site_payments_by_method", {
+  const { data } = await createAdminClient().rpc("site_payments_by_channel", {
     p_site_id: siteId, p_from: from, p_to: to,
   });
-  return ((data ?? []) as { payment_method: string; payments: number; amount: number }[]).map((r) => ({
-    method: r.payment_method, payments: Number(r.payments), amount: Number(r.amount),
-  }));
+  return ((data ?? []) as { channel_id: string | null; label: string | null; payment_method: string; payments: number; amount: number }[])
+    .map((r) => ({
+      channelId: r.channel_id, label: r.label, method: r.payment_method,
+      payments: Number(r.payments), amount: Number(r.amount),
+    }));
 }
 
 /**
@@ -170,11 +178,4 @@ export async function marginSummary(siteId: string, from: string, to: string): P
     { kind: "sales", ...s },
     { kind: "memberships", ...m },
   ];
-}
-
-/** The payment methods a site accepts (20261205090000). site.view. */
-export async function getSitePaymentMethods(siteId: string): Promise<string[]> {
-  await requireSiteAccess(siteId, "site.view");
-  const { data } = await createAdminClient().from("sites").select("payment_methods").eq("id", siteId).maybeSingle();
-  return ((data?.payment_methods ?? []) as string[]);
 }

@@ -3,6 +3,9 @@
  * the *_method_check constraints on every payment table — change both
  * together. Every method still debits `cash` in the ledger; the method is
  * what the money came in as, for reconciliation, not a separate account.
+ *
+ * Staff no longer pick a method: they pick a payment channel
+ * (payment-channels.ts, 20261215090000), and the channel's method is copied.
  */
 export const PAYMENT_METHODS = [
   { value: "cash",     label: "Tunai" },
@@ -23,11 +26,4 @@ export function paymentMethodLabel(v: string | null | undefined): string {
 
 export function isPaymentMethod(v: unknown): v is PaymentMethod {
   return typeof v === "string" && (ALL_PAYMENT_METHODS as string[]).includes(v);
-}
-
-/** The readable message for the database's refusal. */
-export function explainPaymentMethodError(message: string): string | null {
-  return /payment_method_not_accepted/.test(message)
-    ? "Metode bayar ini tidak diterima di site ini. Pilih metode lain, atau aktifkan di pengaturan site."
-    : null;
 }

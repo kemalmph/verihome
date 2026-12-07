@@ -13,6 +13,8 @@ import { MEMBERSHIP_STATUS_LABEL } from "@/lib/coworking/taxonomy";
 import { EditMemberForm, MembershipControls, NewMembershipForm, StatusChip } from "../MemberForms";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
+import { getSitePaymentChannels } from "@/lib/actions/payment-channel-actions";
+import type { PaymentChannelOption } from "@/lib/coworking/payment-channels";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +34,9 @@ export default async function SiteMemberPage({ params, searchParams }: {
   const can = (p: SitePermission) => hasSitePermission(access.perms, p);
 
   const { data: site } = await createAdminClient()
-    .from("sites").select("id, name, slug, payment_methods").eq("id", access.siteId).maybeSingle();
+    .from("sites").select("id, name, slug").eq("id", access.siteId).maybeSingle();
   if (!site) notFound();
+  const channels = can("site.billing") ? await getSitePaymentChannels(site.id) : [];
 
   // Looked up within this site: another site's member is a 404 here.
   const member = await getSiteMember(site.id, memberId);
@@ -133,7 +136,7 @@ export default async function SiteMemberPage({ params, searchParams }: {
                   {memberships.map((m) => (
                     <Row key={m.id} m={m} siteId={site.id}
                       canStatus={can("site.members")} canPayment={can("site.billing")}
-                      methods={(site.payment_methods ?? []) as string[]} />
+                      channels={channels} />
                   ))}
                 </tbody>
               </table>
@@ -166,8 +169,8 @@ function Th({ children, className = "" }: { children: React.ReactNode; className
   );
 }
 
-function Row({ m, siteId, canStatus, canPayment, methods }: {
-  methods: string[];
+function Row({ m, siteId, canStatus, canPayment, channels }: {
+  channels: PaymentChannelOption[];
   m: MembershipRow; siteId: string; canStatus: boolean; canPayment: boolean;
 }) {
   return (
@@ -203,7 +206,7 @@ function Row({ m, siteId, canStatus, canPayment, methods }: {
           onFolio={m.on_folio}
           canStatus={canStatus}
           canPayment={canPayment}
-          methods={methods}
+          channels={channels}
         />
       </td>
     </tr>

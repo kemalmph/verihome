@@ -6,7 +6,8 @@ import { requireRecordAccess, requireSiteAccess, siteGuard } from "@/lib/auth/si
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { explainFolioError } from "@/lib/actions/folio-actions";
 import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
-import { explainPaymentMethodError, isPaymentMethod } from "@/lib/coworking/payment-methods";
+import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
+import { looksLikeUuid } from "@/lib/coworking/resolve";
 
 /**
  * Walk-in sales (20261201230000): goods and services sold at the front
@@ -266,22 +267,22 @@ export async function listSiteSales(
  * A site run for a third party is refused until the revenue share is decided
  * (§20.7), as bookings are.
  */
-export async function settleSiteSale(saleId: string, method: string) {
+export async function settleSiteSale(saleId: string, channelId: string) {
   return siteGuard(async () => {
     const access = await requireRecordAccess("sale", saleId, "site.billing");
-    if (!isPaymentMethod(method)) return { error: "Pilih metode bayar." };
+    if (!looksLikeUuid(String(channelId ?? ""))) return { error: "Pilih kanal pembayaran." };
     const admin = createAdminClient();
     const { data: site } = await admin.from("sites").select("owner_id").eq("id", access.siteId).maybeSingle();
     if (site?.owner_id) {
       return { error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
     }
-    const { error } = await admin.rpc("settle_site_sale_payment_by", { p_method: method, p_sale_id: saleId, p_actor: access.actor.userId });
+    const { error } = await admin.rpc("settle_site_sale_payment_via", { p_channel_id: channelId, p_sale_id: saleId, p_actor: access.actor.userId });
     if (error) {
       const m = error.message;
       if (/already_paid/.test(m)) return { error: "Penjualan ini sudah lunas." };
       if (/sale_void/.test(m)) return { error: "Penjualan ini sudah dibatalkan." };
       if (/nothing_to_pay/.test(m)) return { error: "Total penjualan ini Rp0, tidak ada yang perlu dibayar." };
-      return { error: explainPaymentMethodError(m) ?? explainDiscountError(m) ?? m };
+      return { error: explainPaymentChannelError(m) ?? explainDiscountError(m) ?? m };
     }
     await refresh(access.siteId);
     return { success: true as const };

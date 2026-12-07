@@ -6,6 +6,7 @@ import { getFolioStatement, type FolioHolder } from "@/lib/actions/folio-actions
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
 import { StatementSheet } from "@/components/folio/StatementSheet";
+import { invoicePaymentChannels } from "@/lib/coworking/payment-channels-read";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { listStatementSends } from "@/lib/actions/statement-actions";
 import { statementContact } from "@/lib/coworking/folio-statements";
@@ -39,6 +40,8 @@ export default async function FolioStatementPage({ params, searchParams }: {
   const st = await getFolioStatement(access.siteId, holder, from, to).catch(() => null);
   if (!st) notFound();
   const { data: site } = await createAdminClient().from("sites").select("name, slug, address").eq("id", access.siteId).single();
+  // The same "how to pay" the member sees on the sent link.
+  const channels = await invoicePaymentChannels(access.siteId);
   const back = `/site/${site!.slug}/folio/${raw}`;
   // Sending is billing (site.billing); the desk can print, not send.
   const canSend = hasSitePermission(access.perms, "site.billing");
@@ -68,7 +71,7 @@ export default async function FolioStatementPage({ params, searchParams }: {
           email={contact.email} telegram={contact.telegram} telegramBot={!!contact.telegramId} history={history} />
       )}
 
-      <StatementSheet site={site!} st={st} holder={holder} from={from} to={to} today={today} />
+      <StatementSheet site={site!} st={st} holder={holder} from={from} to={to} today={today} channels={channels} />
     </main>
   );
 }
