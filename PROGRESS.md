@@ -2537,3 +2537,8 @@ Branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration.
   bawah dengan gradasi gelap dari bawah. Desktop tetap utuh tanpa crop.
 - Revisi owner 5: crop HP digeser ke area meja kerja (`object-[18%_center]`).
 - Revisi owner 6: hero HP dipendekkan 640 → 520px; judul 34px, jarak teks dirapatkan (desktop tidak berubah).
+- System Reference **versi 54** (owner: "update System Reference untuk rute
+  /for-operators", setelah PR #59 di-merge): §01 subbagian baru *Two front
+  doors on the public site* (`/` halaman ekosistem, `/for-operators` pitch
+  operator, anchor menu, Listings di header), §03 *Home* di menu akun
+  menyebut halaman ekosistem; tanggal masthead 7 Des.
