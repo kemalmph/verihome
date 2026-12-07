@@ -160,7 +160,8 @@ const isSafeLocation = (loc, from) =>
     await page.goto(BASE + "/dashboard", { waitUntil: "domcontentloaded" });
     check((await page.locator("aside").count()) >= 1, "signed in: /account renders its own sidebar");
     const label = await page.locator('aside nav a[href="/account"]').first().textContent().catch(() => "");
-    check(/Akun Saya|My Account/.test(label ?? ""), `sidebar names the area "Akun Saya" / "My Account" (got "${(label ?? "").trim()}")`);
+    // Phase 3 of docs/rencana-panel-member.md: the first entry is the account's home page.
+    check(/Beranda|Home/.test(label ?? ""), `sidebar names the home "Beranda" / "Home" (got "${(label ?? "").trim()}")`);
     for (const [p, want] of [["/dashboard", "/account"], ["/dashboard/bookings", "/account/bookings"], ["/dashboard/statement?months=6", "/account/statement"]]) {
       const res = await page.goto(BASE + p, { waitUntil: "domcontentloaded" });
       const u = new URL(page.url());

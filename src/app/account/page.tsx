@@ -1,161 +1,154 @@
 import Link from "next/link";
 import { AccountSidebar } from "@/components/layout/AccountSidebar";
-import { PLACEHOLDER_PROPERTIES } from "@/lib/placeholder-data";
-import { getCurrentUser } from "@/lib/supabase/get-current-user";
+import { ContractCard, EventRow, MemberChip, MembershipCard, SectionTitle, card } from "@/components/member/MemberCards";
+import { requireAccountUser } from "@/lib/auth/member-access";
+import { memberContracts, memberEvents, memberMemberships, myMemberSites } from "@/lib/member/account-read";
+import { memberSiteHref } from "@/lib/member/site-nav";
+import { guestUnitOverview } from "@/lib/guest/unit";
+import { fmtDay } from "@/lib/member/format";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getLocale } from "@/lib/i18n/server";
+import { t } from "@/lib/i18n/strings";
+import { pill } from "@/components/brand/styles";
 
 export const dynamic = "force-dynamic";
 
-export default async function AccountPage() {
-  const user = await getCurrentUser();
+/**
+ * /account: the person's home in the ecosystem (docs/rencana-panel-member.md
+ * "Beranda"). Everything here is theirs and nobody else's: one card per site
+ * they belong to — a room or office contract, or a membership with this
+ * month's quota — a marketplace stay, and upcoming events from every site,
+ * each labelled with its site. Bills per site arrive in phase 4, never summed
+ * into one total: every site is a different payee.
+ *
+ * Someone with no place sees an honest empty page with the directory — the
+ * placeholder figures and the made-up consultation that stood here are gone.
+ */
+export default async function AccountHome() {
+  const me = await requireAccountUser("/account");
+  const lang = await getLocale();
+  const admin = createAdminClient();
 
-  const savedCount = 2;
-  const appointmentsCount = 1;
-  const activeServicesCount = 1;
-  const savedPreviews = PLACEHOLDER_PROPERTIES.slice(0, 2);
+  const [{ data: u }, sites, stay] = await Promise.all([
+    admin.from("users").select("name, nickname, photo_key").eq("id", me.id).maybeSingle(),
+    myMemberSites(me.id),
+    guestUnitOverview().catch(() => null),
+  ]);
+  const activeSites = sites.filter((s) => s.memberStatus === "active");
+  const [contracts, memberships, events] = await Promise.all([
+    memberContracts(me.id, activeSites.map((s) => s.id)),
+    memberMemberships(me.id, activeSites.map((s) => ({ siteId: s.id, memberId: s.memberId }))),
+    memberEvents(activeSites.map((s) => s.id)),
+  ]);
 
-  const firstName = user.name.split(" ")[0];
+  const name = (u?.name as string | null) ?? me.email?.split("@")[0] ?? "";
+  const greetName = (u?.nickname as string | null) || name.split(" ")[0];
+  const siteName = new Map(sites.map((s) => [s.id, s.name]));
+  const marketStay = stay?.current ?? stay?.next ?? null;
+  const nothing = sites.length === 0 && !marketStay && !stay?.tenancy;
 
   return (
     <div className="flex min-h-screen bg-canvas">
-      <AccountSidebar
-        activeHref="/account"
-        userName={user.name}
-        isActiveClient={user.is_active_client}
-      />
-
-      <main className="flex-1 min-w-0 ml-0 md:ml-(--dash-sidebar-w) md:transition-[margin] p-6 md:p-16 pt-20 md:pt-16 max-w-[1400px]">
-        <header className="mb-10">
-          <h2 className="text-3xl font-bold text-ink mb-1">
-            Welcome back, {firstName}
-          </h2>
-          <p className="text-ink-2 flex items-center gap-2">
-            <span className="material-symbols-outlined text-brand-ink text-base">info</span>
-            You have 1 upcoming consultation and 2 unread messages.
-          </p>
+      <AccountSidebar userName={greetName || name} />
+      <main className="flex-1 min-w-0 ml-0 md:ml-(--dash-sidebar-w) md:transition-[margin] p-4 sm:p-6 md:p-12 pt-20 md:pt-12 max-w-6xl" data-account-home>
+        <header className="flex items-center gap-4 mb-10">
+          {u?.photo_key ? (
+            // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+            <img src="/api/account/photo" alt="" className="w-16 h-16 rounded-full object-cover border-4 border-white shadow-card" />
+          ) : (
+            <span aria-hidden className="w-16 h-16 rounded-full bg-brand text-white text-2xl font-extrabold flex items-center justify-center shadow-brand">
+              {(greetName || "?").charAt(0).toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-[32px] md:text-[44px] leading-[1.05] font-extrabold tracking-[-0.045em] text-ink truncate">
+              {t("account.home.hello", lang)}, {greetName}
+            </h1>
+            <p className="text-base text-ink-3">{t("account.home.subtitle", lang)}</p>
+          </div>
         </header>
 
-        {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          {[
-            { icon: "favorite", label: "Saved Listings", value: savedCount, color: "text-ink" },
-            { icon: "calendar_month", label: "Appointments", value: appointmentsCount, color: "text-brand-ink" },
-            { icon: "assignment", label: "Active Services", value: activeServicesCount, color: "text-[#4a5753]" },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="bg-white border border-line p-6 rounded-2xl shadow-card flex items-center gap-4"
-            >
-              <div className="bg-[#f0eded] p-3 rounded-full">
-                <span className={`material-symbols-outlined ${stat.color}`}>{stat.icon}</span>
-              </div>
-              <div>
-                <p className="text-xs font-bold text-ink-2 uppercase tracking-wider">{stat.label}</p>
-                <p className="text-2xl font-semibold text-ink">{stat.value}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Upcoming Appointment */}
-            <section className="bg-white border-2 border-brand/20 rounded-lg p-8 shadow-sm">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="material-symbols-outlined text-brand-ink">videocam</span>
-                <h3 className="text-xl font-semibold text-ink">
-                  Consultation — Tomorrow, 2:00 PM
-                </h3>
-              </div>
-              <div className="space-y-4 mb-6">
-                <div className="flex items-start gap-3">
-                  <span className="material-symbols-outlined text-ink-3">apartment</span>
-                  <div>
-                    <p className="text-xs text-ink-2">Property Focus</p>
-                    <p className="font-semibold text-ink">Modern 2BR Apartment, Senayan</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  {[
-                    { icon: "person_outline", label: "Advisor", value: "Budi Santoso" },
-                    { icon: "inventory_2", label: "Package", value: "Premium (60 min)" },
-                  ].map((item) => (
-                    <div key={item.label} className="flex items-start gap-3">
-                      <span className="material-symbols-outlined text-ink-3">{item.icon}</span>
-                      <div>
-                        <p className="text-xs text-ink-2">{item.label}</p>
-                        <p className="font-semibold text-ink text-sm">{item.value}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-3 pt-4 border-t border-line-strong/30">
-                <button className="bg-brand text-white px-6 py-3 rounded-md font-medium flex items-center gap-2 hover:opacity-90">
-                  <span className="material-symbols-outlined text-lg">video_call</span>
-                  Join Google Meet
-                </button>
-                <button className="border border-ink-3 text-ink px-6 py-3 rounded-md font-medium hover:bg-canvas">
-                  Reschedule
-                </button>
-              </div>
-            </section>
-
-            {/* Active Services */}
-            <section className="bg-white border border-line rounded-2xl p-6 shadow-card">
-              <h3 className="text-xl font-semibold text-ink mb-6">Active Client Services</h3>
-              <div className="flex items-center justify-between p-4 bg-canvas rounded-lg mb-4">
-                <div className="flex items-center gap-4">
-                  <div className="bg-white p-2 rounded-md shadow-sm">
-                    <span className="material-symbols-outlined text-brand-ink">translate</span>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-ink">English Lease Translation</p>
-                    <p className="text-xs text-ink-2">Draft review for Senayan Apartment</p>
-                  </div>
-                </div>
-                <span className="bg-yellow-100 text-yellow-800 text-xs font-bold px-3 py-1 rounded-full">
-                  In Progress
-                </span>
-              </div>
-            </section>
-          </div>
-
-          {/* Right */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Saved Listings */}
-            <section className="bg-white border border-line rounded-2xl shadow-card">
-              <div className="p-6 border-b border-line-strong">
-                <h3 className="text-xl font-semibold text-ink">Saved Listings</h3>
-              </div>
-              <div className="p-6 space-y-5">
-                {savedPreviews.map((p) => {
-                  const price = new Intl.NumberFormat("id-ID").format(p.price_per_month);
-                  return (
-                    <div key={p.id} className="flex gap-4 group cursor-pointer">
-                      <div className="w-24 h-20 rounded-md bg-line flex-shrink-0 flex items-center justify-center">
-                        <span className="material-symbols-outlined text-ink-3 text-xl">apartment</span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-ink truncate text-sm">{p.title}</p>
-                        <p className="text-xs text-ink-2 mb-2">{p.area}, {p.district}</p>
-                        <div className="flex justify-between items-end">
-                          <p className="text-sm font-bold text-brand-ink">IDR {price}<span className="text-xs font-normal text-ink-3">/mo</span></p>
-                          <span className="material-symbols-outlined text-lg text-red-500" style={{ fontVariationSettings: "'FILL' 1" }}>favorite</span>
+        {nothing ? (
+          <section className={`${card} p-8 max-w-2xl`} data-account-empty>
+            <span aria-hidden className="material-symbols-outlined text-4xl text-brand">travel_explore</span>
+            <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mt-2">{t("account.home.noPlaces", lang)}</h2>
+            <p className="text-sm text-ink-2 mt-2 leading-[1.65]">{t("account.home.noPlacesBody", lang)}</p>
+            <Link href="/search-site" className={`${pill.primary} mt-5`}>{t("account.home.explore", lang)}</Link>
+          </section>
+        ) : (
+          <div className="grid gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7 space-y-8">
+              {sites.length > 0 && (
+                <section>
+                  <SectionTitle>{t("account.home.places", lang)}</SectionTitle>
+                  <div className="space-y-4">
+                    {sites.map((s) => {
+                      const sc = contracts.filter((c) => c.siteId === s.id);
+                      const sm = memberships.filter((m) => m.siteId === s.id);
+                      return (
+                        <div key={s.id} className="space-y-3" data-account-site-card={s.id}>
+                          <Link href={memberSiteHref(s.id, "")}
+                            className={`${card} p-4 flex items-center gap-4 hover:-translate-y-0.5 hover:shadow-lift transition`}>
+                            {s.logo ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
+                              <img src={`/api/account/site/${s.id}/photo?brand=logo&v=${s.logo}`} alt=""
+                                className="w-12 h-12 rounded-full object-contain bg-white border border-line p-1" />
+                            ) : (
+                              <span aria-hidden className="w-12 h-12 rounded-full bg-brand text-white font-extrabold flex items-center justify-center">
+                                {s.name.charAt(0).toUpperCase()}
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-ink truncate">{s.name}</p>
+                              <p className="text-sm text-ink-3">{t("member.since", lang)} {fmtDay(s.joinedOn, lang)}</p>
+                            </div>
+                            {s.memberStatus === "inactive"
+                              ? <MemberChip tone="muted">{t("member.status.inactive", lang)}</MemberChip>
+                              : <span className="text-sm font-semibold text-brand-ink whitespace-nowrap">{t("account.home.open", lang)} →</span>}
+                          </Link>
+                          {sc.map((c) => <ContractCard key={c.code} c={c} lang={lang} siteName={s.name} />)}
+                          {sm.map((m) => <MembershipCard key={m.code} m={m} lang={lang} siteName={s.name} />)}
                         </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="p-4 bg-canvas text-center rounded-b-lg">
-                <Link href="/account/saved" className="text-brand-ink text-sm font-bold hover:underline">
-                  View All Saved Listings
-                </Link>
-              </div>
-            </section>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {(marketStay || stay?.tenancy) && (
+                <section data-account-marketplace>
+                  <SectionTitle href="/account/unit" linkLabel={t("account.home.seeUnit", lang)}>{t("account.home.marketplace", lang)}</SectionTitle>
+                  <Link href={marketStay ? `/account/unit/${marketStay.id}` : "/account/unit"}
+                    className={`${card} p-5 block hover:-translate-y-0.5 hover:shadow-lift transition`}>
+                    <p className="text-lg font-extrabold tracking-[-0.03em] text-ink">{marketStay?.propertyName ?? stay?.tenancy?.propertyName}</p>
+                    {(marketStay?.propertyArea ?? stay?.tenancy?.propertyArea) && (
+                      <p className="text-sm text-ink-3">{marketStay?.propertyArea ?? stay?.tenancy?.propertyArea}</p>
+                    )}
+                    {marketStay && (
+                      <p className="text-sm text-ink-2 mt-2">{fmtDay(marketStay.checkIn, lang)} – {fmtDay(marketStay.checkOut, lang)}</p>
+                    )}
+                  </Link>
+                </section>
+              )}
+            </div>
+
+            <div className="lg:col-span-5">
+              <section data-account-events>
+                <SectionTitle>{t("account.home.events", lang)}</SectionTitle>
+                {events.upcoming.length ? (
+                  <div className="space-y-3">
+                    {events.upcoming.slice(0, 8).map((e) => (
+                      <EventRow key={e.id} e={e} lang={lang} siteName={siteName.get(e.site_id)}
+                        href={memberSiteHref(e.site_id, `event/${e.id}`)} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-ink-3">{t("account.home.noEvents", lang)}</p>
+                )}
+              </section>
+            </div>
           </div>
-        </div>
+        )}
       </main>
     </div>
   );

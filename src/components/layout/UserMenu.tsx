@@ -26,8 +26,7 @@ interface UserMenuProps {
 
 const ACCOUNT_LINKS: { href: string; icon: string; label: StringKey }[] = [
   { href: "/account", icon: "dashboard", label: "nav.account" },
-  { href: "/account/saved", icon: "favorite", label: "nav.saved" },
-  { href: "/account/appointments", icon: "calendar_today", label: "nav.appointments" },
+  { href: "/account/profil", icon: "person", label: "account.nav.profile" },
 ];
 
 /**
