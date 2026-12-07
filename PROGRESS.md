@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (rencana pembayaran member ke site — kanal Cosystem Pay otomatis + kanal manual; hanya dokumen `docs/rencana-pembayaran-site.md`, tanpa kode/migration, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (rencana pembayaran site)") · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -57,6 +57,24 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 7 Des 2026 (rencana pembayaran site, permintaan owner)
+
+Branch `claude/eager-pasteur-unau57`. Belum ada PR, kode, atau migration.
+
+- Owner: rencanakan pembayaran dari member ke site; site owner bisa mengatur
+  beberapa sistem pembayaran — Cosystem Pay (otomatis tercatat) dan sistem
+  lain yang dicatat manual.
+- Rencana di **`docs/rencana-pembayaran-site.md`**: konsep *kanal* (ke mana
+  uang masuk, siapa yang mencatat) di atas *metode* yang sudah ada;
+  tabel `site_payment_channels`, `site_payment_intents`,
+  `site_payment_claims`; kolom `payment_channel_id`; akun `gateway_clearing`;
+  lima fase (kanal manual → bukti bayar member → Cosystem Pay untuk folio
+  site sendiri → booking/membership → site pihak ketiga).
+- Fase 1–2 bisa langsung dikerjakan. Fase 3 menunggu **lima keputusan owner**
+  (pemegang dana / sub-account, gateway, biaya, instrumen, bayar sebagian).
+  Fase 5 tetap terblokir §20.7 (bagi hasil site pihak ketiga).
+- System Reference tidak diubah. Bila dikerjakan: §2, §13, §20.7, §21.
 
 ### Sesi 6 Des 2026 (lanjutan 17, permintaan owner) — `/tempat` jadi `/search-site` — **PR #55**
 
