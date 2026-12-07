@@ -93,6 +93,11 @@ Branch `claude/festive-knuth-mh32z4`. Belum ada PR, kode, atau migration.
   tujuh keputusan sisa. Catatan keamanan: persetujuan formulir tetap hanya
   mengisi field kosong (formulir publik bisa memakai email orang lain); staf
   hanya boleh mengedit profil akun yang belum pernah login.
+- Owner: "ikut semua usulmu" — ketujuh keputusan sisa diambil sesuai usulan
+  (URL id, member nonaktif hanya Tagihan+Membership, kontrak berakhir tidak
+  menonaktifkan otomatis, folio team hanya staf, fitur mati disembunyikan,
+  event `members`+`public`, staf edit profil hanya sebelum akun pernah login).
+  **Berikutnya: fase 1** (profil member jadi data akun — migration).
 - System Reference tidak diubah. Bila dikerjakan: §21 dan aturan akses.
 
 ### Sesi 7 Des 2026 (kanal pembayaran manual, permintaan owner) — PR #62

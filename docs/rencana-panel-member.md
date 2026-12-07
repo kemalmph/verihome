@@ -1,6 +1,6 @@
 # Rencana: akun Cosystem & panel member site
 
-Status (7 Des 2026): **rencana, belum ada kode atau migration.**
+Status (7 Des 2026): **rencana final, semua keputusan owner sudah ada; belum ada kode atau migration.**
 
 Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
 
@@ -13,8 +13,9 @@ Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
   itu tidak punya pengelola site.
 - **D. Booking dan bayar online** disiapkan tempatnya tapi **dimatikan dulu**.
 
-Butir yang masih terbuka ada di "Keputusan owner (sisa)"; semuanya punya
-usulan bawaan.
+Butir lain di "Keputusan owner (sisa)" juga sudah diputuskan: owner
+mengikuti semua usulan (7 Des 2026, "ikut semua usulmu"). Rencana siap
+dikerjakan mulai fase 1.
 
 ## Tujuan
 
@@ -204,7 +205,7 @@ baris `site_members` aktif di site itu.
   berjalan.
 - **Saat kontrak berakhir:** tidak ada yang otomatis; status tetap urusan
   operator, seperti aturan `site_members` sekarang ("status is the operator's,
-  not a date"). Lihat Keputusan sisa #3.
+  not a date") — Keputusan sisa #3.
 
 ## D. Fitur yang dimatikan: booking & bayar online
 
@@ -261,25 +262,19 @@ baris `site_members` aktif di site itu.
 Fase 1 dulu karena mengubah tempat data; halaman yang dibangun sesudahnya
 langsung membaca dari `users`.
 
-## Keputusan owner (sisa)
+## Keputusan owner (sisa) — diputuskan 7 Des 2026: semua usulan
 
-Usulan bawaan dicetak tebal.
-
-1. **URL site** pakai id (`/account/site/[id]`, **usulan**) atau slug (lebih
-   enak dibaca, tapi slug bisa berubah)?
-2. **Member `inactive`**: **subhalaman site tetap bisa dibuka untuk Tagihan
-   dan Membership saja** (supaya bisa melunasi sisa tagihan), tanpa event —
-   atau hilang sama sekali?
+1. **URL site pakai id**: `/account/site/[id]`.
+2. **Member `inactive`**: subhalaman site tetap bisa dibuka, **hanya Tagihan
+   dan Membership** (untuk melunasi sisa tagihan); tanpa event dan dashboard.
 3. **Kontrak hunian berakhir**: keanggotaan **tetap aktif sampai staf
-   menonaktifkan** (usulan, sesuai aturan sekarang), atau otomatis `inactive`
-   saat kontrak selesai dan tidak ada kontrak/membership lain?
-4. **Folio team**: **member hanya melihat folio pribadinya** — atau anggota
-   team juga melihat tagihan team?
-5. **Booking & bayar online selama mati**: **disembunyikan total** atau tombol
-   abu-abu "Segera hadir"?
-6. **Event**: tampilkan `public` juga (**usulan: ya**)? RSVP nanti?
-7. **Staf mengedit profil member**: aturan "**hanya selama akun belum pernah
-   login**" (usulan) — atau staf tetap boleh mengoreksi kapan saja?
+   menonaktifkan**; tidak ada yang otomatis.
+4. **Folio team**: member **hanya melihat folio pribadinya**; folio team
+   dilihat staf saja.
+5. **Booking & bayar online selama mati**: **disembunyikan total**.
+6. **Event**: `members` **dan `public`** ditampilkan; RSVP belum (fase nanti).
+7. **Staf mengedit profil member**: **hanya selama akun belum pernah login**;
+   sesudahnya baca-saja "diatur oleh member".
 
 ## Tes
 
