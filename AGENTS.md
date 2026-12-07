@@ -1,11 +1,7 @@
 <!-- BEGIN:nextjs-agent-rules -->
+# This is NOT the Next.js you know
 
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
 # The system reference is read-only to you
@@ -28,11 +24,3 @@ Before any UI work, read `DESIGN.md` (rules) — tokens live in the `@theme` blo
 `src/app/globals.css`. Use tokens, never hex literals in class names. The visual version
 is the Cosystem Design System artifact, https://claude.ai/artifact/52wLDrjHLDbbgfiCYg2qyN.
 When a rule changes, update the code, then `DESIGN.md`, then the artifact.
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
