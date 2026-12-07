@@ -162,7 +162,7 @@ export default async function HomePage() {
               </Link>
             </div>
             <div className="relative min-h-[240px]">
-              <Image src="/images/home/eco-hero-community.jpg" alt={t("eco.com.alt", lang)} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
+              <Image src="/images/home/eco-community-table.webp" alt={t("eco.com.alt", lang)} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
             </div>
           </div>
         </section>

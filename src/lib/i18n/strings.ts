@@ -284,7 +284,7 @@ export const STRINGS = {
   "eco.com.title":       { id: "Ruang yang hebat menyatukan orang.", en: "Great spaces bring people together." },
   "eco.com.sub":         { id: "Temukan orang-orang Anda, bertukar ide, belajar hal baru, dan jadi bagian komunitas yang membuat setiap ruang lebih bermakna.", en: "Find your people, share ideas, learn something new, and be part of communities that make every space more meaningful." },
   "eco.com.cta":         { id: "Jelajahi komunitas", en: "Explore the community" },
-  "eco.com.alt":         { id: "Orang-orang terhubung dan berkolaborasi di ruang kerja bersama yang hangat", en: "People connecting and collaborating in a welcoming shared workspace" },
+  "eco.com.alt":         { id: "Empat orang mengobrol dan tertawa di meja bundar ruang kerja bersama yang hangat", en: "Four people talking and laughing around a round table in a welcoming shared workspace" },
   "eco.op.kicker":       { id: "Untuk operator ruang", en: "For space operators" },
   "eco.op.title":        { id: "Kelola ruang Anda. Kembangkan komunitas Anda.", en: "Run your space. Grow your community." },
   "eco.op.sub":          { id: "Satukan operasional Anda di satu tempat. Kelola member, ruang, booking, event, dan pembayaran sambil menciptakan pengalaman yang lebih baik bagi komunitas Anda.", en: "Bring your operations together in one place. Manage members, spaces, bookings, events, and payments while creating better experiences for your community." },
