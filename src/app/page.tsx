@@ -71,16 +71,17 @@ export default async function HomePage() {
         {/* ── Hero: the photo whole, full width, no crop; the copy sits on it
              (owner, 7 Dec 2026). On a phone the whole photo is too short to
              carry the copy, so there it is cropped to a tall frame, focused on the
-             work tables on the left. ── */}
+             work table in the middle. Same photo as the /for-operators hero
+             (owner, 7 Dec 2026). ── */}
         <section className="relative h-[520px] md:h-auto overflow-hidden bg-panel">
           <Image
-            src="/images/home/eco-hero-people.webp"
+            src="/images/home/hero-coworking.jpg"
             alt={t("eco.hero.alt", lang)}
-            width={1671}
+            width={1672}
             height={941}
             preload
             sizes="100vw"
-            className="absolute inset-0 w-full h-full object-cover object-[18%_center] md:static md:block md:h-auto"
+            className="absolute inset-0 w-full h-full object-cover object-[45%_center] md:static md:block md:h-auto"
           />
           <div aria-hidden className="md:hidden absolute inset-0 bg-[linear-gradient(0deg,rgba(15,17,18,.85)_0%,rgba(15,17,18,.55)_50%,rgba(15,17,18,.1)_100%)]" />
           <div aria-hidden className="hidden md:block absolute inset-0 bg-[linear-gradient(90deg,rgba(17,19,19,.72)_0%,rgba(17,19,19,.5)_38%,rgba(17,19,19,0)_70%)]" />
