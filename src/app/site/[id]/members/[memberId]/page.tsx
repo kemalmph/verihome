@@ -13,6 +13,7 @@ import { MEMBERSHIP_STATUS_LABEL } from "@/lib/coworking/taxonomy";
 import { EditMemberForm, MembershipControls, NewMembershipForm, StatusChip } from "../MemberForms";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
+import { listSiteContracts } from "@/lib/actions/contract-actions";
 import { getSitePaymentChannels } from "@/lib/actions/payment-channel-actions";
 import type { PaymentChannelOption } from "@/lib/coworking/payment-channels";
 
@@ -144,6 +145,11 @@ export default async function SiteMemberPage({ params, searchParams }: {
           )}
         </section>
 
+        {can("site.reservations.view") && (
+          <MemberContracts siteSlug={site.slug} siteId={site.id} memberId={member.id} userId={member.user_id}
+            canCreate={can("site.reservations") && member.status === "active"} />
+        )}
+
         {can("site.members") && member.status === "active" && (
           <NewMembershipForm siteId={site.id} siteMemberId={member.id} plans={plans} defaultCompany={member.company_name} groupName={member.group?.name ?? null} canManualDiscount={can("site.billing")} />
         )}
@@ -229,5 +235,42 @@ function Quota({ used, total, unit }: { used: number; total: number; unit: strin
         <div className={`h-full rounded-full ${over ? "bg-red-700" : "bg-brand"}`} style={{ width: `${over ? 100 : pct}%` }} />
       </div>
     </div>
+  );
+}
+
+const tglKontrak = (ymd: string) =>
+  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${ymd}T00:00:00Z`));
+
+/** This member's contracts at this site (owner, 7 Dec 2026), and a shortcut to make one. */
+async function MemberContracts({ siteSlug, siteId, memberId, userId, canCreate }: {
+  siteSlug: string; siteId: string; memberId: string; userId: string; canCreate: boolean;
+}) {
+  const contracts = (await listSiteContracts(siteId)).filter((c) => c.user_id === userId);
+  return (
+    <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6" data-member-contracts>
+      <h2 className="px-5 py-3 bg-canvas text-sm font-semibold text-ink flex items-center justify-between gap-3">
+        Kontrak ({contracts.length})
+        {canCreate && (
+          <Link href={`/site/${siteSlug}/kontrak?baru=1&member=${memberId}#baru`} className="text-xs font-semibold text-brand-ink hover:underline">
+            Buat kontrak
+          </Link>
+        )}
+      </h2>
+      {contracts.length === 0 ? (
+        <p className="px-5 py-6 text-center text-sm text-ink-3">Belum ada kontrak sewa atas nama member ini.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {contracts.map((c) => (
+            <li key={c.id} className="px-5 py-3 text-sm flex flex-wrap justify-between gap-2">
+              <Link href={`/site/booking/${c.code}`} className="font-semibold text-brand-ink hover:underline">
+                {c.unit_name} · {c.contract_ref ?? c.code}
+              </Link>
+              <span className="text-ink-2">{tglKontrak(c.starts_on)} – {tglKontrak(c.ends_on)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

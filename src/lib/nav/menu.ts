@@ -178,6 +178,7 @@ export const SITE_PAGES: readonly {
   { path: "",              icon: "space_dashboard", label: "Dashboard",          requires: ["site.view"] },
   { path: "/front-office", icon: "point_of_sale",   label: "Front office",       requires: ["site.reservations", "site.members"] },
   { path: "/members",      icon: "card_membership", label: "Member",             requires: ["site.members.view"] },
+  { path: "/kontrak",      icon: "contract",        label: "Kontrak",            requires: ["site.reservations.view"] },
   { path: "/facilities",   icon: "meeting_room",    label: "Facilities",         requires: ["site.view"] },
   { path: "/calendar",     icon: "calendar_month",  label: "Bookings & Calendar", requires: ["site.reservations.view"] },
   { path: "/finance",      icon: "account_balance_wallet", label: "Finance",     requires: ["site.billing"] },

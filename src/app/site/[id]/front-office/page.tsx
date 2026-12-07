@@ -214,6 +214,17 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
           )}
 
           {canBook && (
+            <Counter icon="contract" title="Kontrak sewa" text="Kamar, ruang kantor, atau meja tetap per bulan — dengan termin pembayaran.">
+              <div className="flex flex-wrap gap-2" data-front-office-contract>
+                <Link href={`/site/${site.slug}/kontrak?baru=1#baru`} className={pill.primarySm}>Buat kontrak</Link>
+                <Link href={`/site/${site.slug}/kontrak`} className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-canvas">
+                  Lihat semua kontrak
+                </Link>
+              </div>
+            </Counter>
+          )}
+
+          {canBook && (
             <Counter icon="shopping_bag" title="Barang & jasa"
               text="Penjualan lepas — tanpa booking — ke pembeli umum atau member. Pembayarannya dicatat bagian keuangan.">
               <NewSaleForm

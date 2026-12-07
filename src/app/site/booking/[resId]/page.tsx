@@ -16,6 +16,8 @@ import { BookingItems, UtilitiesToggle } from "./BookingItems";
 import { BookingDocuments } from "./BookingDocuments";
 import { resolveReservationId } from "@/lib/coworking/resolve";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { contractFormOptions } from "@/lib/actions/contract-actions";
+import { LinkAccountForm } from "../../[id]/kontrak/ContractForms";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +62,9 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   // lease). The money reads differently: a total and a rate per hour or day,
   // not a contract value and a monthly rate.
   const short = r.letting_mode === "hourly" || r.letting_mode === "daily";
+  // A contract without an account (the register's): offer to link one.
+  const linkOptions = !short && !r.account && can("site.reservations") ? await contractFormOptions(r.site_id) : null;
+  const backHref = short ? `/site/${r.site_slug}/calendar` : `/site/${r.site_slug}/kontrak`;
   // Same rules the server applies in cancelSiteReservation; this only decides
   // whether to offer the button.
   const active = r.status === "pending" || r.status === "confirmed";
@@ -79,14 +84,14 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="flex min-h-screen bg-canvas">
-      <AppSidebar activeHref={`/site/${r.site_slug}/calendar`} />
+      <AppSidebar activeHref={backHref} />
       <main className="flex-1 min-w-0 ml-0 md:ml-(--sidebar-w) md:transition-[margin] p-6 md:p-12 pt-20 md:pt-12 max-w-[1100px]">
         <nav className="text-sm text-ink-3 mb-4">
           <Link href="/site" className="hover:underline">Site</Link>
           <span className="mx-2">/</span>
           <Link href={`/site/${r.site_slug}`} className="hover:underline">{r.site_name}</Link>
           <span className="mx-2">/</span>
-          <Link href={`/site/${r.site_slug}/calendar`} className="hover:underline">Kalender</Link>
+          <Link href={backHref} className="hover:underline">{short ? "Kalender" : "Kontrak"}</Link>
           <span className="mx-2">/</span>
           <span className="text-ink-2">{r.reservation_code}</span>
         </nav>
@@ -104,6 +109,23 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             {r.event_title && ` · untuk event: ${r.event_title}`}
             {r.membership_holder && ` · kuota member: ${r.membership_holder}`}
           </p>
+          {!short && (
+            <div className="mt-2 text-sm" data-contract-account>
+              {r.account ? (
+                <span className="text-success-ink">
+                  Akun penyewa: {r.account.name ?? r.account.email}{r.account.name && r.account.email ? ` (${r.account.email})` : ""}
+                </span>
+              ) : (
+                <>
+                  <span className="text-amber-800 mr-2">Belum tertaut ke akun Cosystem.</span>
+                  {linkOptions && (
+                    <LinkAccountForm reservationId={r.id} siteSlug={r.site_slug}
+                      members={linkOptions.members} canCreateAccount={linkOptions.canCreateAccount} />
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {/* The site's house rules as a contract annex, with the tenant and signature lines (owner, 6 Dec 2026). */}
           <Link href={`/site/${r.site_slug}/peraturan?reservasi=${r.id}`} data-rules-annex-link
             className="mt-2 inline-flex items-center gap-1 text-sm text-brand-ink hover:underline">

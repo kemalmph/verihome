@@ -53,6 +53,8 @@ export interface ReservationDetail {
   unit_name: string;
   unit_type: string;
   who: string;
+  /** The Cosystem account holding it, when there is one (a register contract may name its tenant only). */
+  account: { name: string | null; email: string | null } | null;
   contract_ref: string | null;
   /** How the unit was let when this was booked (snapshot on the row). */
   letting_mode: string;
@@ -123,7 +125,8 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
       site_bundles(name),
       lettable_units!inner(name, unit_type, site_id, price, sites!inner(id, name, slug)),
       events(title),
-      memberships(member_name)
+      memberships(member_name),
+      users(name, email)
     `)
     .eq("id", reservationId)
     .maybeSingle();
@@ -236,7 +239,10 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     site_name: site.name,
     unit_name: unit.name,
     unit_type: unit.unit_type,
-    who: r.tenant_name ?? (r.user_id ? "Akun terdaftar" : "—"),
+    who: r.tenant_name ?? first<{ name: string | null }>(r.users)?.name ?? (r.user_id ? "Akun terdaftar" : "—"),
+    account: r.user_id
+      ? { name: first<{ name: string | null }>(r.users)?.name ?? null, email: first<{ email: string | null }>(r.users)?.email ?? null }
+      : null,
     contract_ref: r.contract_ref,
     letting_mode: r.letting_mode,
     seats: Number(r.seats ?? 1),
