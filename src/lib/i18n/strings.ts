@@ -277,7 +277,7 @@ export const STRINGS = {
   "eco.cat.live.a":      { id: "Taman dalam co-living dengan koridor kamar, bangku, dan area makan bersama", en: "Co-living courtyard with room corridors, benches and a shared dining area" },
   "eco.cat.res.a":       { id: "Ruang tamu apartemen terkelola dengan balkon", en: "Managed apartment living room with a balcony" },
   "eco.list.kicker":     { id: "Jelajahi ruang",   en: "Explore spaces" },
-  "eco.list.title":      { id: "Temukan tempat untuk bekerja, berkarya, dan terhubung.", en: "Find a place to work, create, and connect." },
+  "eco.list.title":      { id: "Temukan tempat untuk bekerja, tinggal, dan terhubung.", en: "Find a place to work, live, and connect." },
   "eco.list.sub":        { id: "Ruang yang dikelola dengan baik, dirancang untuk produktivitas, kreativitas, dan komunitas.", en: "Discover thoughtfully managed spaces designed for productivity, creativity, and community." },
   "eco.list.more":       { id: "Jelajahi listing", en: "Explore listings" },
   "eco.com.kicker":      { id: "Lebih dari sekadar tempat", en: "More than a place" },
