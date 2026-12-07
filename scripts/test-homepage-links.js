@@ -18,7 +18,7 @@
 const { chromium } = require("playwright");
 
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3000";
-const PAGES = ["/", "/contact", "/listings", "/terms", "/privacy"];
+const PAGES = ["/", "/for-operators", "/contact", "/listings", "/terms", "/privacy"];
 
 const pass = [];
 const fail = [];
@@ -64,9 +64,12 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
   // ── anchors in the nav must point at ids that exist ───────────────────────
   //
+  // Since 7 Dec 2026 the Product/Solutions anchors live on /for-operators,
+  // the old homepage; the homepage itself is the ecosystem page.
+  //
   // The previous menu linked #how-it-works and #neighborhoods; neither id was
   // on the page, so both scrolled nowhere and looked like a dead button.
-  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/for-operators`, { waitUntil: "domcontentloaded" });
 
   // Some of these anchors live inside the "Produk" dropdown and are not in
   // the DOM until it opens. Collecting without opening it would silently
@@ -81,11 +84,11 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
   // is on screen, and an unqualified locator matches both and fails strict
   // mode.
   await page
-    .locator('a[href="/#platform"]:visible')
+    .locator('a[href="/for-operators#platform"]:visible')
     .first()
     .waitFor({ state: "visible", timeout: 5000 });
 
-  const anchors = await page.locator('a[href^="/#"], a[href^="#"]').evaluateAll((as) =>
+  const anchors = await page.locator('a[href^="/for-operators#"], a[href^="#"]').evaluateAll((as) =>
     [...new Set(as.map((a) => a.getAttribute("href").split("#")[1]).filter(Boolean))],
   );
   check(anchors.length > 0, `menemukan ${anchors.length} anchor di halaman depan`);
@@ -96,8 +99,16 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     check(exists > 0, `anchor #${id} punya target di halaman`);
   }
 
-  // The two busiest buttons, by name, go where the brief says.
+  // The new homepage sends visitors to the listings and operators to
+  // /for-operators.
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+  const heroListings = await page.locator('main a:has-text("Lihat Listing")').first().getAttribute("href");
+  const heroOps = await page.locator('main a:has-text("Untuk Operator")').first().getAttribute("href");
+  check(heroListings === "/listings", `"Lihat Listing" (hero) → ${heroListings}`);
+  check(heroOps === "/for-operators", `"Untuk Operator" (hero) → ${heroOps}`);
+
+  // The two busiest buttons of the operator page, by name, go where the brief says.
+  await page.goto(`${BASE}/for-operators`, { waitUntil: "domcontentloaded" });
   // No self-serve trial and no pricing page yet, so both go to the team. The
   // hero's one button is "Kontak Kami" since 28 Nov 2026 (was "Coba Gratis",
   // beside a "Lihat Demo" that is gone).
@@ -110,11 +121,11 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
   check(trial === "/contact", `"Kontak Kami" (hero) → ${trial}`);
   check(demo === 0, `tombol "Lihat Demo" sudah tidak ada (${demo})`);
   check(talk === "/contact", `"Hubungi Kami" → ${talk}`);
-  // The marketplace left the homepage body, then the header (1 Dec 2026); it
-  // must stay reachable from the footer, beside List Your Property.
+  // The marketplace left the header on 1 Dec 2026 and came back with the
+  // ecosystem homepage on 7 Dec 2026; it also stays in the footer.
   check(listing === "/listings", `"Marketplace" (footer) → ${listing} (bukan /listing)`);
   check(listProp > 0, `"Daftarkan Properti" ada di footer (${listProp})`);
-  check(headerMarket === 0, `header tidak lagi menautkan /listings (${headerMarket})`);
+  check(headerMarket > 0, `header menautkan /listings (${headerMarket})`);
 
   check(serverErrors.length === 0, `tidak ada 5xx (${serverErrors.slice(0, 3).join(" | ") || "none"})`);
 

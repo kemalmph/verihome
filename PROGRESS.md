@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -2499,3 +2499,24 @@ node scripts/test-<nama>.js
 
 Jalankan `test-coworking-admin` **lebih dulu** setelah reset — ia menuntut
 tabel `sites` kosong, dan suite lain meninggalkan site.
+
+
+## Sesi 7 Des 2026 (homepage ekosistem)
+
+Branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration.
+
+- Homepage lama ("Run Your Space.") dipindah utuh ke `/for-operators`
+  (`src/app/for-operators/page.tsx`). Anchor menu Produk/Solusi dan footer
+  sekarang `/for-operators#features|platform|solutions`.
+- Homepage baru `src/app/page.tsx` dari prototype owner
+  `cosystem-homepage-prototype.zip`: hero ekosistem, rail 4 kategori,
+  "Explore spaces" (4 kartu → `/listings`), band komunitas (→ `/search-site`,
+  belum ada halaman komunitas), kartu operator (→ `/for-operators`).
+  Font tetap Inter dan warna pakai token (prototype memakai DM Sans + hex).
+  Foto: `public/images/home/eco-*.jpg`. Teks EN/ID di `strings.ts` (`eco.*`).
+- Header: "Listings" kembali ke nav; menu Produk diawali "For Operators".
+- `scripts/test-homepage-links.js` disesuaikan: 34 lulus; 2 gagal hanya di
+  container (`/search-site` butuh `SUPABASE_SERVICE_ROLE_KEY`, gambar
+  eksternal tak bisa di-resolve) — bukan dari perubahan ini.
+- System Reference mungkin perlu catatan rute `/for-operators` (bagian
+  halaman publik) — keputusan owner.
