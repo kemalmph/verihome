@@ -3,7 +3,8 @@
 Status (7 Des 2026): **fase 1 (kanal manual) dikerjakan** di branch
 `claude/eager-pasteur-unau57`, migration `20261215090000_site_payment_channels.sql`
 — lihat "Fase 1: yang dibangun" di bawah. Fase 2 dan seterusnya belum. Butir di
-"Keputusan owner" harus dijawab sebelum fase 3.
+"Keputusan owner" harus dijawab sebelum fase 3; tarif Xendit dan usulan fee
+dicek 7 Des 2026 (subbagian "Tarif Xendit dan usulan fee").
 
 ## Tujuan
 
@@ -248,6 +249,79 @@ Sesuai rencana, dengan beberapa penyesuaian:
    per site?
 5. **Bayar sebagian lewat Cosystem Pay**: usulan tidak — hanya sisa tagihan
    penuh. Cicilan tetap lewat kanal manual.
+
+### Tarif Xendit dan usulan fee (dicek 7 Des 2026, untuk keputusan 2 dan 3)
+
+**Sumbernya belum resmi.** Halaman harga Xendit (`xendit.co`) tidak bisa dibuka
+dari session ini (host tidak diizinkan jaringan), jadi angka di bawah diambil
+dari hasil pencarian: blog, kalkulator, dan dokumentasi Xendit sejauh yang
+dikutip mesin pencari. **Cocokkan dengan halaman harga di dashboard Xendit
+sebelum diputuskan.**
+
+| Komponen | Angka yang dilaporkan | Keyakinan |
+|---|---|---|
+| **Biaya pemrosesan tetap** (baru, sejak 1 Okt 2026) | **Rp4.000 per transaksi**, di luar biaya metode | tinggi — banyak sumber |
+| QRIS | 0,7% (MDR, diatur BI) | tinggi |
+| Virtual account | Rp4.000–4.500 (sumber lama) atau Rp9.000 (sumber baru); total dengan biaya tetap ± Rp13.000 | sedang — sumber berbeda |
+| E-wallet | ± 1,5–3% tergantung dompet dan jenis merchant | rendah |
+| Kartu | ± 2,9% + Rp2.000 | sedang |
+| PPN | 11% atas biaya Xendit | sedang |
+| Minimum bulanan | USD 50 sejak 1 Okt 2026 | rendah — satu-dua sumber |
+| xenPlatform | Rp25.000 per sub-account aktif per bulan; potongan yang dipindah ke akun Cosystem kena biaya transfer (± 0,5%, satu sumber: maks. Rp10.000) | sedang |
+
+Belum jelas: apakah biaya tetap untuk kartu dihitung per percobaan, termasuk
+yang gagal. Ada sumber yang menyebut begitu; untuk QRIS dan e-wallet hanya
+transaksi yang berhasil.
+
+**Akibatnya: biaya tetap mendominasi tagihan kecil.** Total biaya Xendit,
+dengan PPN, per tagihan:
+
+| Tagihan | QRIS: (0,7% + Rp4.000) × 1,11 | VA: Rp13.000 × 1,11 |
+|---|---|---|
+| Rp50.000 (kopi, day pass) | Rp4.830 — **9,7%** | Rp14.430 — 29% |
+| Rp250.000 | Rp6.383 — 2,6% | Rp14.430 — 5,8% |
+| Rp1.000.000 (membership) | Rp12.210 — 1,2% | Rp14.430 — 1,4% |
+| Rp5.000.000 | Rp43.290 — 0,9% | Rp14.430 — 0,3% |
+| Rp50.000.000 (kontrak) | QRIS biasanya tidak sampai sebesar ini | Rp14.430 — 0,03% |
+
+**Usulan (menggantikan usulan di chat sebelum tarif dicek):**
+
+1. **Biaya gateway ditanggung site, tidak pernah dibebankan ke member.**
+   Pasal 52 PBI 23/6/PBI/2021 melarang merchant mengenakan *surcharge* ke
+   pembeli atas biaya yang dipungut penyedia jasa pembayaran. Larangan ini
+   berlaku untuk biaya PJP pada umumnya, bukan hanya QRIS, dan BI
+   menegaskannya lagi pada 2026. Jadi opsi "biaya layanan ditambahkan ke
+   tagihan" di keputusan 3 dicoret. Pastikan dengan ahli hukum, bersama
+   keputusan 1. Site boleh memasukkan biayanya ke harga jual, tapi bukan
+   sebagai baris biaya terpisah.
+2. **Tagihan minimum Cosystem Pay Rp250.000.** Di bawah itu, tagihan hanya
+   lewat kanal manual (QRIS statis milik bank site sendiri, tunai). Penjualan
+   kecil di kasir tidak masuk Cosystem Pay.
+3. **Instrumen mengikuti besar tagihan** (keputusan 4). Tagihan ≥ Rp2.000.000
+   ditawarkan VA lebih dulu, karena biayanya flat. Kartu baru dibuka setelah
+   cakupan biaya tetapnya jelas.
+4. **Fee platform Cosystem** hanya untuk site pihak ketiga (fase 5,
+   xenPlatform): **1% dari tagihan, minimum Rp1.000, maksimum Rp25.000**.
+   - Batas atas: transfer manual gratis bagi site. Tanpa batas, kontrak
+     besar akan selalu dibayar manual.
+   - Fee platform di atas biaya Xendit membuat total site sekitar 2,2% untuk
+     tagihan Rp1 juta lewat QRIS.
+   - Iuran xenPlatform Rp25.000 per site per bulan ditanggung Cosystem dan
+     tertutup oleh fee dari beberapa transaksi.
+   - Site milik Cosystem (fase 3) tidak dikenai fee platform.
+5. **Bandingkan dengan gateway lain** sebelum keputusan 2 dikunci. Biaya
+   tetap Rp4.000 adalah perubahan besar sejak integrasi Xendit dimulai.
+   Midtrans dan DOKU belum dicek di sini.
+6. **Tampilkan ke site sebelum mengaktifkan** (fase 3, kartu Cosystem Pay):
+   biaya per instrumen dan contoh perhitungan seperti tabel di atas.
+
+Sumber yang dipakai (pihak ketiga kecuali disebut):
+checkoutflow.co (panduan tarif Xendit 2026), feeflowcalculator.com/xendit,
+matthewswong.com (perbandingan fee gateway), pay.kasera.id (biaya pemrosesan
+Xendit 1 Okt 2026), pintarhr.com (biaya QRIS Xendit Okt 2026), dokumentasi
+Xendit `docs.xendit.co/xenplatform/fees` dan help center "How Much is
+XenPlatform Fee", liputan6.com dan sulsel.suara.com (larangan surcharge QRIS,
+PBI 23/6/PBI/2021 Pasal 52).
 
 ## Keamanan & aturan yang harus dipegang
 
