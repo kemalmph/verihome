@@ -14,7 +14,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Cosystem — Run Your Space.",
+  title: "Cosystem — An ecosystem of spaces and communities",
   description:
     "The all-in-one platform to manage your workspace, members, bookings, facilities, and business.",
 };

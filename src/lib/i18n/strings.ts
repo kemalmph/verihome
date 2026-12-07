@@ -309,14 +309,14 @@ export const STRINGS = {
   "footer.terms":        { id: "Syarat & Ketentuan", en: "Terms & Conditions" },
   "footer.privacy":      { id: "Kebijakan Privasi", en: "Privacy Policy" },
   "footer.rights":       { id: "Hak cipta dilindungi undang-undang.", en: "All rights reserved." },
-  "footer.tagline":      { id: "Run Your Space.",  en: "Run Your Space." },
+  "footer.tagline":      { id: "An ecosystem of spaces and communities",  en: "An ecosystem of spaces and communities" },
   "footer.product":      { id: "Produk",           en: "Product" },
   "footer.solutions":    { id: "Solusi",           en: "Solutions" },
   "footer.contact":      { id: "Kontak",           en: "Contact" },
 
   // ── Homepage (prototype V7) ───────────────────────────────────────────────
   // English is the owner's copy (COSYSTEM_COPYWRITING_V7). The Indonesian is
-  // a translation of it; the tagline "Run Your Space." is a brand line and
+  // a translation of it; the headline "Run Your Space." is a brand line and
   // stays English in both.
   "home.hero.eyebrow":   { id: "Dibuat untuk ruang modern", en: "Built for modern spaces" },
   "home.hero.title":     { id: "Run Your Space.",  en: "Run Your Space." },
