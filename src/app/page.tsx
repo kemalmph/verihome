@@ -22,34 +22,35 @@ export const metadata = {
   description: "Discover and grow spaces where people work, live, and connect.",
 };
 
-const CATEGORIES: { title: StringKey; desc: StringKey; icon: React.ReactNode }[] = [
+const CATEGORIES: { title: StringKey; desc: StringKey; img: string; alt: StringKey; icon: React.ReactNode }[] = [
   {
     title: "eco.cat.cowork.t",
     desc: "eco.cat.cowork.d",
+    img: "/images/home/eco-coworking.jpg",
+    alt: "eco.cat.cowork.a",
     icon: <><path d="m24 5 19 10-19 10L5 15 24 5Z" /><path d="m5 24 19 10 19-10M5 33l19 10 19-10" /></>,
   },
   {
     title: "eco.cat.hub.t",
     desc: "eco.cat.hub.d",
+    img: "/images/home/model-creative-hub.jpg",
+    alt: "eco.cat.hub.a",
     icon: <><circle cx="17" cy="15" r="7" /><path d="M4 40v-3a12 12 0 0 1 24 0v3M32 9a7 7 0 0 1 0 13M34 28a10 10 0 0 1 10 10v2" /></>,
   },
   {
     title: "eco.cat.live.t",
     desc: "eco.cat.live.d",
+    img: "/images/home/model-hostel-coliving.jpg",
+    alt: "eco.cat.live.a",
     icon: <><path d="M5 22h38v20H5zM9 22V9h30v13M5 31h38M13 42v-7M35 42v-7" /><path d="M15 15h18" /></>,
   },
   {
     title: "eco.cat.res.t",
     desc: "eco.cat.res.d",
+    img: "/images/home/eco-private-office.jpg",
+    alt: "eco.cat.res.a",
     icon: <path d="M5 42V19h15v23M20 42V7h14v35M34 42V14h9v28M10 25h5M10 32h5M25 14h4M25 22h4M25 30h4M25 37h4M38 21h1M38 29h1M38 36h1" />,
   },
-];
-
-const SPACES: { img: string; title: StringKey; desc: StringKey; alt: StringKey }[] = [
-  { img: "/images/home/eco-coworking.jpg",      title: "eco.sp.cowork.t", desc: "eco.sp.cowork.d", alt: "eco.sp.cowork.a" },
-  { img: "/images/home/eco-meeting-room.jpg",   title: "eco.sp.meet.t",   desc: "eco.sp.meet.d",   alt: "eco.sp.meet.a" },
-  { img: "/images/home/eco-private-office.jpg", title: "eco.sp.office.t", desc: "eco.sp.office.d", alt: "eco.sp.office.a" },
-  { img: "/images/home/eco-event-space.jpg",    title: "eco.sp.event.t",  desc: "eco.sp.event.d",  alt: "eco.sp.event.a" },
 ];
 
 const DASH_MENU: StringKey[] = [
@@ -106,28 +107,8 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* ── Categories ──────────────────────────────────────────── */}
-        <section className={`${wrap} relative z-10 mt-6 lg:-mt-12`}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-5 rounded-[26px] bg-white/90 border border-white shadow-lift p-6 lg:px-5 lg:py-7">
-            {CATEGORIES.map((c, i) => (
-              <article
-                key={c.title}
-                className={`flex items-center gap-4 px-2 lg:px-5 min-w-0 ${i > 0 ? "lg:border-l lg:border-line" : ""}`}
-              >
-                <svg aria-hidden viewBox="0 0 48 48" className="shrink-0 w-11 h-11 text-brand" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
-                  {c.icon}
-                </svg>
-                <div className="min-w-0">
-                  <h3 className="text-base font-extrabold tracking-[-0.02em] text-ink mb-1">{t(c.title, lang)}</h3>
-                  <p className="text-[13px] leading-snug text-ink-3">{t(c.desc, lang)}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
         {/* ── Explore spaces ──────────────────────────────────────── */}
-        <section id="spaces" className={`${wrap} scroll-mt-20 py-16 md:py-[100px]`}>
+        <section id="spaces" className={`${wrap} scroll-mt-20 py-16 md:py-[90px]`}>
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 mb-8">
             <div>
               <p className={kicker}>{t("eco.list.kicker", lang)}</p>
@@ -139,18 +120,23 @@ export default async function HomePage() {
             </Link>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-[18px]">
-            {SPACES.map((s) => (
+            {CATEGORIES.map((c) => (
               <Link
-                key={s.title}
+                key={c.title}
                 href="/listings"
                 className="overflow-hidden rounded-[18px] bg-white border border-line transition-all duration-200 hover:-translate-y-1 hover:shadow-lift"
               >
                 <div className="relative h-[130px] md:h-[190px]">
-                  <Image src={s.img} alt={t(s.alt, lang)} fill sizes="(min-width: 1024px) 300px, 50vw" className="object-cover" />
+                  <Image src={c.img} alt={t(c.alt, lang)} fill sizes="(min-width: 1024px) 300px, 50vw" className="object-cover" />
                 </div>
                 <div className="p-3 md:p-[18px]">
-                  <h3 className="text-sm md:text-[17px] font-bold tracking-[-0.02em] text-ink mb-1">{t(s.title, lang)}</h3>
-                  <p className="text-[12px] md:text-[13px] leading-[1.45] text-ink-3">{t(s.desc, lang)}</p>
+                  <div className="flex items-center gap-2.5 mb-1.5">
+                    <svg aria-hidden viewBox="0 0 48 48" className="shrink-0 w-6 h-6 md:w-7 md:h-7 text-brand" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                      {c.icon}
+                    </svg>
+                    <h3 className="text-sm md:text-[17px] font-bold tracking-[-0.02em] text-ink">{t(c.title, lang)}</h3>
+                  </div>
+                  <p className="text-[12px] md:text-[13px] leading-[1.45] text-ink-3">{t(c.desc, lang)}</p>
                 </div>
               </Link>
             ))}

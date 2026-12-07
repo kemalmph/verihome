@@ -2520,3 +2520,8 @@ Branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration.
   eksternal tak bisa di-resolve) — bukan dari perubahan ini.
 - System Reference mungkin perlu catatan rute `/for-operators` (bagian
   halaman publik) — keputusan owner.
+- Revisi owner (sesi yang sama): kotak putih kategori di bawah hero dihapus;
+  keempat tipe ruang (Coworking, Creative Hub, Co-living, Managed Residences)
+  kini jadi kartu foto di bawah "Find a place to work, create, and connect"
+  (→ `/listings`). Foto Managed Residences sementara memakai foto kantor
+  privat — perlu foto hunian dari owner.
