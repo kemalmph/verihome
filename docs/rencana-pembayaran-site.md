@@ -315,6 +315,57 @@ dengan PPN, per tagihan:
 6. **Tampilkan ke site sebelum mengaktifkan** (fase 3, kartu Cosystem Pay):
    biaya per instrumen dan contoh perhitungan seperti tabel di atas.
 
+#### Total yang dipotong dari owner (biaya Xendit + fee Cosystem)
+
+Owner biasanya hanya ingin tahu total. Rumusnya: biaya Xendit dengan PPN
+ditambah fee Cosystem 1% (minimum Rp1.000, maksimum Rp25.000). QRIS dihitung
+(0,7% + Rp4.000) × 1,11, VA Rp13.000 × 1,11. Kalau Cosystem PKP, fee
+Cosystem kena PPN 11% juga.
+
+| Tagihan | Total lewat QRIS | Total lewat VA |
+|---|---|---|
+| Rp250.000 | Rp8.883 (3,6%) | Rp16.930 (6,8%) |
+| Rp500.000 | Rp13.325 (2,7%) | Rp19.430 (3,9%) |
+| Rp1.000.000 | Rp22.210 (2,2%) | Rp24.430 (2,4%) |
+| Rp2.500.000 | Rp48.865 (2,0%) | Rp39.430 (1,6%) |
+| Rp5.000.000 | Rp68.290 (1,4%) | Rp39.430 (0,8%) |
+| Rp50.000.000 | — | Rp39.430 (0,08%) |
+
+Untuk disampaikan ke owner: *sekitar 2% untuk tagihan sekitar Rp1 juta, makin
+kecil untuk tagihan besar; paling mahal Rp39.430 per tagihan lewat VA,
+berapa pun nilainya.*
+
+Usulan untuk sistem:
+
+- **Tampilkan total, bukan rinciannya.** Kartu Cosystem Pay di Back office ›
+  Kanal Pembayaran memuat kalkulator: masukkan nilai tagihan, tampil total
+  biaya dan yang diterima. Di laporan dan Finance, tiap transaksi Cosystem Pay
+  menunjukkan tiga angka: dibayar, biaya, diterima (`paid_amount`,
+  `fee_amount` + fee platform, sisanya).
+- **Arahkan ke instrumen termurah.** QRIS lebih murah sampai sekitar Rp1,3
+  juta (titik impas: 0,777% × tagihan + Rp4.440 = Rp14.430). Di atasnya VA
+  lebih murah. Halaman bayar menawarkan yang termurah lebih dulu.
+- **Tagihan kecil sebaiknya tetap manual.** Di bawah Rp500.000 totalnya
+  3–7%, sedangkan QRIS statis dari bank owner sendiri hanya kena MDR 0,7%.
+  Minimum Rp250.000 (usulan 2 di atas) bisa dinaikkan ke Rp500.000; keputusan
+  owner.
+
+**Dua jenis owner, dua aturan fee.**
+
+- **Owner properti (marketplace):** Cosystem menjual sewanya dan sudah
+  mengambil komisi (default 15%, `platform_settings`). Usulan: biaya Xendit
+  ditanggung dari komisi itu. Owner tetap menerima 85% bersih, tanpa
+  potongan lain.
+- **Owner site:** dikenai total pada tabel di atas.
+- **Site milik Cosystem:** hanya biaya Xendit, tanpa fee platform.
+
+Yang **tidak** diambil:
+
+- biaya tambahan ke member (Pasal 52 PBI 23/6/PBI/2021);
+- hasil dari uang yang mengendap sebelum dicairkan;
+- biaya pencairan per transaksi. Pencairan dibatch mingguan, dan biayanya
+  ditanggung Cosystem. Tarif pencairan Xendit belum dicek.
+
 Sumber yang dipakai (pihak ketiga kecuali disebut):
 checkoutflow.co (panduan tarif Xendit 2026), feeflowcalculator.com/xendit,
 matthewswong.com (perbandingan fee gateway), pay.kasera.id (biaya pemrosesan
