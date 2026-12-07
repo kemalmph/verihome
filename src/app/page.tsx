@@ -14,7 +14,7 @@ import { t, type StringKey } from "@/lib/i18n/strings";
  *
  * Where the prototype links to something that does not exist yet, the link
  * goes to the nearest real thing: the space cards go to /listings, the
- * community button to the public site directory /search-site.
+ * community button to the public site directory on /listings.
  * scripts/test-homepage-links.js checks every link lands.
  */
 export const metadata = {
@@ -156,7 +156,7 @@ export default async function HomePage() {
               <p className={`${kicker} text-brand-light`}>{t("eco.com.kicker", lang)}</p>
               <h2 className={`${h2} mt-3 mb-4`}>{t("eco.com.title", lang)}</h2>
               <p className="text-base leading-[1.6] text-white/75 mb-7 max-w-[460px]">{t("eco.com.sub", lang)}</p>
-              <Link href="/search-site" className={pill.primary}>
+              <Link href="/listings" className={pill.primary}>
                 {t("eco.com.cta", lang)} <span aria-hidden>→</span>
               </Link>
             </div>

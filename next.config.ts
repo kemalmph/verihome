@@ -12,12 +12,18 @@ const nextConfig: NextConfig = {
     return [
       /**
        * The public directory of sites moved from /tempat to /search-site
-       * (owner, 6 Dec 2026), the day it shipped. Same reasoning as below:
+       * (owner, 6 Dec 2026), the day it shipped, then into /listings (7 Dec). Same reasoning as below:
        * a link already shared keeps working, query string included.
        */
       {
         source: "/tempat",
-        destination: "/search-site",
+        destination: "/listings",
+        permanent: true,
+      },
+      /** /search-site was merged into /listings (owner, 7 Dec 2026). */
+      {
+        source: "/search-site",
+        destination: "/listings",
         permanent: true,
       },
       /**

@@ -24,7 +24,7 @@ interface Site {
   email?: string | null;
   social_media?: string | null;
   contact?: string | null;
-  /** Shown on the public directory /search-site (20261214090000). */
+  /** Shown on the public directory on /listings (20261214090000). */
   listed_publicly?: boolean;
 }
 
@@ -120,7 +120,7 @@ export function SiteDetailForm({
           <Item label="Direktori publik" className="sm:col-span-2">
             <span data-site-listed>
               {site.listed_publicly
-                ? <>Tampil di <a href="/search-site" className="text-brand-ink hover:underline">/search-site</a></>
+                ? <>Tampil di <a href="/listings" className="text-brand-ink hover:underline">/listings</a></>
                 : "Tidak tampil"}
             </span>
           </Item>
@@ -231,7 +231,7 @@ export function SiteDetailForm({
           <label className="inline-flex items-start gap-2 text-sm text-ink-2">
             <input type="checkbox" name="listed_publicly" value="1" defaultChecked={!!site.listed_publicly} className="mt-0.5" />
             <span>
-              <span className="font-medium text-ink">Tampilkan di direktori publik</span> (<code>/search-site</code>)
+              <span className="font-medium text-ink">Tampilkan di direktori publik</span> (<code>/listings</code>)
               <span className="block text-xs text-ink-3 mt-0.5">
                 Nama, tipe, area, alamat, jam operasional, peraturan, dan formulir pendaftaran yang sedang dibuka.
                 Bisa dilihat siapa saja tanpa login.
