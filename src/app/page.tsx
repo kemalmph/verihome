@@ -47,7 +47,7 @@ const CATEGORIES: { title: StringKey; desc: StringKey; img: string; alt: StringK
   {
     title: "eco.cat.res.t",
     desc: "eco.cat.res.d",
-    img: "/images/home/eco-private-office.jpg",
+    img: "/images/home/eco-residence.webp",
     alt: "eco.cat.res.a",
     icon: <path d="M5 42V19h15v23M20 42V7h14v35M34 42V14h9v28M10 25h5M10 32h5M25 14h4M25 22h4M25 30h4M25 37h4M38 21h1M38 29h1M38 36h1" />,
   },
@@ -68,10 +68,10 @@ export default async function HomePage() {
     <>
       <Navbar />
       <main className="bg-cream-2">
-        {/* ── Hero ────────────────────────────────────────────────── */}
-        <section className="relative overflow-hidden">
-          <div className={`${wrap} grid lg:grid-cols-[48%_52%] items-center`}>
-            <div className="relative z-10 pt-14 pb-8 lg:py-[110px] max-w-[640px]">
+        {/* ── Hero: the copy, then the photo whole (owner, 7 Dec 2026: no crop) ── */}
+        <section>
+          <div className={wrap}>
+            <div className="pt-14 pb-10 md:pt-[84px] md:pb-12 max-w-[760px]">
               <h1 className="text-[44px] md:text-[clamp(46px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] text-ink mb-6">
                 {t("eco.hero.title", lang)}
                 <span className="text-brand">.</span>
@@ -94,17 +94,16 @@ export default async function HomePage() {
                 </Link>
               </div>
             </div>
-            <div className="relative h-[300px] sm:h-[400px] lg:h-[620px] -mx-4 md:-mx-6 lg:mx-0 lg:-mr-[calc((100vw-1240px)/2+24px)]">
-              <Image
-                src="/images/home/eco-hero-community.jpg"
-                alt=""
-                fill
-                preload
-                sizes="(min-width: 1024px) 55vw, 100vw"
-                className="object-cover lg:rounded-bl-[40px]"
-              />
-            </div>
           </div>
+          <Image
+            src="/images/home/eco-hero.webp"
+            alt={t("eco.hero.alt", lang)}
+            width={1672}
+            height={941}
+            preload
+            sizes="100vw"
+            className="block w-full h-auto"
+          />
         </section>
 
         {/* ── Explore spaces ──────────────────────────────────────── */}

@@ -2525,3 +2525,6 @@ Branch `claude/gallant-fermat-ygolf8`, belum ada PR, tanpa migration.
   kini jadi kartu foto di bawah "Find a place to work, create, and connect"
   (→ `/listings`). Foto Managed Residences sementara memakai foto kantor
   privat — perlu foto hunian dari owner.
+- Revisi owner 2: foto hero baru (`eco-hero.webp`, lounge "Community Talk")
+  ditampilkan utuh tanpa crop, selebar layar, di bawah judul hero. Foto
+  Managed Residences diganti `eco-residence.webp` (apartemen terkelola).
