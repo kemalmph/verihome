@@ -1,8 +1,10 @@
 # Rencana: akun Cosystem & panel member site
 
 Status (7 Des 2026): **rencana final, semua keputusan owner sudah ada.** Fase 1
-(profil jadi akun, PR #69) dan fase 2 (penyewa = member,
-`20261217090000_residents_become_members.sql`) sudah dikerjakan; berikutnya fase 3.
+(profil jadi akun, PR #69), fase 2 (penyewa = member,
+`20261217090000_residents_become_members.sql`, PR #71) dan fase 3 (beranda &
+subhalaman site, branch `claude/fase-3-panel-member-b0u19z`) sudah dikerjakan;
+berikutnya fase 4 (Tagihan & Membership per site).
 
 Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
 
@@ -137,6 +139,29 @@ tempat") dengan tautan ke `/search-site` — bukan angka contoh.
 - **Membership:** riwayat membership, kuota, booking/kontrak milik orang ini di
   site ini — baca saja.
 - **Peraturan:** `HouseRulesView`.
+
+### Catatan pembangunan fase 3
+
+- Guard: `src/lib/auth/member-access.ts` — `requireAccountUser`,
+  `siteMembership` (route handler) dan `requireSiteMember(id, { activeOnly })`.
+  Id site hanya uuid; slug, site draft/tutup, dan bukan member semuanya 404.
+- Bacaan: `src/lib/member/account-read.ts` (kolom eksplisit, bukan server
+  action); aturan event + `.ics` di `src/lib/member/event-rules.ts` (murni,
+  dites `scripts/test-member-site-pages.js`).
+- Gambar banner untuk member lewat **route baru**
+  `/api/account/site/[id]/photo?brand=logo|header` (cek keanggotaan), karena
+  `/api/site/[id]/photo` mensyaratkan `site.view` staf. `SiteBanner` mendapat
+  prop `imageBase`. `.ics` di `/api/account/site/[id]/event/[eventId]/ics`.
+- Sidebar menyebut grupnya **"Tempat saya"** (bukan "Site saya": kata yang
+  dipakai beranda dan direktori). Tagihan per site belum tampil di beranda —
+  itu fase 4.
+- Member `inactive`: dashboard hanya menampilkan pemberitahuan + kontak site;
+  Event dan Peraturan 404; tanpa sub-menu. Fase 4 menambah Tagihan dan
+  Membership (item `inactive: true` di `MEMBER_SITE_NAV`).
+- `/account/appointments` jadi redirect ke `/account` (email lama dan form
+  konsultasi masih menautnya); dibuang dari sidebar dan menu akun.
+  `/account/support` (placeholder) tidak lagi di sidebar, halamannya tetap
+  (ditaut dari detail unit).
 
 ## B. Data member jadi data akun
 
@@ -273,7 +298,7 @@ baris `site_members` aktif di site itu.
 |---|---|---|
 | **1. Profil jadi akun** | migration B (kolom `users`, backfill, `profile_updated_at`), semua pembaca/penulis pindah (panel staf Members, formulir, persetujuan, foto, Telegram), aturan edit staf, `/account/profil` | ya |
 | **2. Penyewa = member** | migration C (fungsi kontrak, backfill), tes jalur front office & marketplace | ya |
-| **3. Beranda & subhalaman site** | `requireSiteMember`, beranda baru (buang placeholder), sidebar "Site saya", Dashboard/Event/Peraturan site, `MEMBER_FEATURES` | tidak |
+| **3. Beranda & subhalaman site** *(selesai)* | `requireSiteMember`, beranda baru (buang placeholder), sidebar "Site saya", Dashboard/Event/Peraturan site, `MEMBER_FEATURES` | tidak |
 | **4. Tagihan & riwayat** | Tagihan dan Membership per site, tagihan per site di beranda | tidak |
 | **5. Booking** *(mati)* | booking dari subhalaman site | mungkin |
 | **6. Bayar online** *(mati)* | bukti bayar, lalu Cosystem Pay | lewat rencana pembayaran |

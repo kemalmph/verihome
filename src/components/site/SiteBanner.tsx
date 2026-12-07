@@ -15,8 +15,14 @@ import { initials } from "@/lib/coworking/initials";
  * only its own title ("Front office", "Facilities", a member's name…). The
  * printed bill and the QR poster have no banner: they are paper.
  */
-export function SiteBanner({ siteId, name, brand, size = "page", addHref, missing = [], children }: {
+export function SiteBanner({ siteId, name, brand, size = "page", addHref, missing = [], imageBase, children }: {
   siteId: string;
+  /**
+   * Where the logo and header come from. Default: the staff route
+   * /api/site/[id]/photo (site.view). Member pages pass
+   * /api/account/site/[id]/photo, which checks membership instead.
+   */
+  imageBase?: string;
   name: string;
   brand: Pick<SiteBrand, "logo" | "header">;
   /**
@@ -32,7 +38,7 @@ export function SiteBanner({ siteId, name, brand, size = "page", addHref, missin
   missing?: string[];
 }) {
   const big = size === "dashboard";
-  const src = (which: "logo" | "header", v: string) => `/api/site/${siteId}/photo?brand=${which}&v=${v}`;
+  const src = (which: "logo" | "header", v: string) => `${imageBase ?? `/api/site/${siteId}/photo`}?brand=${which}&v=${v}`;
   const logo = (
     <div
       className={`shrink-0 rounded-full bg-white border-4 border-white shadow-lift overflow-hidden flex items-center justify-center
