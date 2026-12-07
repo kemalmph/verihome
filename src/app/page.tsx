@@ -88,7 +88,7 @@ export default async function HomePage() {
           <div className="absolute inset-0 flex items-end md:items-center">
             <div className={`${wrap} w-full`}>
             <div className="py-7 md:py-0 max-w-[640px] text-white">
-              <h1 className="text-[34px] md:text-[clamp(44px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] mb-3 md:mb-6">
+              <h1 className="max-w-[560px] text-[40px] md:text-[clamp(52px,6.2vw,88px)] leading-[0.98] font-extrabold tracking-[-0.05em] mb-3 md:mb-6">
                 {t("eco.hero.title", lang)}
                 <span className="text-brand">.</span>
               </h1>
