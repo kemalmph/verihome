@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -1079,8 +1079,13 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   (`BILLING_EMAIL_FROM` tetap menang), `submit-property.ts`,
   `book-consultation.ts`, webhook Xendit. Tidak ada lagi
   `onboarding@resend.dev`.
-- **Masih di tangan owner**: klik Verify di Resend, buat API key, set
-  `RESEND_API_KEY` di Vercel, redeploy, lalu tes kirim tagihan folio.
+- Lanjutan (owner, PR #58): domain diverifikasi di Resend, API key
+  *Sending access* khusus domain `cosystem.co` dibuat, `RESEND_API_KEY` (dan
+  `EMAIL_FROM` = `Cosystem <team@cosystem.co>`) diset di Vercel, redeploy
+  sudah jalan. `BILLING_EMAIL_FROM` sengaja tidak diset.
+- **Belum dites**: kirim tagihan folio ke alamat di luar akun, cek Resend →
+  Emails *Delivered*, SPF/DKIM/DMARC PASS, dan balasan ke `team@` sampai ke
+  Gmail owner. Opsional: Gmail "Send mail as" lewat SMTP Resend.
 
 ### Sesi 7 Des 2026 (PR #56)
 - Semua email kontak sistem disatukan ke **`team@cosystem.co`** (permintaan
