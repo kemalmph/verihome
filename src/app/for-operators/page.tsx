@@ -107,7 +107,7 @@ export default async function ForOperatorsPage() {
         {/* ── Hero ────────────────────────────────────────────────── */}
         <section className="relative isolate flex items-end md:items-center min-h-[610px] md:min-h-[560px] overflow-hidden bg-[#352d25]">
           <Image
-            src="/images/home/hero-coworking.jpg"
+            src="/images/home/eco-hero-people.webp"
             alt=""
             fill
             preload
