@@ -56,7 +56,7 @@ catatan internal staf, tidak ada angka keuangan site.
 ### Rute
 
 ```
-/member                      daftar site tempat ia member (1 site → langsung redirect)
+/member                      Beranda ekosistem: semua site orang ini (lihat bagian berikut)
 /member/[id]                 Dashboard
 /member/[id]/profil          Data pribadi (bisa diedit)
 /member/[id]/event           Event (daftar) — /event/[eventId] untuk detail
@@ -188,6 +188,59 @@ status, kode). Tombol "Booking baru" tidak tampil selama fitur dimatikan.
   butuh gateway) lalu fase 3 Cosystem Pay. Penghalang §20.7 (site pihak
   ketiga) tetap berlaku.
 
+## Satu orang, banyak site (arah ekosistem)
+
+Arah Cosystem: satu orang hidup di satu ekosistem — misalnya **menyewa kamar di
+sebuah coliving dan sekaligus member di sebuah coworking**. Panel ini
+dirancang untuk kasus itu sejak awal, bukan untuk "satu site" yang kebetulan
+bisa lebih dari satu.
+
+### Beranda ekosistem (`/member`)
+
+Halaman pertama setelah login, **selalu** (juga bila baru satu site — supaya
+tidak berubah bentuk saat site kedua datang). Isinya gabungan semua site:
+
+- **Kartu per site**, dengan wajah yang sesuai jenisnya: hunian → kamar/unit,
+  kontrak sampai kapan; workspace → paket membership, sisa kuota bulan ini.
+  Klik → dashboard site itu (`/member/[id]`).
+- **Tagihan dari semua site**, tetapi **per site, tidak pernah dijumlah jadi
+  satu tombol bayar**: setiap site penerima uang yang berbeda (pemilik, kanal,
+  buku besar sendiri). Ditampilkan sebagai daftar "Lokalima Coliving — Rp X ·
+  Co&co Coworking — Rp Y".
+- **Event dari semua site** dalam satu linimasa, berlabel nama site.
+- **Profil akun** (nama, WhatsApp, username, password) diedit **sekali** di
+  sini, berlaku di semua site.
+- Nanti: "Jelajahi site lain" ke `/search-site`, dan booking lintas site
+  (mis. penghuni coliving pesan day pass di coworking) — ikut saklar booking.
+
+Pemilih site di sidebar / bilah bawah untuk pindah antar dashboard site.
+
+### Data profil: sekali untuk semua, atau per site
+
+Nama panggilan, foto, Telegram, profesi, media sosial kini disimpan per site
+(`site_members`). Di ekosistem, mengisinya ulang di setiap site itu
+merepotkan. Fase 2 (tanpa migration): form Profil punya pilihan
+**"Pakai untuk semua site saya"** yang menulis nilai yang sama ke semua baris
+`site_members` milik orang itu. Memindahkan field ini ke tingkat akun
+(`users`) adalah perubahan skema yang lebih besar — Keputusan #10.
+
+### Privasi antar site
+
+Hanya **orangnya sendiri** yang melihat gabungan. Staf site A tetap tidak
+melihat bahwa orang itu juga di site B, apalagi tagihan atau kontraknya di
+sana — panel staf tidak berubah. Setiap bacaan di beranda tetap dijaga per
+site (`requireSiteMember` untuk tiap site yang ditampilkan).
+
+### Siapa yang dihitung "member" sebuah site
+
+Sekarang baris `site_members` hanya dibuat lewat formulir pendaftaran atau
+staf menambah member. **Penyewa hunian yang kontraknya dibuat lewat front
+office tidak otomatis jadi `site_members`** — hanya punya
+`unit_reservations.user_id`. Kalau dibiarkan, penghuni coliving tidak melihat
+site tempat ia tinggal. Usulan: kontrak/booking jangka panjang di site hunian
+otomatis membuat (atau mengaktifkan) baris `site_members` untuk penyewanya —
+Keputusan #9.
+
 ## Akses & keamanan
 
 - `requireSiteMember(siteId)` di `src/lib/auth/member-access.ts`: sesi wajib;
@@ -226,7 +279,7 @@ butuh `site_members.self_updated_at` (lihat Profil). Bila Keputusan #6
 
 | fase | isi | migration? |
 |---|---|---|
-| **1. Kerangka & baca** | `requireSiteMember`, `/member`, layout + sidebar/bilah bawah, landing member, Dashboard, Event, Peraturan, `MEMBER_FEATURES` | tidak |
+| **1. Kerangka & baca** | `requireSiteMember`, beranda ekosistem `/member` (kartu per site, tagihan per site, linimasa event gabungan), pemilih site, layout + sidebar/bilah bawah, landing member, Dashboard, Event, Peraturan, `MEMBER_FEATURES` | tidak |
 | **2. Profil** | halaman Profil, `updateMyMemberProfile`, modul validasi bersama, ganti password, foto sendiri, Telegram | kecil: `self_updated_at` |
 | **3. Tagihan & riwayat** | Tagihan (folio + lembar + cara membayar), Membership & booking (baca saja) | tidak |
 | **4. Booking** *(dimatikan)* | booking ruang dari panel, potong kuota | mungkin |
@@ -257,12 +310,22 @@ Usulan bawaan dicetak tebal.
    marketplace, member diarahkan ke `/member` (**usulan**) — atau `/account`
    dirombak jadi pintu untuk semuanya?
 
+9. **Penyewa hunian = member site itu?** **Usulan: ya, otomatis** saat
+   kontrak dibuat (dan untuk kontrak yang sudah berjalan, diisi lewat
+   migration backfill). Alternatif: staf menambahkannya manual seperti sekarang.
+10. **Profil ekosistem**: fase 2 pakai pilihan **"Pakai untuk semua site
+    saya"** (usulan, tanpa migration), atau langsung pindahkan nama panggilan,
+    foto, dan Telegram ke tingkat akun (migration, dan panel staf ikut berubah)?
+
 ## Tes
 
 - `scripts/test-member-portal.js` (Playwright, pola `test-site-isolation`):
   - member A site X melihat datanya; member B tidak bisa membuka
     `/member/[X]` milik A lewat id apa pun; bukan member → 404;
   - member site X tidak bisa membuka `/member/[Y]`;
+  - orang yang member di X dan Y melihat keduanya di beranda; tagihan tetap
+    per site; staf X tidak melihat apa pun tentang keanggotaannya di Y;
+  - "Pakai untuk semua site saya" hanya menulis baris milik orang itu;
   - event `internal`/`draft` tidak tampil, `members`/`public` tampil;
   - `notes` dan `credit_limit` tidak muncul di HTML/payload RSC;
   - `updateMyMemberProfile` mengabaikan `status`, `group_id`, `notes`,

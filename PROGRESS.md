@@ -75,6 +75,13 @@ Branch `claude/festive-knuth-mh32z4`. Belum ada PR, kode, atau migration.
   `site_members.self_updated_at`. **Delapan keputusan owner** tercantum
   (URL, member nonaktif, folio team, tampilan fitur mati, persetujuan edit,
   ganti email, event publik/RSVP, nasib `/account`), masing-masing dengan usulan.
+- Lanjutan (owner: satu orang bisa menyewa coliving dan jadi member
+  coworking — arah ekosistem): `/member` jadi **beranda ekosistem** (selalu,
+  juga untuk satu site): kartu per site sesuai jenisnya, tagihan per site
+  (tidak dijumlah), linimasa event gabungan, profil akun sekali. Temuan:
+  penyewa hunian dari front office **tidak** otomatis punya `site_members`.
+  Keputusan owner jadi sepuluh (#9 penyewa = member otomatis, #10 profil
+  ekosistem).
 - System Reference tidak diubah. Bila dikerjakan: §21 dan aturan akses.
 
 ### Sesi 7 Des 2026 (kanal pembayaran manual, permintaan owner) — PR #62
