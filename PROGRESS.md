@@ -2548,7 +2548,7 @@ Branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration.
 
 ## Sesi 7 Des 2026 (filter /search-site digabung ke /listings)
 
-Branch `claude/great-carson-ydo0ey`, tanpa migration. Belum ada PR.
+Branch `claude/great-carson-ydo0ey`, **PR #61**, tanpa migration.
 
 - `/listings` kini satu halaman pencarian: form filter properti (area, jenis
   properti, harga) + filter tempat dari `/search-site` (jenis tempat,
@@ -2565,5 +2565,4 @@ Branch `claude/great-carson-ydo0ey`, tanpa migration. Belum ada PR.
 - `scripts/test-house-rules-public.js` disesuaikan (+ cek redirect
   `/search-site`). `npm run build` lulus; tes belum dijalankan — Docker/Supabase
   lokal gagal start di container ini.
-- System Reference: bagian halaman publik (§01 *Two front doors*, direktori
-  `/search-site`) perlu disesuaikan — keputusan owner.
+- System Reference **versi 55** (owner: "update reference"): §01 *Two front doors*, §02 opt-in direktori, dan §21 *The public directory* kini menyebut direktori di `/listings` (PR #61) dan redirect `/search-site`.
