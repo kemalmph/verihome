@@ -40,7 +40,7 @@ const CATEGORIES: { title: StringKey; desc: StringKey; img: string; alt: StringK
   {
     title: "eco.cat.live.t",
     desc: "eco.cat.live.d",
-    img: "/images/home/model-hostel-coliving.jpg",
+    img: "/images/home/eco-coliving.webp",
     alt: "eco.cat.live.a",
     icon: <><path d="M5 22h38v20H5zM9 22V9h30v13M5 31h38M13 42v-7M35 42v-7" /><path d="M15 15h18" /></>,
   },
@@ -74,9 +74,9 @@ export default async function HomePage() {
              work tables on the left. ── */}
         <section className="relative h-[520px] md:h-auto overflow-hidden bg-panel">
           <Image
-            src="/images/home/eco-hero.webp"
+            src="/images/home/eco-hero-people.webp"
             alt={t("eco.hero.alt", lang)}
-            width={1672}
+            width={1671}
             height={941}
             preload
             sizes="100vw"

@@ -2537,3 +2537,11 @@ Branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration.
   bawah dengan gradasi gelap dari bawah. Desktop tetap utuh tanpa crop.
 - Revisi owner 5: crop HP digeser ke area meja kerja (`object-[18%_center]`).
 - Revisi owner 6: hero HP dipendekkan 640 → 520px; judul 34px, jarak teks dirapatkan (desktop tidak berubah).
+- **PR #60** — System Reference **versi 54** (owner: "update System Reference untuk rute
+  /for-operators", setelah PR #59 di-merge): §01 subbagian baru *Two front
+  doors on the public site* (`/` halaman ekosistem, `/for-operators` pitch
+  operator, anchor menu, Listings di header), §03 *Home* di menu akun
+  menyebut halaman ekosistem; tanggal masthead 7 Des.
+- Foto kartu Coliving di homepage diganti `eco-coliving.webp` (taman dalam co-living, dari owner).
+- Foto hero homepage diganti `eco-hero-people.webp` (orang mengobrol di sofa lounge, dari owner). Nama file sengaja baru, bukan menimpa `eco-hero.webp`, supaya cache gambar Next/Vercel tidak menyajikan foto lama.
+- Foto Coliving, foto hero, dan catatan versi 54 di atas masuk lewat **PR #60**.
