@@ -11,7 +11,8 @@ import type { StringKey } from "@/lib/i18n/strings";
  *   - Resources: removed 1 Dec 2026. It held only the marketplace and
  *     list-your-property (both moved to the footer, marked "alpha") and
  *     Contact, which Pricing and the footer already reach.
- * Every in-page anchor here must exist on the homepage —
+ * The Product and Solutions anchors live on /for-operators (the old
+ * homepage). Every in-page anchor here must exist there —
  * scripts/test-homepage-links.js checks it.
  */
 export type NavLink = { href: string; label: StringKey; blurb?: StringKey };
@@ -20,22 +21,25 @@ export type NavEntry =
   | { kind: "menu"; label: StringKey; items: NavLink[] };
 
 export const PUBLIC_NAV: NavEntry[] = [
+  // Listings came back to the header with the ecosystem homepage (7 Dec 2026).
+  { kind: "link", href: "/listings", label: "nav.listings" },
   {
     kind: "menu",
     label: "nav.product",
     items: [
-      { href: "/#features", label: "nav.p.features", blurb: "nav.p.featuresBlurb" },
-      { href: "/#platform", label: "nav.p.platform", blurb: "nav.p.platformBlurb" },
+      { href: "/for-operators", label: "nav.forOperators", blurb: "nav.forOperatorsBlurb" },
+      { href: "/for-operators#features", label: "nav.p.features", blurb: "nav.p.featuresBlurb" },
+      { href: "/for-operators#platform", label: "nav.p.platform", blurb: "nav.p.platformBlurb" },
     ],
   },
   {
     kind: "menu",
     label: "nav.solutions",
     items: [
-      { href: "/#solutions", label: "home.models.cowork.t", blurb: "home.models.cowork.d" },
-      { href: "/#solutions", label: "home.models.office.t", blurb: "home.models.office.d" },
-      { href: "/#solutions", label: "home.models.hub.t", blurb: "home.models.hub.d" },
-      { href: "/#solutions", label: "home.models.live.t", blurb: "home.models.live.d" },
+      { href: "/for-operators#solutions", label: "home.models.cowork.t", blurb: "home.models.cowork.d" },
+      { href: "/for-operators#solutions", label: "home.models.office.t", blurb: "home.models.office.d" },
+      { href: "/for-operators#solutions", label: "home.models.hub.t", blurb: "home.models.hub.d" },
+      { href: "/for-operators#solutions", label: "home.models.live.t", blurb: "home.models.live.d" },
     ],
   },
   { kind: "link", href: "/contact", label: "nav.pricing" },

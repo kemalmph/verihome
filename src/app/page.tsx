@@ -7,91 +7,59 @@ import { getLocale } from "@/lib/i18n/server";
 import { t, type StringKey } from "@/lib/i18n/strings";
 
 /**
- * The marketing homepage — prototype V7 ("Run Your Space.").
+ * The homepage — the ecosystem page ("An ecosystem for spaces and
+ * communities", owner prototype of 7 Dec 2026). It speaks to everyone who
+ * uses a space; the operator pitch that used to be here lives on
+ * /for-operators.
  *
- * Copy: COSYSTEM_COPYWRITING_V7 (English), Indonesian alongside in
- * lib/i18n/strings.ts. Photos: COSYSTEM_PHOTO_ASSETS_FINAL. Icons: the six
- * feature SVGs from the prototype bundle, inlined so they inherit colour.
- *
- * Where a CTA names something that does not exist yet, it points at the
- * nearest real thing (see the comment on each). Section ids are anchor
- * targets for the header menu and are checked by
- * scripts/test-homepage-links.js.
+ * Where the prototype links to something that does not exist yet, the link
+ * goes to the nearest real thing: the space cards go to /listings, the
+ * community button to the public site directory /search-site.
+ * scripts/test-homepage-links.js checks every link lands.
  */
+export const metadata = {
+  title: "Cosystem — An ecosystem for spaces and communities",
+  description: "Discover and grow spaces where people work, live, and connect.",
+};
 
-const FEATURES: { title: StringKey; desc: StringKey; icon: React.ReactNode }[] = [
+const CATEGORIES: { title: StringKey; desc: StringKey; img: string; alt: StringKey; icon: React.ReactNode }[] = [
   {
-    title: "home.feat.book.t",
-    desc: "home.feat.book.d",
-    icon: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M7 3v4M17 3v4M3 10h18M8 14h3M8 17h6" />
-      </>
-    ),
+    title: "eco.cat.cowork.t",
+    desc: "eco.cat.cowork.d",
+    img: "/images/home/eco-coworking.jpg",
+    alt: "eco.cat.cowork.a",
+    icon: <><path d="m24 5 19 10-19 10L5 15 24 5Z" /><path d="m5 24 19 10 19-10M5 33l19 10 19-10" /></>,
   },
   {
-    title: "home.feat.member.t",
-    desc: "home.feat.member.d",
-    icon: (
-      <>
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </>
-    ),
+    title: "eco.cat.hub.t",
+    desc: "eco.cat.hub.d",
+    img: "/images/home/model-creative-hub.jpg",
+    alt: "eco.cat.hub.a",
+    icon: <><circle cx="17" cy="15" r="7" /><path d="M4 40v-3a12 12 0 0 1 24 0v3M32 9a7 7 0 0 1 0 13M34 28a10 10 0 0 1 10 10v2" /></>,
   },
   {
-    title: "home.feat.event.t",
-    desc: "home.feat.event.d",
-    icon: (
-      <>
-        <rect x="3" y="4" width="18" height="17" rx="2" />
-        <path d="M16 2v4M8 2v4M3 9h18M12 12l1.2 2.2 2.5.4-1.8 1.8.4 2.5-2.3-1.2-2.3 1.2.4-2.5-1.8-1.8 2.5-.4z" />
-      </>
-    ),
+    title: "eco.cat.live.t",
+    desc: "eco.cat.live.d",
+    img: "/images/home/model-hostel-coliving.jpg",
+    alt: "eco.cat.live.a",
+    icon: <><path d="M5 22h38v20H5zM9 22V9h30v13M5 31h38M13 42v-7M35 42v-7" /><path d="M15 15h18" /></>,
   },
   {
-    title: "home.feat.pay.t",
-    desc: "home.feat.pay.d",
-    icon: (
-      <>
-        <rect x="2" y="5" width="20" height="14" rx="2" />
-        <path d="M2 10h20M6 15h4M16 15h2" />
-      </>
-    ),
-  },
-  {
-    title: "home.feat.space.t",
-    desc: "home.feat.space.d",
-    icon: (
-      <>
-        <rect x="3" y="3" width="8" height="8" rx="1.5" />
-        <rect x="13" y="3" width="8" height="8" rx="1.5" />
-        <rect x="3" y="13" width="8" height="8" rx="1.5" />
-        <rect x="13" y="13" width="8" height="8" rx="1.5" />
-      </>
-    ),
-  },
-  {
-    title: "home.feat.store.t",
-    desc: "home.feat.store.d",
-    icon: (
-      <>
-        <path d="M3 10.5 4.5 4h15L21 10.5" />
-        <path d="M4 10.5a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2 2 0 0 0 2-2" />
-        <path d="M5 12v8h14v-8M9 20v-5h6v5" />
-      </>
-    ),
+    title: "eco.cat.res.t",
+    desc: "eco.cat.res.d",
+    img: "/images/home/eco-residence.webp",
+    alt: "eco.cat.res.a",
+    icon: <path d="M5 42V19h15v23M20 42V7h14v35M34 42V14h9v28M10 25h5M10 32h5M25 14h4M25 22h4M25 30h4M25 37h4M38 21h1M38 29h1M38 36h1" />,
   },
 ];
 
-const MODELS: { img: string; tag: StringKey; title: StringKey; desc: StringKey; alt: StringKey }[] = [
-  { img: "/images/home/model-coworking.jpg",       tag: "home.models.tagWork",  title: "home.models.cowork.t", desc: "home.models.cowork.d", alt: "home.models.cowork.a" },
-  { img: "/images/home/model-serviced-office.jpg", tag: "home.models.tagWork",  title: "home.models.office.t", desc: "home.models.office.d", alt: "home.models.office.a" },
-  { img: "/images/home/model-creative-hub.jpg",    tag: "home.models.tagMixed", title: "home.models.hub.t",    desc: "home.models.hub.d",    alt: "home.models.hub.a" },
-  { img: "/images/home/model-hostel-coliving.jpg", tag: "home.models.tagLive",  title: "home.models.live.t",   desc: "home.models.live.d",   alt: "home.models.live.a" },
+const DASH_MENU: StringKey[] = [
+  "eco.dash.overview", "eco.dash.members", "eco.dash.spaces",
+  "eco.dash.bookings", "eco.dash.events", "eco.dash.payments",
 ];
+
+const wrap = "max-w-[1240px] mx-auto px-4 md:px-6";
+const h2 = "text-[32px] md:text-[clamp(32px,3.5vw,46px)] leading-[1.08] font-extrabold tracking-[-0.04em]";
 
 export default async function HomePage() {
   const lang = await getLocale();
@@ -99,162 +67,146 @@ export default async function HomePage() {
   return (
     <>
       <Navbar />
-      <main className="bg-white">
-        {/* ── Hero ────────────────────────────────────────────────── */}
-        <section className="relative isolate flex items-end md:items-center min-h-[610px] md:min-h-[560px] overflow-hidden bg-[#352d25]">
+      <main className="bg-cream-2">
+        {/* ── Hero: the photo whole, full width, no crop; the copy sits on it
+             (owner, 7 Dec 2026). On a phone the whole photo is too short to
+             carry the copy, so there it is cropped to a tall frame, focused on the
+             work tables on the left. ── */}
+        <section className="relative h-[520px] md:h-auto overflow-hidden bg-panel">
           <Image
-            src="/images/home/hero-coworking.jpg"
-            alt=""
-            fill
+            src="/images/home/eco-hero.webp"
+            alt={t("eco.hero.alt", lang)}
+            width={1672}
+            height={941}
             preload
             sizes="100vw"
-            quality={80}
-            className="-z-10 object-cover object-[58%_center] md:object-[center_52%]"
+            className="absolute inset-0 w-full h-full object-cover object-[18%_center] md:static md:block md:h-auto"
           />
-          {/* Left-to-right scrim on desktop, bottom-up on a phone, where the
-              copy sits at the bottom of a taller crop. */}
-          <div
-            aria-hidden
-            className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(15,17,18,.78)_0%,rgba(15,17,18,.45)_48%,rgba(15,17,18,.06)_100%)] md:bg-[linear-gradient(90deg,rgba(17,19,19,.72)_0%,rgba(17,19,19,.54)_35%,rgba(17,19,19,.08)_72%)]"
-          />
-          <div className="w-full max-w-[1160px] mx-auto px-4 md:px-6">
-            <div className="max-w-[540px] pt-[90px] pb-[46px] md:py-[84px] text-white">
-              <span className="inline-flex items-center rounded-full bg-white/[.17] border border-white/[.22] px-[13px] py-2 text-xs font-bold uppercase tracking-[0.04em]">
-                {t("home.hero.eyebrow", lang)}
-              </span>
-              <h1 className="mt-6 mb-5 text-[61px] md:text-[clamp(54px,7vw,86px)] leading-[0.96] font-black tracking-[-0.055em]">
-                {t("home.hero.title", lang)}
+          <div aria-hidden className="md:hidden absolute inset-0 bg-[linear-gradient(0deg,rgba(15,17,18,.85)_0%,rgba(15,17,18,.55)_50%,rgba(15,17,18,.1)_100%)]" />
+          <div aria-hidden className="hidden md:block absolute inset-0 bg-[linear-gradient(90deg,rgba(17,19,19,.72)_0%,rgba(17,19,19,.5)_38%,rgba(17,19,19,0)_70%)]" />
+          <div className="absolute inset-0 flex items-end md:items-center">
+            <div className={`${wrap} w-full`}>
+            <div className="py-7 md:py-0 max-w-[640px] text-white">
+              <h1 className="text-[34px] md:text-[clamp(44px,5.1vw,72px)] leading-[1.03] font-extrabold tracking-[-0.05em] mb-3 md:mb-6">
+                {t("eco.hero.title", lang)}
+                <span className="text-brand">.</span>
               </h1>
-              <p className="max-w-[460px] text-base md:text-lg leading-[1.55] text-white/90 mb-7">
-                {t("home.hero.sub", lang)}
+              <p className="text-base md:text-xl leading-[1.55] text-white/90 mb-5 md:mb-8 max-w-[480px]">
+                {t("eco.hero.sub", lang)}
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link href="/contact" className={pill.primary}>
-                  {t("nav.contact", lang)} <span aria-hidden>→</span>
+                <Link href="/listings" className={pill.primary}>
+                  <svg aria-hidden viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+                    <circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" />
+                  </svg>
+                  {t("eco.hero.listings", lang)} <span aria-hidden>→</span>
+                </Link>
+                <Link href="/for-operators" className={pill.secondary}>
+                  <svg aria-hidden viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h6M10 21v-3h4v3" />
+                  </svg>
+                  {t("nav.forOperators", lang)} <span aria-hidden>→</span>
                 </Link>
               </div>
+            </div>
             </div>
           </div>
         </section>
 
-        {/* ── Features ────────────────────────────────────────────── */}
-        <section id="features" className="scroll-mt-20 pt-8 pb-10 md:pt-[42px] md:pb-[58px]">
-          <div className="max-w-[1160px] mx-auto px-4 md:px-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-3 gap-y-6 sm:gap-x-[26px] sm:gap-y-7">
-            {FEATURES.map((f) => (
-              <article key={f.title} className="text-center px-2 py-1.5">
-                <div className="mx-auto mb-[13px] grid place-items-center w-[54px] h-[54px] rounded-[17px] bg-brand-soft text-brand">
-                  <svg
-                    aria-hidden
-                    viewBox="0 0 24 24"
-                    className="w-[25px] h-[25px]"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.8}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    {f.icon}
-                  </svg>
+        {/* ── Explore spaces ──────────────────────────────────────── */}
+        <section id="spaces" className={`${wrap} scroll-mt-20 py-16 md:py-[90px]`}>
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 mb-8">
+            <div>
+              <p className={kicker}>{t("eco.list.kicker", lang)}</p>
+              <h2 className={`${h2} mt-3 mb-3 text-ink`}>{t("eco.list.title", lang)}</h2>
+              <p className="text-base text-ink-3 max-w-[560px]">{t("eco.list.sub", lang)}</p>
+            </div>
+            <Link href="/listings" className="shrink-0 text-sm font-bold text-brand-ink hover:underline">
+              {t("eco.list.more", lang)} <span aria-hidden>→</span>
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-[18px]">
+            {CATEGORIES.map((c) => (
+              <Link
+                key={c.title}
+                href="/listings"
+                className="overflow-hidden rounded-[18px] bg-white border border-line transition-all duration-200 hover:-translate-y-1 hover:shadow-lift"
+              >
+                <div className="relative h-[130px] md:h-[190px]">
+                  <Image src={c.img} alt={t(c.alt, lang)} fill sizes="(min-width: 1024px) 300px, 50vw" className="object-cover" />
                 </div>
-                <h3 className="text-[15px] leading-tight font-extrabold tracking-[-0.02em] text-ink mb-[7px]">
-                  {t(f.title, lang)}
-                </h3>
-                <p className="text-[13px] leading-normal text-ink-3">{t(f.desc, lang)}</p>
-              </article>
+                <div className="p-3 md:p-[18px]">
+                  <div className="flex items-center gap-2.5 mb-1.5">
+                    <svg aria-hidden viewBox="0 0 48 48" className="shrink-0 w-6 h-6 md:w-7 md:h-7 text-brand" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                      {c.icon}
+                    </svg>
+                    <h3 className="text-sm md:text-[17px] font-bold tracking-[-0.02em] text-ink">{t(c.title, lang)}</h3>
+                  </div>
+                  <p className="text-[12px] md:text-[13px] leading-[1.45] text-ink-3">{t(c.desc, lang)}</p>
+                </div>
+              </Link>
             ))}
           </div>
         </section>
 
-        {/* ── Product showcase ────────────────────────────────────── */}
-        <section id="platform" className="scroll-mt-20 bg-cream-2 pt-9 pb-14 md:pt-[54px] md:pb-[82px]">
-          <div className="max-w-[1160px] mx-auto px-4 md:px-6 grid grid-cols-1 lg:grid-cols-[1.05fr_.95fr] items-center gap-9 lg:gap-[70px]">
-            <div className="min-w-0">
-              <Image
-                src="/images/home/product-devices.png"
-                alt={t("home.show.alt", lang)}
-                width={1115}
-                height={690}
-                sizes="(min-width: 1024px) 640px, 100vw"
-                className="w-full lg:w-[112%] lg:max-w-none lg:-ml-[5%] h-auto drop-shadow-[0_12px_16px_rgba(35,25,15,.08)]"
-              />
-            </div>
-            <div>
-              <p className={kicker}>{t("home.show.kicker", lang)}</p>
-              <h2 className="mt-3.5 mb-[18px] text-[39px] md:text-[clamp(36px,4vw,52px)] leading-[1.02] font-extrabold tracking-[-0.046em] text-ink">
-                {t("home.show.title", lang)}
-              </h2>
-              <p className="text-base leading-[1.65] text-ink-3 mb-[22px]">{t("home.show.sub", lang)}</p>
-              <ul className="grid gap-3 mt-6">
-                {(["home.show.c1", "home.show.c2", "home.show.c3"] as const).map((k) => (
-                  <li key={k} className="flex items-center gap-[11px] text-[15px] font-semibold text-ink">
-                    <span aria-hidden className="grid place-items-center shrink-0 w-[22px] h-[22px] rounded-full bg-brand text-white text-[13px]">
-                      ✓
-                    </span>
-                    {t(k, lang)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* ── Space models ────────────────────────────────────────── */}
-        <section id="solutions" className="scroll-mt-20 py-14 md:pt-[76px] md:pb-[84px]">
-          <div className="max-w-[1160px] mx-auto px-4 md:px-6">
-            <div className="text-center max-w-[720px] mx-auto mb-[25px] md:mb-[34px]">
-              <p className={kicker}>{t("home.models.kicker", lang)}</p>
-              <h2 className="mt-3 mb-3 text-[32px] md:text-[clamp(32px,4vw,44px)] leading-[1.08] font-extrabold tracking-[-0.04em] text-ink">
-                {t("home.models.title", lang)}
-              </h2>
-              <p className="text-base text-ink-3">{t("home.models.sub", lang)}</p>
-            </div>
-
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
-              {MODELS.map((m) => (
-                <article
-                  key={m.title}
-                  className="overflow-hidden rounded-[15px] md:rounded-[19px] bg-cream border border-[#f3e9df] transition-all duration-200 hover:-translate-y-1 hover:shadow-lift"
-                >
-                  <div className="relative h-[130px] md:h-[190px]">
-                    <Image
-                      src={m.img}
-                      alt={t(m.alt, lang)}
-                      fill
-                      sizes="(min-width: 1024px) 280px, 50vw"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="p-3 md:px-[17px] md:pt-[17px] md:pb-[19px]">
-                    <span className="inline-block mb-2 text-[10px] font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-                      {t(m.tag, lang)}
-                    </span>
-                    <h3 className="text-sm md:text-[17px] font-bold tracking-[-0.02em] text-ink mb-[5px]">
-                      {t(m.title, lang)}
-                    </h3>
-                    <p className="text-[11px] md:text-[13px] leading-[1.45] text-ink-3">{t(m.desc, lang)}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            <p className="mt-[22px] text-center text-[13px] text-ink-3">{t("home.models.note", lang)}</p>
-          </div>
-        </section>
-
-        {/* ── Closing CTA ─────────────────────────────────────────── */}
-        <section id="start" className="pb-12 md:pb-[78px]">
-          <div className="max-w-[1160px] mx-auto px-4 md:px-6">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 md:gap-7 rounded-3xl bg-[#fff2e7] border border-[#ffead9] p-6 md:px-[34px] md:py-7">
-              <div className="flex items-center gap-3 md:gap-[18px]">
-                <span aria-hidden className="text-4xl text-brand">↗</span>
-                <h2 className="text-[23px] md:text-[25px] leading-[1.12] font-extrabold tracking-[-0.03em] text-ink max-w-[16ch]">
-                  {t("home.cta.title", lang)}
-                </h2>
-              </div>
-              <p className="text-[13px] md:text-sm text-ink-3 max-w-[330px]">{t("home.cta.sub", lang)}</p>
-              <Link href="/contact" className={`${pill.primary} w-full md:w-auto`}>
-                {t("home.cta.button", lang)} <span aria-hidden>→</span>
+        {/* ── Community ───────────────────────────────────────────── */}
+        <section id="community" className={`${wrap} scroll-mt-20 pb-6`}>
+          <div className="grid md:grid-cols-2 overflow-hidden rounded-[28px] bg-panel text-white min-h-[340px]">
+            <div className="p-8 md:p-[54px] self-center">
+              <p className={`${kicker} text-brand-light`}>{t("eco.com.kicker", lang)}</p>
+              <h2 className={`${h2} mt-3 mb-4`}>{t("eco.com.title", lang)}</h2>
+              <p className="text-base leading-[1.6] text-white/75 mb-7 max-w-[460px]">{t("eco.com.sub", lang)}</p>
+              <Link href="/search-site" className={pill.primary}>
+                {t("eco.com.cta", lang)} <span aria-hidden>→</span>
               </Link>
+            </div>
+            <div className="relative min-h-[240px]">
+              <Image src="/images/home/eco-hero-community.jpg" alt={t("eco.com.alt", lang)} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
+            </div>
+          </div>
+        </section>
+
+        {/* ── For operators ───────────────────────────────────────── */}
+        <section id="operators" className={`${wrap} scroll-mt-20 pt-6 pb-16 md:pb-[100px]`}>
+          <div className="grid md:grid-cols-2 overflow-hidden rounded-[28px] bg-cream border border-line min-h-[340px]">
+            <div className="p-8 md:p-[54px] self-center">
+              <p className={kicker}>{t("eco.op.kicker", lang)}</p>
+              <h2 className={`${h2} mt-3 mb-4 text-ink`}>{t("eco.op.title", lang)}</h2>
+              <p className="text-base leading-[1.6] text-ink-3 mb-7 max-w-[480px]">{t("eco.op.sub", lang)}</p>
+              <Link href="/for-operators" className={pill.primary}>
+                {t("eco.op.cta", lang)} <span aria-hidden>→</span>
+              </Link>
+            </div>
+            {/* Illustrative dashboard, drawn in markup like the prototype. */}
+            <div aria-hidden className="relative hidden md:flex items-center p-8 pr-0">
+              <div className="w-full rounded-l-2xl bg-white shadow-lift border border-line overflow-hidden text-[12px]">
+                <div className="flex justify-between items-center px-4 py-3 border-b border-line">
+                  <b className="text-ink"><span className="text-brand">●</span> cosystem.</b>
+                  <span className="text-ink-3">{t("eco.dash.overview", lang)}</span>
+                </div>
+                <div className="grid grid-cols-[120px_1fr]">
+                  <ul className="bg-canvas p-4 space-y-2.5 text-ink-3">
+                    {DASH_MENU.map((k, i) => (
+                      <li key={k} className={i === 0 ? "font-bold text-brand-ink" : ""}>{t(k, lang)}</li>
+                    ))}
+                  </ul>
+                  <div className="p-4">
+                    <strong className="text-ink text-sm">{t("eco.dash.overview", lang)}</strong>
+                    <div className="grid grid-cols-3 gap-2 my-3">
+                      {([["128", "eco.dash.members"], ["24", "eco.dash.bookings"], ["06", "eco.dash.events"]] as const).map(([n, k]) => (
+                        <div key={k} className="rounded-lg border border-line p-2 text-ink-3">
+                          <b className="block text-lg text-ink">{n}</b>{t(k, lang)}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex items-end gap-1.5 h-[90px]">
+                      {[40, 62, 48, 75, 58, 88, 70, 95].map((h, i) => (
+                        <i key={i} className="flex-1 rounded-t bg-brand-light" style={{ height: `${h}%` }} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>

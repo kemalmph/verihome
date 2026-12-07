@@ -12,8 +12,8 @@ import { t, type StringKey } from "@/lib/i18n/strings";
  * bookings and payments should not hide its legal terms.
  */
 const LINKS: { href: string; label: StringKey; alpha?: boolean }[] = [
-  { href: "/#features", label: "footer.product" },
-  { href: "/#solutions", label: "footer.solutions" },
+  { href: "/for-operators#features", label: "footer.product" },
+  { href: "/for-operators#solutions", label: "footer.solutions" },
   // Moved here from the header's Resources menu (1 Dec 2026). Both are still
   // early, so they carry an "alpha" chip.
   { href: "/listings", label: "nav.r.marketplace", alpha: true },

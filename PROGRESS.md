@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -2499,3 +2499,41 @@ node scripts/test-<nama>.js
 
 Jalankan `test-coworking-admin` **lebih dulu** setelah reset — ia menuntut
 tabel `sites` kosong, dan suite lain meninggalkan site.
+
+
+## Sesi 7 Des 2026 (homepage ekosistem)
+
+Branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration.
+
+- Homepage lama ("Run Your Space.") dipindah utuh ke `/for-operators`
+  (`src/app/for-operators/page.tsx`). Anchor menu Produk/Solusi dan footer
+  sekarang `/for-operators#features|platform|solutions`.
+- Homepage baru `src/app/page.tsx` dari prototype owner
+  `cosystem-homepage-prototype.zip`: hero ekosistem, rail 4 kategori,
+  "Explore spaces" (4 kartu → `/listings`), band komunitas (→ `/search-site`,
+  belum ada halaman komunitas), kartu operator (→ `/for-operators`).
+  Font tetap Inter dan warna pakai token (prototype memakai DM Sans + hex).
+  Foto: `public/images/home/eco-*.jpg`. Teks EN/ID di `strings.ts` (`eco.*`).
+- Header: "Listings" kembali ke nav; menu Produk diawali "For Operators".
+- `scripts/test-homepage-links.js` disesuaikan: 34 lulus; 2 gagal hanya di
+  container (`/search-site` butuh `SUPABASE_SERVICE_ROLE_KEY`, gambar
+  eksternal tak bisa di-resolve) — bukan dari perubahan ini.
+- System Reference mungkin perlu catatan rute `/for-operators` (bagian
+  halaman publik) — keputusan owner.
+- Revisi owner (sesi yang sama): kotak putih kategori di bawah hero dihapus;
+  keempat tipe ruang (Coworking, Creative Hub, Co-living, Managed Residences)
+  kini jadi kartu foto di bawah "Find a place to work, create, and connect"
+  (→ `/listings`). Foto Managed Residences sementara memakai foto kantor
+  privat — perlu foto hunian dari owner.
+- Revisi owner 2: foto hero baru (`eco-hero.webp`, lounge "Community Talk")
+  ditampilkan utuh tanpa crop, selebar layar, di bawah judul hero. Foto
+  Managed Residences diganti `eco-residence.webp` (apartemen terkelola).
+- Revisi owner 3: judul, subjudul, dan tombol hero kini menimpa foto
+  (teks putih, gradasi gelap dari kiri) mulai `md`; foto tetap utuh. Di HP
+  foto terlalu pendek untuk menampung teks, jadi teks ada di pita gelap di
+  bawah foto.
+- Revisi owner 4: di HP foto hero di-crop jadi bingkai tinggi (640px,
+  fokus ke lounge & layar Community Talk) dan teks menimpanya di bagian
+  bawah dengan gradasi gelap dari bawah. Desktop tetap utuh tanpa crop.
+- Revisi owner 5: crop HP digeser ke area meja kerja (`object-[18%_center]`).
+- Revisi owner 6: hero HP dipendekkan 640 → 520px; judul 34px, jarak teks dirapatkan (desktop tidak berubah).
