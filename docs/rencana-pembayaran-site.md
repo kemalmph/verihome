@@ -101,6 +101,7 @@ Satu baris per permintaan bayar ke gateway.
 | `target_kind` | `folio` (member/grup), `reservation`, `membership_period`, `sale` |
 | `target_id` | id holder/reservasi/periode/penjualan |
 | `amount` | dikunci saat dibuat; tagihan berubah → intent lama dibatalkan |
+| `service_fee`, `service_fee_payer` | biaya layanan Cosystem Pay saat intent dibuat (`cosystem_pay_service_fee`) dan siapa yang membayar (`visitor` / `site`); dikunci (keputusan 8 Des 2026) |
 | `provider`, `external_id` | `external_id` **UNIQUE** |
 | `checkout_url`, `expires_at` | |
 | `status` | `pending` → `paid` \| `expired` \| `failed` \| `cancelled` |
@@ -240,15 +241,94 @@ Sesuai rencana, dengan beberapa penyesuaian:
      lulus KYC gateway sendiri.
    - **Usulan:** (a) hanya untuk site milik Cosystem (tanpa `owner_id`) di
      fase 3; site pihak ketiga hanya lewat (b), di fase 5.
-2. **Gateway:** tetap Xendit (integrasi sudah setengah jadi) atau yang lain
-   (Midtrans, dll.)?
-3. **Biaya gateway** ditanggung siapa: site, member (biaya layanan
-   ditambahkan ke tagihan), atau Cosystem? Apakah Cosystem mengambil fee
-   platform di atasnya?
+2. **Gateway:** ~~tetap Xendit atau yang lain (Midtrans, dll.)?~~
+   **Diputuskan owner 7 Des 2026: tetap Xendit.** Perbandingan dengan
+   Midtrans/DOKU (usulan 5 di bawah) tidak perlu lagi.
+3. **Biaya gateway** ditanggung siapa? Apakah Cosystem mengambil fee?
+   **Diputuskan owner 8 Des 2026:** biaya Xendit ditanggung site. Cosystem
+   mengambil **biaya layanan Cosystem Pay 2%, minimum Rp2.000, maksimum
+   Rp25.000**, yang bisa diubah di `/admin/settings`. Rinciannya ada di
+   subbagian "Biaya layanan Cosystem Pay" di bawah.
 4. **Instrumen** yang dibuka: VA, QRIS, e-wallet, kartu — semua, atau dipilih
    per site?
 5. **Bayar sebagian lewat Cosystem Pay**: usulan tidak — hanya sisa tagihan
    penuh. Cicilan tetap lewat kanal manual.
+
+### Biaya layanan Cosystem Pay (keputusan owner 8 Des 2026)
+
+Menggantikan usulan "fee platform 1%" dan "tagihan minimum" di subbagian
+tarif di bawah. Usulan tagihan minimum gugur: booking atau membership harian
+Rp100 ribu yang dibayar sendiri oleh member justru paling butuh Cosystem Pay.
+
+- **Biaya layanan.** Pendapatan Cosystem untuk setiap pembayaran lewat
+  Cosystem Pay, dengan nama "Biaya layanan", bukan "biaya transaksi" atau
+  "biaya admin".
+  - Besarnya **persentase tagihan, dibatasi minimum dan maksimum, sama untuk
+    semua metode bayar**. Karena tidak bergantung metode, biaya ini bukan
+    *surcharge* atas biaya PJP (PBI 23/6/PBI/2021 Pasal 52). Bentuk ini tetap
+    perlu dicek ke ahli hukum, bersama keputusan 1.
+  - Tarif awalnya 2%, minimum Rp2.000, maksimum Rp25.000.
+- **Diubah di `/admin/settings`** (izin `platform.settings`), kartu "Biaya
+  layanan Cosystem Pay".
+  - Disimpan di `platform_settings.service_fee_pct`, `service_fee_min` dan
+    `service_fee_max` (migration `20261219090000_cosystem_pay_service_fee`).
+  - CHECK-nya: 0–10%, minimum ≥ 0, maksimum ≥ minimum, maksimum ≤ Rp1.000.000.
+  - Dihitung di satu tempat, fungsi `cosystem_pay_service_fee(amount)`, yang
+    hanya bisa dijalankan `service_role`.
+  - Diuji oleh `scripts/test-service-fee.js`, termasuk bahwa contoh di
+    halaman admin sama dengan hasil fungsi.
+- **Dikunci per tagihan.** Saat fase 3 dibangun, setiap
+  `site_payment_intents` menyalin biaya layanan yang berlaku saat dibuat,
+  seperti `bookings.commission_pct`. Perubahan tarif tidak mengubah tagihan
+  yang sudah terbit.
+- **Site memilih siapa yang membayar.**
+  - *Pengunjung*: satu baris "Biaya layanan" di invoice; ini default.
+  - *Site*: dipotong dari pembayaran, pengunjung tidak melihatnya.
+  - Tarifnya tidak bisa diubah site.
+- **Biaya Xendit ditanggung site** dan dipotong dari pembayaran. Pengunjung
+  tidak pernah melihatnya.
+- **Rincian ke owner**, per transaksi dan di simulasi. Contoh day pass
+  Rp100.000 lewat QRIS, biaya layanan dibayar pengunjung:
+
+  | | |
+  |---|---|
+  | Dibayar pengunjung | Rp102.000 |
+  | − Biaya layanan Cosystem (2%, min. Rp2.000) | −Rp2.000 |
+  | − Biaya Xendit: QRIS 0,7% | −Rp714 |
+  | − Biaya Xendit: biaya tetap | −Rp4.000 |
+  | − PPN 11% atas biaya Xendit | −Rp519 |
+  | **Diterima site** | **Rp94.767** |
+
+  Di buku besar: biaya layanan adalah pendapatan Cosystem (akun baru di fase
+  3, mis. `revenue_service_fee`), biaya Xendit adalah `expense_payment_fee`
+  milik site. Kalau Cosystem PKP, biaya layanan kena PPN.
+- **Site milik Cosystem** tetap menagih biaya layanan bila memilih
+  "pengunjung". Bila memilih "site", biaya layanan hanya perpindahan di dalam
+  Cosystem sendiri, sehingga tidak diposting.
+
+### Kartu Cosystem Pay di Back office › Kanal Pembayaran (fase 3)
+
+Yang diatur owner site (`site.settings`):
+
+1. **Aktivasi.** Status: belum aktif → menunggu verifikasi → aktif.
+   - Site pihak ketiga mengisi data usaha untuk verifikasi Xendit (xenPlatform,
+     fase 5): KTP/NPWP pemilik, NIB atau akta, dan rekening.
+   - Site milik Cosystem langsung aktif.
+2. **Rekening pencairan.** Bank, nomor, dan nama pemilik; nama harus sama
+   dengan data verifikasi. Jadwalnya mingguan dan hanya ditampilkan, tidak
+   dipilih.
+3. **Metode yang dibuka.** QRIS (default aktif) dan Virtual Account dengan
+   pilihan bank, mengikuti yang tersedia di Xendit. E-wallet dan kartu
+   "belum tersedia". Minimal satu metode aktif.
+4. **Biaya layanan dibayar oleh**: pengunjung (default) atau site.
+5. **Dipakai untuk**: booking online, link tagihan/folio, membership dari
+   panel member — ketiganya default aktif; kasir (QR dinamis di layar) default
+   mati, karena QRIS statis bank site lebih murah di kasir.
+6. **Simulasi.** Owner memasukkan nilai tagihan, lalu tampil yang dibayar
+   pengunjung, biaya layanan, biaya Xendit, dan yang diterima site.
+
+Bukan pilihan owner site: tarif biaya layanan (Cosystem, `/admin/settings`)
+dan biaya Xendit.
 
 ### Tarif Xendit dan usulan fee (dicek 7 Des 2026, untuk keputusan 2 dan 3)
 
@@ -294,13 +374,14 @@ dengan PPN, per tagihan:
    tagihan" di keputusan 3 dicoret. Pastikan dengan ahli hukum, bersama
    keputusan 1. Site boleh memasukkan biayanya ke harga jual, tapi bukan
    sebagai baris biaya terpisah.
-2. **Tagihan minimum Cosystem Pay Rp250.000.** Di bawah itu, tagihan hanya
+2. ~~**Tagihan minimum Cosystem Pay Rp250.000.**~~ *Gugur 8 Des 2026:
+   tidak ada minimum (lihat "Biaya layanan Cosystem Pay").* Di bawah itu, tagihan hanya
    lewat kanal manual (QRIS statis milik bank site sendiri, tunai). Penjualan
    kecil di kasir tidak masuk Cosystem Pay.
 3. **Instrumen mengikuti besar tagihan** (keputusan 4). Tagihan ≥ Rp2.000.000
    ditawarkan VA lebih dulu, karena biayanya flat. Kartu baru dibuka setelah
    cakupan biaya tetapnya jelas.
-4. **Fee platform Cosystem** hanya untuk site pihak ketiga (fase 5,
+4. ~~**Fee platform Cosystem**~~ *Diganti biaya layanan 8 Des 2026.* Usulan semula: hanya untuk site pihak ketiga (fase 5,
    xenPlatform): **1% dari tagihan, minimum Rp1.000, maksimum Rp25.000**.
    - Batas atas: transfer manual gratis bagi site. Tanpa batas, kontrak
      besar akan selalu dibayar manual.
@@ -309,13 +390,19 @@ dengan PPN, per tagihan:
    - Iuran xenPlatform Rp25.000 per site per bulan ditanggung Cosystem dan
      tertutup oleh fee dari beberapa transaksi.
    - Site milik Cosystem (fase 3) tidak dikenai fee platform.
-5. **Bandingkan dengan gateway lain** sebelum keputusan 2 dikunci. Biaya
+5. ~~**Bandingkan dengan gateway lain** sebelum keputusan 2 dikunci.~~
+   Selesai: owner memilih tetap Xendit (7 Des 2026). Biaya
    tetap Rp4.000 adalah perubahan besar sejak integrasi Xendit dimulai.
    Midtrans dan DOKU belum dicek di sini.
 6. **Tampilkan ke site sebelum mengaktifkan** (fase 3, kartu Cosystem Pay):
    biaya per instrumen dan contoh perhitungan seperti tabel di atas.
 
 #### Total yang dipotong dari owner (biaya Xendit + fee Cosystem)
+
+*Tabel ini memakai usulan lama, fee 1% yang selalu dipotong dari owner. Sejak
+8 Des 2026 yang berlaku biaya layanan 2% (minimum Rp2.000, maksimum
+Rp25.000), dan site bisa membebankannya ke pengunjung. Bila dibebankan ke
+pengunjung, potongan ke site tinggal biaya Xendit (tabel sebelumnya).*
 
 Owner biasanya hanya ingin tahu total. Rumusnya: biaya Xendit dengan PPN
 ditambah fee Cosystem 1% (minimum Rp1.000, maksimum Rp25.000). QRIS dihitung
@@ -345,10 +432,9 @@ Usulan untuk sistem:
 - **Arahkan ke instrumen termurah.** QRIS lebih murah sampai sekitar Rp1,3
   juta (titik impas: 0,777% × tagihan + Rp4.440 = Rp14.430). Di atasnya VA
   lebih murah. Halaman bayar menawarkan yang termurah lebih dulu.
-- **Tagihan kecil sebaiknya tetap manual.** Di bawah Rp500.000 totalnya
-  3–7%, sedangkan QRIS statis dari bank owner sendiri hanya kena MDR 0,7%.
-  Minimum Rp250.000 (usulan 2 di atas) bisa dinaikkan ke Rp500.000; keputusan
-  owner.
+- ~~**Tagihan kecil sebaiknya tetap manual.**~~ *Gugur 8 Des 2026: tidak
+  ada minimum. Di kasir, kanal manual tetap pilihan default (kartu Cosystem
+  Pay, butir 5).*
 
 **Dua jenis owner, dua aturan fee.**
 
