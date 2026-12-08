@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlatformSettings, countBookingsUnaffected } from "@/lib/actions/settings-actions";
 import { CommissionSettingsForm } from "./CommissionSettingsForm";
+import { ServiceFeeSettingsForm } from "./ServiceFeeSettingsForm";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,8 @@ export default async function AdminSettingsPage() {
             updatedByName={settings.updated_by_name}
             unaffectedBookings={unaffected}
           />
+
+          <ServiceFeeSettingsForm initial={settings.service_fee} />
 
           {/* Which properties the default actually governs. A rate with no
               visible consequences is how the old one stayed unset for months. */}

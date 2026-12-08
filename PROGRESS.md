@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-07 (keputusan owner: gateway Cosystem Pay **tetap Xendit** — dicatat di `docs/rencana-pembayaran-site.md` keputusan 2; dokumen saja, branch `claude/eager-pasteur-unau57`, belum ada PR) · sebelumnya 2026-12-07 (tarif Xendit dicek dan usulan fee Cosystem Pay ditulis di `docs/rencana-pembayaran-site.md`, subbagian "Tarif Xendit dan usulan fee", termasuk tabel total potongan ke owner — dokumen saja, tanpa migration, branch `claude/eager-pasteur-unau57`, **PR #74**; System Reference tidak diubah) · sebelumnya 2026-12-08 (fase 4 rencana panel member — Tagihan & Membership per site, tagihan per site di beranda; tanpa migration; branch `claude/fase-4-panel-member`, **PR #73**, System Reference v60; lihat "Sesi 8 Des 2026 (fase 4 panel member)") · sebelumnya 2026-12-07 (fase 3 rencana panel member — beranda `/account` baru, subhalaman site member `/account/site/[id]` (Dashboard, Event, Peraturan), sidebar "Tempat saya", `requireSiteMember`, `MEMBER_FEATURES`; tanpa migration; branch `claude/fase-3-panel-member-b0u19z`, **PR #72**, System Reference v59; lihat "Sesi 7 Des 2026 (fase 3 panel member)") · sebelumnya 2026-12-07 (subpanel **Kontrak** di panel site + "Tautkan akun" + fungsi `create_unit_contract`, dan fase 2 rencana panel member — penyewa hunian otomatis jadi member; migration `20261217090000` dan `20261218090000` di produksi sebagai `20261207150125` dan `20261207150202`; System Reference v58; branch `claude/nifty-lamport-7gkk9j`, **PR #71**; lihat "Sesi 7 Des 2026 (subpanel Kontrak)" dan "Sesi 7 Des 2026 (penyewa jadi member)") · sebelumnya 2026-12-07 (fase 1 rencana panel member — profil member jadi data akun, `/account/profil`; migration `20261216090000` di produksi sebagai `20261207141644`; branch `claude/elegant-volta-9huphj`, **PR #69**; lihat "Sesi 7 Des 2026 (profil jadi akun)") · sebelumnya 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-08 (biaya layanan Cosystem Pay 2%/min Rp2.000/maks Rp25.000, bisa diubah di `/admin/settings`; gateway tetap Xendit; biaya Xendit ditanggung site — migration `20261219090000` **belum di produksi**, branch `claude/eager-pasteur-unau57`, belum ada PR; lihat "Sesi 8 Des 2026 (biaya layanan Cosystem Pay)") · sebelumnya 2026-12-07 (tarif Xendit dicek dan usulan fee Cosystem Pay ditulis di `docs/rencana-pembayaran-site.md`, subbagian "Tarif Xendit dan usulan fee", termasuk tabel total potongan ke owner — dokumen saja, tanpa migration, branch `claude/eager-pasteur-unau57`, **PR #74**; System Reference tidak diubah) · sebelumnya 2026-12-08 (fase 4 rencana panel member — Tagihan & Membership per site, tagihan per site di beranda; tanpa migration; branch `claude/fase-4-panel-member`, **PR #73**, System Reference v60; lihat "Sesi 8 Des 2026 (fase 4 panel member)") · sebelumnya 2026-12-07 (fase 3 rencana panel member — beranda `/account` baru, subhalaman site member `/account/site/[id]` (Dashboard, Event, Peraturan), sidebar "Tempat saya", `requireSiteMember`, `MEMBER_FEATURES`; tanpa migration; branch `claude/fase-3-panel-member-b0u19z`, **PR #72**, System Reference v59; lihat "Sesi 7 Des 2026 (fase 3 panel member)") · sebelumnya 2026-12-07 (subpanel **Kontrak** di panel site + "Tautkan akun" + fungsi `create_unit_contract`, dan fase 2 rencana panel member — penyewa hunian otomatis jadi member; migration `20261217090000` dan `20261218090000` di produksi sebagai `20261207150125` dan `20261207150202`; System Reference v58; branch `claude/nifty-lamport-7gkk9j`, **PR #71**; lihat "Sesi 7 Des 2026 (subpanel Kontrak)" dan "Sesi 7 Des 2026 (penyewa jadi member)") · sebelumnya 2026-12-07 (fase 1 rencana panel member — profil member jadi data akun, `/account/profil`; migration `20261216090000` di produksi sebagai `20261207141644`; branch `claude/elegant-volta-9huphj`, **PR #69**; lihat "Sesi 7 Des 2026 (profil jadi akun)") · sebelumnya 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -57,6 +57,58 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 8 Des 2026 (biaya layanan Cosystem Pay) — belum ada PR
+
+Branch `claude/eager-pasteur-unau57`. Keputusan owner untuk rencana pembayaran
+(`docs/rencana-pembayaran-site.md`, keputusan 2 dan 3, subbagian "Biaya
+layanan Cosystem Pay" dan "Kartu Cosystem Pay"):
+
+- **Gateway tetap Xendit.**
+- **Biaya Xendit ditanggung site.** Dilarang dibebankan ke pengunjung per
+  metode (PBI 23/6/PBI/2021 Pasal 52).
+- **Biaya layanan Cosystem Pay 2%, minimum Rp2.000, maksimum Rp25.000.**
+  - Sama untuk semua metode. Site memilih pengunjung atau site yang
+    membayarnya.
+  - Bisa diubah di `/admin/settings`.
+- **Tidak ada tagihan minimum.** Usulan lama gugur.
+
+Yang dibangun:
+
+- Migration **`20261219090000_cosystem_pay_service_fee.sql`**, **belum
+  diterapkan ke produksi**:
+  - Kolom `platform_settings.service_fee_pct` / `_min` / `_max` (default 2 /
+    2000 / 25000) dengan CHECK.
+  - Fungsi `cosystem_pay_service_fee(amount)`, hanya bisa dijalankan
+    `service_role`.
+- `/admin/settings`: kartu baru **Biaya layanan Cosystem Pay**
+  (`ServiceFeeSettingsForm`, `saveServiceFee`, izin `platform.settings`),
+  dengan contoh untuk tagihan Rp100 ribu, Rp1 juta, Rp5 juta dan Rp50 juta.
+- `src/lib/payment/service-fee.ts`: salinan rumus untuk contoh di halaman.
+  Fungsi SQL tetap yang berwenang.
+- Cosystem Pay sendiri belum ada. Tarif ini baru dipakai di fase 3, dan saat
+  itu dikunci per intent.
+
+Pengujian:
+
+- `scripts/test-service-fee.js` **baru, 20/20 lulus** di Postgres 16 lokal
+  (shim). Isinya: tarif awal, pembulatan, minimum dan maksimum, contoh di
+  halaman sama dengan fungsi SQL, penolakan CHECK, dan grant.
+  - Migration `20261216090000` gagal di shim (`auth.users.last_sign_in_at`
+    tidak ada di shim). Ini soal shim, tidak terkait perubahan ini.
+- `tsc`, `eslint` dan `next build` bersih; `check-migration-completeness` OK.
+- Tes browser untuk halaman admin tidak dijalankan (tidak ada stack Supabase
+  lokal).
+
+Sebelum merge:
+
+- Terapkan migration lewat MCP `apply_migration` setelah owner setuju.
+- Sesudahnya cek: satu baris `platform_settings` dengan 2 / 2000 / 25000,
+  dan fungsi tidak bisa dijalankan anon/authenticated.
+
+System Reference belum diubah. Bila owner minta, yang perlu disentuh: §2
+(kolom `platform_settings`) dan §21 (*Payment channels*: biaya layanan,
+belum aktif).
 
 ### Sesi 8 Des 2026 (fase 4 panel member) — PR #73
 

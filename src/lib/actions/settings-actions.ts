@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/guards";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { serviceFeeRateError, type ServiceFeeRate } from "@/lib/payment/service-fee";
 
 export interface PlatformSettings {
   default_commission_pct: number | null;
+  /** Cosystem Pay service fee (20261219090000). */
+  service_fee: ServiceFeeRate;
   updated_at: string | null;
   updated_by_name: string | null;
 }
@@ -19,7 +22,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   const admin = createAdminClient();
   const { data } = await admin
     .from("platform_settings")
-    .select("default_commission_pct, updated_at, updated_by")
+    .select("default_commission_pct, service_fee_pct, service_fee_min, service_fee_max, updated_at, updated_by")
     .eq("id", 1)
     .maybeSingle();
 
@@ -33,6 +36,11 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   return {
     default_commission_pct:
       data?.default_commission_pct == null ? null : Number(data.default_commission_pct),
+    service_fee: {
+      pct: Number(data?.service_fee_pct ?? 2),
+      min: Number(data?.service_fee_min ?? 2000),
+      max: Number(data?.service_fee_max ?? 25000),
+    },
     updated_at: data?.updated_at ?? null,
     updated_by_name: updatedByName,
   };
@@ -89,4 +97,42 @@ export async function saveDefaultCommission(formData: FormData) {
   revalidatePath("/admin/settings");
   revalidatePath("/admin");
   return { success: true, saved: pct };
+}
+
+/**
+ * The Cosystem Pay service fee: percent of the bill, floor and ceiling, in
+ * rupiah. Applies to payments made through Cosystem Pay from now on; once
+ * Cosystem Pay exists each payment intent copies the fee it was issued with.
+ */
+export async function saveServiceFee(formData: FormData) {
+  let caller;
+  try { caller = await requirePermission("platform.settings"); } catch (e) { return { error: (e as Error).message }; }
+
+  const num = (k: string) => {
+    const raw = String(formData.get(k) ?? "").trim().replace(/\./g, "").replace(",", ".");
+    return raw === "" ? NaN : Number(raw);
+  };
+  const pctRaw = String(formData.get("service_fee_pct") ?? "").trim().replace(",", ".");
+  const rate: ServiceFeeRate = {
+    pct: pctRaw === "" ? NaN : Math.round(Number(pctRaw) * 100) / 100,   // numeric(5,2)
+    min: num("service_fee_min"),
+    max: num("service_fee_max"),
+  };
+  const invalid = serviceFeeRateError(rate);
+  if (invalid) return { error: invalid };
+
+  const { error } = await createAdminClient()
+    .from("platform_settings")
+    .update({
+      service_fee_pct: rate.pct,
+      service_fee_min: rate.min,
+      service_fee_max: rate.max,
+      updated_at: new Date().toISOString(),
+      updated_by: caller.id,
+    })
+    .eq("id", 1);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/settings");
+  return { success: true as const, saved: rate };
 }
