@@ -3120,13 +3120,17 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #77)
 
 ## Sesi 9 Des 2026 (lanjutan: detail fasilitas bersama)
 
-Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #78).
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #78), **PR #79**.
 
 - **Migration `20261220090000_site_amenity_details.sql`**: `site_amenities`
   dapat kolom `description` (opsional, 1–500 karakter) dan `capacity`
   (opsional, 1–100000). Diuji di Postgres 16 lokal (tabel tiruan): migration
   jalan, check menolak kapasitas 0 dan deskripsi kosong. `supabase migration
   up --local` tidak bisa (Supabase lokal tak start di container).
+  **Sudah diterapkan ke produksi** (`hxktoewssuahtkrksbpx`) lewat MCP
+  `apply_migration` (nama `site_amenity_details`) sebelum PR #79 di-merge;
+  kolom terverifikasi. Seperti migration sebelumnya, versi yang tercatat di
+  `schema_migrations` produksi adalah waktu penerapan, bukan nama file.
 - Daftar fasilitas bersama kini kartu: foto pertama (klik → modal semua
   foto), nama, deskripsi, kapasitas ("Kapasitas 20 orang"), dan centang
   "Khusus member" (site.member_rules) atau badge. Form Fasilitas bersama:
