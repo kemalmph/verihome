@@ -3038,3 +3038,50 @@ Branch `claude/great-carson-ydo0ey`, **PR #61**, tanpa migration.
   `/search-site`). `npm run build` lulus; tes belum dijalankan — Docker/Supabase
   lokal gagal start di container ini.
 - System Reference **versi 55** (owner: "update reference"): §01 *Two front doors*, §02 opt-in direktori, dan §21 *The public directory* kini menyebut direktori di `/listings` (PR #61) dan redirect `/search-site`.
+
+## Sesi 9 Des 2026 (atur posisi gambar di slot bulat)
+
+Branch `claude/vigilant-curie-v21ki6`, **PR #76**, tanpa migration. Semua butir di bawah masuk lewat PR #76.
+
+- Komponen baru `src/components/photo/CircleCropDialog.tsx`: sebelum gambar
+  diunggah ke slot bulat, muncul dialog untuk menggeser (drag, dua jari, atau
+  tombol panah) dan memperbesar/memperkecil (slider, scroll mouse, pinch).
+  Diperkecil melewati "penuh", gambar tampil utuh dengan latar putih (untuk
+  logo lebar). Hasilnya JPEG persegi; lingkarannya persis yang terlihat di
+  dialog.
+- Dipasang di: logo site (Foto & Denah, `Pick` di `PhotoParts.tsx` dapat
+  opsi `crop`, keluaran 512 px), foto profil `/account/profil` dan foto
+  profil di formulir pendaftaran member (800 px).
+- Padding di sekitar logo di semua tampilan bulat dihapus (banner site,
+  formulir pendaftaran, direktori `/listings`, beranda akun, peraturan, poster
+  QR) supaya logo yang sudah diatur memenuhi lingkaran. Logo lama yang tidak
+  persegi tetap utuh (`object-contain`), hanya tanpa jarak tepi.
+- Dicek di Chromium lewat halaman uji sementara (sudah dihapus): geser, zoom,
+  zoom-out penuh, keluaran 512×512. `tsc` dan `eslint` bersih.
+- Panel Foto & Denah kini menulis ukuran yang diharapkan di bawah tiap slot
+  (`SizeHint` di `SitePhotosManager.tsx`): logo 1:1 min. 512×512 px, header
+  3:1 ideal 1600×533 px (tepi atas/bawah terpotong di layar lebar), foto utama
+  16:9 ideal 1920×1080 px, denah sisi terpanjang ~1800 px. Angkanya sama
+  dengan batas `max` yang dipakai saat gambar dikecilkan sebelum diunggah.
+- Foto denah (dan foto unit/fasilitas) yang diperbesar kini terbuka di modal,
+  bukan tab baru: `PhotoLightbox` di `PhotoParts.tsx`, dipakai `Thumbs`
+  (Foto & Denah, denah & foto fasilitas di Facilities) dan `UnitThumb`
+  (`UnitManager.tsx`). Awalnya pas di layar; klik gambar / tombol zoom / Z
+  untuk ukuran penuh yang bisa di-scroll (membaca label denah). Panah
+  kiri-kanan pindah foto, Escape atau klik latar untuk menutup. Dicek di
+  Chromium lewat halaman uji sementara (sudah dihapus).
+- Facilities: daftar Unit kini satu tempat untuk tiap unit — info, foto
+  kecil (klik → modal `PhotoLightbox`; tanpa foto → kotak kosong yang membuka
+  form unit bagi yang punya `site.units`), dan chip fasilitas unit. Form unit
+  (tambah & ubah) dapat bagian "Fasilitas di unit ini" (`AmenityPicker`,
+  file baru `facilities/AmenityPicker.tsx`); disimpan lewat
+  `setUnitAmenities` setelah `createUnit`/`updateUnit`, hanya bila centangnya
+  berubah. Bagian per-unit di `AmenityManager` dihapus — bagian Fasilitas kini
+  hanya fasilitas gedung + jenis fasilitas. Izin tidak berubah: info, foto,
+  dan fasilitas unit = `site.units`; fasilitas gedung = `site.settings`.
+  Dicek di Chromium dengan data contoh (desktop & HP, halaman uji sudah
+  dihapus); tes Playwright repo belum dijalankan (Supabase lokal tak bisa
+  start di container). Tes yang ada mengisi `unit_amenities` lewat SQL, bukan
+  lewat bagian yang dipindah.
+- Catatan System Reference (keputusan owner): bila §-nya menjelaskan bahwa
+  fasilitas unit diatur di bagian Fasilitas, kini pindah ke form unit.

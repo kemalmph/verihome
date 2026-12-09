@@ -4,18 +4,15 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setSiteAmenityMembersOnly } from "@/lib/actions/member-rules-actions";
 import {
-  setSiteAmenities, setUnitAmenities,
-  type Amenity, type AmenityAssignments,
+  setSiteAmenities, type AmenityAssignments,
 } from "@/lib/actions/amenity-actions";
-import { unitTypeLabel, AMENITY_CATEGORY_LABEL } from "@/lib/coworking/taxonomy";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
 import { PhotoField, Thumbs, flushQueue, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import { AmenityTypeManager } from "./AmenityTypeManager";
-
-const CATEGORY_LABEL: Record<string, string> = AMENITY_CATEGORY_LABEL;
+import { AmenityPicker } from "./AmenityPicker";
 
 export function AmenityManager({
-  siteId, units, assignments, canEditSite = true, canEditUnits = true, canMemberRules = false, photos = [],
+  siteId, assignments, canEditSite = true, canMemberRules = false, photos = [],
 }: {
   siteId: string;
   /**
@@ -24,17 +21,13 @@ export function AmenityManager({
    * must be saved on the site before a photo can belong to it.
    */
   photos?: SitePhotoRow[];
-  units: { id: string; name: string; unit_type: string }[];
   assignments: AmenityAssignments;
   /** site.settings — the site's own amenities. */
   canEditSite?: boolean;
-  /** site.units — each unit's amenities. */
-  canEditUnits?: boolean;
   /** site.member_rules — superstaff and above tick a building amenity members-only. */
   canMemberRules?: boolean;
 }) {
   const router = useRouter();
-  const [openUnit, setOpenUnit] = useState<string | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
   // While the building form is open: what is ticked, and photos picked for
@@ -44,11 +37,6 @@ export function AmenityManager({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
-
-  const byCategory = assignments.all.reduce<Record<string, Amenity[]>>((acc, a) => {
-    (acc[a.category] ??= []).push(a);
-    return acc;
-  }, {});
 
   const labelOf = (id: string) => assignments.all.find((a) => a.id === id)?.label ?? id;
   const photosOf = (id: string) => photos.filter((p) => p.amenity_id === id);
@@ -72,13 +60,13 @@ export function AmenityManager({
         <div>
           <h2 className="text-lg font-semibold text-ink">Fasilitas</h2>
           <p className="text-sm text-ink-3 mt-0.5">
-            Apa yang melekat pada gedung dan pada tiap ruangan. Bukan barang
-            sekali pakai seperti air mineral — itu dicatat per booking.
+            Apa yang melekat pada gedung. Fasilitas tiap unit diatur di daftar Unit di atas.
+            Bukan barang sekali pakai seperti air mineral — itu dicatat per booking.
           </p>
         </div>
         {canEditSite && !typesOpen && (
           <button
-            onClick={() => { setTypesOpen(true); setSiteOpen(false); setOpenUnit(null); setError(""); }}
+            onClick={() => { setTypesOpen(true); setSiteOpen(false); setError(""); }}
             className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap inline-flex items-center gap-1"
           >
             <span aria-hidden className="material-symbols-outlined text-base">tune</span>
@@ -98,7 +86,7 @@ export function AmenityManager({
       )}
 
       {/* ── site-wide ──────────────────────────────────────────────── */}
-      <div className="px-6 pb-5 border-b border-[#e8e3e0]" data-panel="site-amenities">
+      <div className="px-6 pb-5" data-panel="site-amenities">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-ink mb-1">Seluruh gedung</h3>
@@ -138,7 +126,7 @@ export function AmenityManager({
           </div>
           {canEditSite && !siteOpen && (
             <button
-              onClick={() => { setSiteOpen(true); setOpenUnit(null); setTypesOpen(false); setSiteChecked(assignments.site); setQueues({}); }}
+              onClick={() => { setSiteOpen(true); setTypesOpen(false); setSiteChecked(assignments.site); setQueues({}); }}
               className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
             >
               Ubah
@@ -166,7 +154,7 @@ export function AmenityManager({
               }, () => { setSiteOpen(false); setQueues({}); });
             }}
           >
-            <Picker byCategory={byCategory} checked={assignments.site}
+            <AmenityPicker all={assignments.all} checked={assignments.site}
               onChange={(id, on) => setSiteChecked((c) => on ? [...c, id] : c.filter((x) => x !== id))} />
 
             <div className="mt-6 pt-5 border-t border-line" data-panel="amenity-photos">
@@ -201,58 +189,6 @@ export function AmenityManager({
         )}
       </div>
 
-      {/* ── per unit ───────────────────────────────────────────────── */}
-      {units.length === 0 ? (
-        <p className="p-8 text-center text-ink-3 text-sm">Belum ada unit.</p>
-      ) : (
-        <ul className="divide-y divide-[#f0ecea]">
-          {units.map((u) => {
-            const mine = assignments.byUnit[u.id] ?? [];
-            const isOpen = openUnit === u.id;
-            return (
-              <li key={u.id} className="px-6 py-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="font-medium text-ink">
-                      {u.name}
-                      <span className="text-xs text-ink-3 font-normal ml-2">
-                        {unitTypeLabel(u.unit_type)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-ink-2 mt-0.5">
-                      {mine.length
-                        ? mine.map(labelOf).join(" · ")
-                        : <span className="text-ink-3">Belum ada fasilitas</span>}
-                    </p>
-                  </div>
-                  {canEditUnits && !isOpen && (
-                    <button
-                      onClick={() => { setOpenUnit(u.id); setSiteOpen(false); setTypesOpen(false); setError(""); }}
-                      className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
-                    >
-                      Ubah
-                    </button>
-                  )}
-                </div>
-
-                {isOpen && (
-                  <form
-                    className="mt-4"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const ids = picked(e.currentTarget);
-                      save(() => setUnitAmenities(siteId, u.id, ids), () => setOpenUnit(null));
-                    }}
-                  >
-                    <Picker byCategory={byCategory} checked={mine} />
-                    <Buttons busy={busy} onCancel={() => { setOpenUnit(null); setError(""); }} />
-                  </form>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </section>
   );
 }
@@ -286,41 +222,6 @@ function AmenityMembersOnly({ siteId, amenityId, label, initial, onDone, onError
       />
       <span className="text-xs">khusus member</span>
     </label>
-  );
-}
-
-function Picker({
-  byCategory, checked, onChange,
-}: {
-  byCategory: Record<string, Amenity[]>;
-  checked: string[];
-  onChange?: (id: string, on: boolean) => void;
-}) {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
-      {Object.entries(byCategory).map(([cat, list]) => (
-        <div key={cat}>
-          <div className="text-xs font-semibold uppercase tracking-wide text-ink-3 mb-2">
-            {CATEGORY_LABEL[cat] ?? cat}
-          </div>
-          <div className="space-y-1.5">
-            {list.map((a) => (
-              <label key={a.id} className="flex items-center gap-2 text-sm text-ink-2">
-                <input
-                  type="checkbox"
-                  name="amenity"
-                  value={a.id}
-                  defaultChecked={checked.includes(a.id)}
-                  onChange={onChange ? (e) => onChange(a.id, e.target.checked) : undefined}
-                  className="rounded border-line-strong"
-                />
-                {a.label}
-              </label>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 

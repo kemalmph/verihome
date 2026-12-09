@@ -83,7 +83,7 @@ export default async function HouseRulesSheetPage({ params, searchParams }: {
               {site.logo_key ? (
                 // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
                 <img src={`/api/site/${site.id}/photo?brand=logo&v=${String(site.logo_key).slice(-12, -4)}`} alt={`Logo ${site.name}`}
-                  className="w-full h-full object-contain p-[1.5mm]" />
+                  className="w-full h-full object-contain" />
               ) : (
                 <span aria-hidden className="w-full h-full rounded-full bg-brand text-white text-[16pt] font-extrabold flex items-center justify-center">
                   {initials(site.name)}

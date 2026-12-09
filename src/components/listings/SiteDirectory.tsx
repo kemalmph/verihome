@@ -101,7 +101,7 @@ export function SiteCards({ data, lang }: { data: Awaited<ReturnType<typeof getD
                         <div className="w-16 h-16 shrink-0 rounded-full bg-white border-4 border-white shadow-card overflow-hidden flex items-center justify-center">
                           {s.logo_key ? (
                             // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-                            <img src={`/api/search-site/${s.slug}/brand?which=logo`} alt={`Logo ${s.name}`} className="w-full h-full object-contain p-1" />
+                            <img src={`/api/search-site/${s.slug}/brand?which=logo`} alt={`Logo ${s.name}`} className="w-full h-full object-contain" />
                           ) : (
                             <span aria-hidden className="w-full h-full rounded-full bg-brand text-white text-lg font-extrabold flex items-center justify-center">{initials(s.name as string)}</span>
                           )}
