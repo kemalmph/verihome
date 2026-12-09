@@ -99,13 +99,13 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     check(exists > 0, `anchor #${id} punya target di halaman`);
   }
 
-  // The new homepage sends visitors to the listings and operators to
-  // /for-operators.
+  // The homepage hero sends members to /account and site staff to /site.
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
-  const heroListings = await page.locator('main a:has-text("Lihat Listing")').first().getAttribute("href");
-  const heroOps = await page.locator('main a:has-text("Untuk Operator")').first().getAttribute("href");
-  check(heroListings === "/listings", `"Lihat Listing" (hero) → ${heroListings}`);
-  check(heroOps === "/for-operators", `"Untuk Operator" (hero) → ${heroOps}`);
+  // Hero buttons: the two doors in (owner, 9 Dec 2026).
+  const heroMember = await page.locator('main a:has-text("Masuk Member")').first().getAttribute("href");
+  const heroSite = await page.locator('main a:has-text("Masuk Operator Site")').first().getAttribute("href");
+  check(heroMember === "/account", `"Masuk Member" (hero) → ${heroMember}`);
+  check(heroSite === "/site", `"Masuk Operator Site" (hero) → ${heroSite}`);
 
   // The two busiest buttons of the operator page, by name, go where the brief says.
   await page.goto(`${BASE}/for-operators`, { waitUntil: "domcontentloaded" });

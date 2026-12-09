@@ -16,6 +16,8 @@ import { NewSaleForm, SaleControls } from "./SaleForms";
 import { listBundles } from "@/lib/actions/bundle-actions";
 import { toBookingBundle } from "@/lib/coworking/bundle-cost";
 import { SiteBanner } from "@/components/site/SiteBanner";
+import { PendingApplicationsNotice } from "@/components/site/PendingApplicationsNotice";
+import { countPendingApplications } from "@/lib/actions/member-form-actions";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
@@ -52,12 +54,13 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
   const { site, days, units, bookings, events } = cal;
   const today = days.find((d) => d.is_today) ?? days[0];
 
-  const [members, plans, memberships, catalog, sales] = await Promise.all([
+  const [members, plans, memberships, catalog, sales, pendingApps] = await Promise.all([
     can("site.members.view") ? listSiteMembers(id) : Promise.resolve([]),
     canSellMembership ? listPlans(id) : Promise.resolve([]),
     canBook && can("site.members.view") ? listMemberships(id) : Promise.resolve([]),
     canBook ? listItems(id) : Promise.resolve([]),
     canBook ? listSiteSales(id, { limit: 100 }) : Promise.resolve([]),
+    can("site.members.view") ? countPendingApplications(id) : Promise.resolve(0),
   ]);
   const bundles = canBook ? await listBundles(id, { activeOnly: true }) : [];
   const bookingBundles = bundles.filter((b) => b.units.length > 0).map(toBookingBundle);
@@ -121,6 +124,8 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
             )}
           </div>
         </header>
+
+        <PendingApplicationsNotice siteSlug={site.slug} count={pendingApps} />
 
         {/* ── today at the desk ───────────────────────────────────────── */}
         <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">Meja hari ini</h2>

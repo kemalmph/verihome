@@ -263,7 +263,8 @@ export const STRINGS = {
   "eco.hero.title":      { id: "Ekosistem untuk ruang dan komunitas", en: "An ecosystem for spaces and communities" },
   "eco.hero.sub":        { id: "Temukan dan kembangkan ruang tempat orang bekerja, tinggal, dan terhubung.", en: "Discover and grow spaces where people work, live, and connect." },
   "eco.hero.alt":        { id: "Ruang coworking terang penuh tanaman, orang bekerja di meja panjang, sofa lounge dan phone booth", en: "A bright coworking space full of plants, people working at a long table, a lounge sofa and a phone booth" },
-  "eco.hero.listings":   { id: "Lihat Listing",    en: "View Listings" },
+  "eco.hero.member":     { id: "Masuk Member",     en: "Member Sign In" },
+  "eco.hero.site":       { id: "Masuk Operator Site", en: "Site Operator Sign In" },
   "eco.cat.cowork.t":    { id: "Coworking Space",  en: "Coworking Spaces" },
   "eco.cat.cowork.d":    { id: "Bekerja, bertemu, dan terhubung dengan komunitas profesional.", en: "Work, meet, and connect with a professional community." },
   "eco.cat.hub.t":       { id: "Creative Hub",     en: "Creative Hubs" },
@@ -452,6 +453,16 @@ export const STRINGS = {
   "login.creating":       { id: "Membuat akun…",    en: "Creating account…" },
   "login.or":             { id: "atau",             en: "or" },
   "login.google":         { id: "Lanjutkan dengan Google", en: "Continue with Google" },
+  // Panel login yang tampil langsung di /account dan /site (owner, 9 Des 2026).
+  "areaLogin.accountTitle": { id: "Masuk ke akun Anda", en: "Sign in to your account" },
+  "areaLogin.accountSub":   { id: "Untuk member coworking, penghuni, dan tamu. Setelah masuk, Anda langsung ke halaman Anda.", en: "For coworking members, residents and guests. Once signed in, you go straight to your page." },
+  "areaLogin.siteTitle":    { id: "Masuk ke panel site", en: "Sign in to the site panel" },
+  "areaLogin.siteSub":      { id: "Untuk operator site. Setelah masuk, Anda langsung ke panel site Anda.", en: "For site operators. Once signed in, you go straight to your site panel." },
+  "areaLogin.toSite":       { id: "Operator site?", en: "Site operator?" },
+  "areaLogin.toAccount":    { id: "Member atau penghuni?", en: "Member or resident?" },
+  "areaLogin.toSiteLink":   { id: "Masuk ke panel site", en: "Sign in to the site panel" },
+  "areaLogin.toAccountLink": { id: "Masuk ke akun member", en: "Sign in as a member" },
+  "areaLogin.noSignup":     { id: "Akun operator site dibuat lewat undangan, bukan daftar sendiri.", en: "Site operator accounts are created by invitation, not self sign-up." },
 
   // ── List your property ────────────────────────────────────────────────────
   "listProp.title":       { id: "Daftarkan properti Anda", en: "List your property" },
