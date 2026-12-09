@@ -163,7 +163,7 @@ export function AmenityManager({
           >
             <NewSharedFacility siteId={siteId} all={assignments.all} onReady={(id) => { tick(id); refresh(); }} />
             <p className="text-xs text-ink-3 mb-3">
-              Atau centang dari Standard Facilities di bawah: yang dipakai bersama oleh seluruh penghuni gedung.
+              Atau centang dari Facility Types di bawah: yang dipakai bersama oleh seluruh penghuni gedung.
             </p>
             <AmenityPicker all={assignments.all} checked={[...assignments.site, ...added]}
               onChange={(id, on) => setSiteChecked((c) => on ? [...c, id] : c.filter((x) => x !== id))} />
@@ -268,7 +268,7 @@ function NewSharedFacility({ siteId, all, onReady }: {
     <div className="rounded-xl border border-line bg-cream-2 p-4 mb-5" data-new-shared-facility>
       <span className="block text-sm font-semibold text-ink">Fasilitas baru</span>
       <span className="block text-xs text-ink-3 mb-2">
-        Belum ada di daftar? Tulis namanya, mis. Rooftop, Pantry, atau Ruang laktasi. Ia juga masuk ke Standard Facilities
+        Belum ada di daftar? Tulis namanya, mis. Rooftop, Pantry, atau Ruang laktasi. Ia juga masuk ke Facility Types
         sebagai jenis khusus site ini.
       </span>
       <div className="flex flex-wrap items-center gap-2">
