@@ -57,7 +57,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     const facilities = `${BASE}/site/${A.slug}/facilities`;
     await page.goto(facilities, { waitUntil: "networkidle" });
     const panel = page.locator('[data-panel="amenity-types"]');
-    check(await panel.isVisible(), "Standard Facilities section is on the page");
+    check(await panel.isVisible(), "Facility Types section is on the page");
     await panel.getByRole("button", { name: "Tambah", exact: true }).click();
     check(await panel.getByText(/\d+ jenis standar untuk workspace/).isVisible(), "standard types for the site's batch listed as read-only");
     check(await panel.getByText(/10 jenis standar lain untuk hunian/).count() === 1, "...and the other batch's count is named");

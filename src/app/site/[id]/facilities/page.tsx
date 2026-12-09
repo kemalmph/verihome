@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  * Each unit row shows its details, a photo that opens in a modal and the
  * amenities that come with it; all three are edited in the unit's own form
  * (site.units). Below: Shared Facilities (Fasilitas Umum), the building's own,
- * then Standard Facilities, the types both pick from (owner, 9 Dec 2026).
+ * then Facility Types (Jenis Fasilitas), the types both pick from (owner, 9 Dec 2026).
  * Site details moved to the dashboard (owner, 6 Dec 2026); floor plans are
  * shown here and added on Foto & Denah.
  * Unit photos live in the unit form, facility photos in the building's
@@ -127,7 +127,7 @@ export default async function FacilitiesPage({ params }: Props) {
           />
         )}
 
-        {/* Standard Facilities: the types units and Shared Facilities pick from (owner, 9 Dec 2026). */}
+        {/* Facility Types (Jenis Fasilitas): the types units and Shared Facilities pick from (owner, 9 Dec 2026). */}
         {(can("site.settings") || can("site.units")) && (
           <AmenityTypeManager siteId={site.id} all={amenities.all} group={amenities.group}
             otherBatch={amenities.otherBatch} canEdit={can("site.settings")} />

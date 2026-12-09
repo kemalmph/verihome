@@ -3215,3 +3215,16 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #80)
   tombol Simpan: "Untuk menghapus fasilitas, atau yang memang tidak ada di
   gedung ini: hilangkan centangnya di daftar atas, lalu klik Simpan
   fasilitas." `tsc`, `eslint` lulus.
+
+## Sesi 9 Des 2026 (lanjutan: Standard Facilities → Facility Types)
+
+Branch `claude/blissful-tesla-evozl0` (dari `main` setelah PR #83), **PR #84**, tanpa migration (hanya teks).
+
+- Atas permintaan owner, bagian *Standard Facilities* di halaman Units &
+  Facilities kembali bernama jenis fasilitas: judul kini **Facility Types
+  (Jenis Fasilitas)**, sepola dengan "Shared Facilities (Fasilitas Umum)".
+  Layout halaman tidak diubah; hanya teks. Rujukan di petunjuk form Shared
+  Facilities, pesan kosong di form unit, komentar, dan pesan
+  `test-amenity-types.js` ikut diganti. `tsc`, `eslint` lulus.
+- Bila System Reference sudah memakai istilah "Standard Facilities", istilah
+  itu perlu ikut diganti (keputusan owner).

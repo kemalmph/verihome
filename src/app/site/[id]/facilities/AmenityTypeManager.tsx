@@ -10,7 +10,7 @@ import {
 } from "@/lib/coworking/taxonomy";
 
 /**
- * Standard Facilities (owner, 9 Dec 2026; was the "Jenis fasilitas" panel):
+ * Facility Types / Jenis Fasilitas (owner, 9 Dec 2026; briefly "Standard Facilities"):
  * every facility type this site can pick, for its units and its Shared
  * Facilities. The platform's standard types are shared by every site and only
  * listed here — changing one would change it for other sites too. The site's
@@ -54,7 +54,7 @@ export function AmenityTypeManager({ siteId, all, group, otherBatch, canEdit }: 
     <section className="bg-white border border-line rounded-2xl shadow-card mt-8" data-panel="amenity-types">
       <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex-1 min-w-[16rem]">
-          <h2 className="text-lg font-semibold text-ink">Standard Facilities</h2>
+          <h2 className="text-lg font-semibold text-ink">Facility Types <span className="font-normal text-ink-3">(Jenis Fasilitas)</span></h2>
           <p className="text-sm text-ink-3 mt-0.5">
             Jenis fasilitas yang bisa dipilih untuk tiap unit dan untuk Shared Facilities. Jenis standar berlaku di
             semua site dan tidak bisa diubah di sini; jenis <span className="text-brand-ink font-medium">khusus site ini</span> bisa
