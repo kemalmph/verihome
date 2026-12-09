@@ -101,6 +101,14 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
   // The homepage hero sends members to /account and site staff to /site.
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+
+  // "Jelajahi listing" and "Jelajahi komunitas" are disabled (owner,
+  // 9 Dec 2026): still shown, but no longer links.
+  for (const label of ["Jelajahi listing", "Jelajahi komunitas"]) {
+    const asLink = await page.locator(`main a:has-text("${label}")`).count();
+    const shown = await page.locator(`main [aria-disabled="true"]:has-text("${label}")`).count();
+    check(asLink === 0 && shown === 1, `"${label}" nonaktif (link: ${asLink}, tampil nonaktif: ${shown})`);
+  }
   // Hero buttons: the two doors in (owner, 9 Dec 2026).
   const heroMember = await page.locator('main a:has-text("Masuk Member")').first().getAttribute("href");
   const heroSite = await page.locator('main a:has-text("Masuk Operator Site")').first().getAttribute("href");

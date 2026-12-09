@@ -127,9 +127,12 @@ export default async function HomePage() {
               <h2 className={`${h2} mt-3 mb-3 text-ink`}>{t("eco.list.title", lang)}</h2>
               <p className="text-base text-ink-3 max-w-[560px]">{t("eco.list.sub", lang)}</p>
             </div>
-            <Link href="/listings" className="shrink-0 text-sm font-bold text-brand-ink hover:underline">
+            {/* Disabled, not removed (owner, 9 Dec 2026): shown but not a link.
+                The footer's Marketplace link to /listings stays live. */}
+            <span aria-disabled="true" data-disabled-cta="listings"
+              className="shrink-0 text-sm font-bold text-brand-ink opacity-40 cursor-not-allowed select-none">
               {t("eco.list.more", lang)} <span aria-hidden>→</span>
-            </Link>
+            </span>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-[18px]">
             {CATEGORIES.map((c) => (
@@ -162,9 +165,11 @@ export default async function HomePage() {
               <p className={`${kicker} text-brand-light`}>{t("eco.com.kicker", lang)}</p>
               <h2 className={`${h2} mt-3 mb-4`}>{t("eco.com.title", lang)}</h2>
               <p className="text-base leading-[1.6] text-white/75 mb-7 max-w-[460px]">{t("eco.com.sub", lang)}</p>
-              <Link href="/listings" className={pill.primary}>
+              {/* Disabled, not removed (owner, 9 Dec 2026); see "Explore listings". */}
+              <span aria-disabled="true" data-disabled-cta="community"
+                className={`${pill.primary} opacity-40 cursor-not-allowed pointer-events-none select-none`}>
                 {t("eco.com.cta", lang)} <span aria-hidden>→</span>
-              </Link>
+              </span>
             </div>
             <div className="relative min-h-[240px]">
               <Image src="/images/home/eco-community-table.webp" alt={t("eco.com.alt", lang)} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
