@@ -212,6 +212,15 @@ export function AmenityManager({
               ))}
             </div>
 
+            {/* How to remove one (owner, 9 Dec 2026): there is no delete button; unticking is the way. */}
+            <p className="mt-5 flex items-start gap-1.5 text-xs text-ink-2 bg-canvas border border-line rounded-lg px-3 py-2" data-remove-hint>
+              <span aria-hidden className="material-symbols-outlined text-base text-ink-3 leading-4">info</span>
+              <span>
+                Untuk menghapus fasilitas, atau yang memang tidak ada di gedung ini: hilangkan centangnya di daftar atas,
+                lalu klik <b className="font-semibold">Simpan fasilitas</b>.
+              </span>
+            </p>
+
             <Buttons busy={busy} onCancel={() => { setSiteOpen(false); setQueues({}); setAdded([]); setError(""); }} />
           </form>
         )}

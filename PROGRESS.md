@@ -3175,3 +3175,16 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #79)
   ditandai `data-open-shared-form`. `tsc`, `eslint`, `npm run build` lulus;
   dicek di Chromium dengan data contoh.
 - System Reference mungkin perlu memakai dua istilah ini (keputusan owner).
+
+## Sesi 9 Des 2026 (lanjutan: petunjuk hapus Shared Facility)
+
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #80), tanpa migration.
+
+- Owner minta Shared Facilities bisa dihapus/diganti nama; sempat dibuat tombol
+  Ubah/Hapus per kartu + migration `site_amenities.name`, lalu **dibatalkan
+  owner** sebelum commit (migration tidak pernah diterapkan ke produksi).
+  Cara menghapus tetap: hilangkan centang di form Kelola.
+- Form Kelola Shared Facilities kini punya baris petunjuk di bawah, di atas
+  tombol Simpan: "Untuk menghapus fasilitas, atau yang memang tidak ada di
+  gedung ini: hilangkan centangnya di daftar atas, lalu klik Simpan
+  fasilitas." `tsc`, `eslint` lulus.
