@@ -3085,3 +3085,18 @@ Branch `claude/vigilant-curie-v21ki6`, **PR #76**, tanpa migration. Semua butir 
   lewat bagian yang dipindah.
 - Catatan System Reference (keputusan owner): bila §-nya menjelaskan bahwa
   fasilitas unit diatur di bagian Fasilitas, kini pindah ke form unit.
+
+## Sesi 9 Des 2026 (lanjutan: nama menu sidebar)
+
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #76), tanpa migration.
+
+- Nama menu site di sidebar (`src/lib/nav/menu.ts`): Kontrak → **Contracts**,
+  Facilities → **Units & Facilities**, Foto & Denah → **Photos & Floorplans**,
+  Kanal Pembayaran → **Payment Methods**. Path URL tidak berubah
+  (`/kontrak`, `/facilities`, `/photos`, `/payment-channels`).
+- Judul halaman (h1), breadcrumb, teks link ke halaman-halaman itu, dan
+  petunjuk "Back office → …" ikut diganti supaya sama dengan sidebar. Kalimat
+  umum "kanal pembayaran" di pesan error tidak diubah.
+- `scripts/test-member-forms-and-statements.js`: judul `/facilities` yang
+  dicek kini "Units & Facilities". `tsc`, `eslint`, `npm run build` lulus.
+- System Reference mungkin menyebut nama menu lama (keputusan owner).

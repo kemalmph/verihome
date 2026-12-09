@@ -238,7 +238,7 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
             )}
             <p className="px-5 py-3 border-t border-line text-xs text-ink-3">
               Tersedia: unit aktif yang tidak sedang terisi saat ini. Detail unit ada di{" "}
-              <Link href={`/site/${site.slug}/facilities`} className="text-brand-ink hover:underline">Facilities</Link>.
+              <Link href={`/site/${site.slug}/facilities`} className="text-brand-ink hover:underline">Units & Facilities</Link>.
             </p>
           </section>
 

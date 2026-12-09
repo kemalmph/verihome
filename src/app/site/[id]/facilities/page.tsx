@@ -62,20 +62,20 @@ export default async function FacilitiesPage({ params }: Props) {
           <span className="mx-2">/</span>
           <Link href={`/site/${site.slug}`} className="hover:underline">{site.name}</Link>
           <span className="mx-2">/</span>
-          <span className="text-ink-2">Facilities</span>
+          <span className="text-ink-2">Units & Facilities</span>
         </nav>
 
         {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
         <SiteBanner siteId={access.siteId} name={site.name} brand={photos} />
 
         <header className="mb-8">
-          <h1 className="text-3xl font-bold text-ink">Facilities</h1>
+          <h1 className="text-3xl font-bold text-ink">Units & Facilities</h1>
           <p className="text-ink-2 mt-1">
             Denah, {units.length} unit · {lettable.length} tersedia · kapasitas {seats}, dan amenity.
           </p>
         </header>
 
-        {/* Floor plans (owner, 6 Dec 2026): shown here, added and captioned on Back office › Foto & Denah. */}
+        {/* Floor plans (owner, 6 Dec 2026): shown here, added and captioned on Back office › Photos & Floorplans. */}
         <section className="bg-white border border-line rounded-2xl shadow-card p-6 mb-10" data-panel="facility-floor-plans">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
@@ -108,12 +108,12 @@ export default async function FacilitiesPage({ params }: Props) {
           costs={can("site.units") ? await getUnitCosts(site.id) : {}}
         />
 
-        {/* Logo, header, hero and floor plans: Back office → Foto & Denah. Unit and
+        {/* Logo, header, hero and floor plans: Back office → Photos & Floorplans. Unit and
             facility photos: inside their own forms below (owner, 7 Dec 2026). */}
         {can("site.settings") && (
           <p className="mt-6 text-sm text-ink-3">
             Logo, foto header, foto utama, dan denah diatur di{" "}
-            <Link href={`/site/${site.slug}/photos`} className="text-brand-ink hover:underline">Foto & Denah</Link>.
+            <Link href={`/site/${site.slug}/photos`} className="text-brand-ink hover:underline">Photos & Floorplans</Link>.
           </p>
         )}
 

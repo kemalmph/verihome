@@ -115,7 +115,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
           <p className="px-5 py-3 text-xs text-ink-3 border-t border-line">
             HPP per jam/hari/bulan per kursi, sama dengan dasar harganya; hanya untuk margin, tidak masuk buku besar.
             Harga dan HPP unit diubah bersama data unitnya di{" "}
-            <Link href={`/site/${site.slug}/facilities`} className="text-brand-ink hover:underline">Facilities</Link>.
+            <Link href={`/site/${site.slug}/facilities`} className="text-brand-ink hover:underline">Units & Facilities</Link>.
           </p>
         </section>
 
