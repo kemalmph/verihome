@@ -413,34 +413,6 @@ export async function updateUnit(fd: FormData): Promise<{ error?: string }> {
   return {};
 }
 
-/**
- * Retire rather than delete.
- *
- * A unit will carry bookings and ledger history as soon as the booking slice
- * lands, and deleting a row that money points at is how history develops
- * holes. `retired` takes it out of capacity and out of the dashboard while
- * leaving everything that refers to it intact.
- */
-export async function retireUnit(fd: FormData): Promise<{ error?: string }> {
-  const id     = text(fd, "id");
-  let siteId: string;
-  try { siteId = (await requireRecordAccess("unit", id, "site.units", text(fd, "site_id") || null)).siteId; }
-  catch { return { error: "Not found." }; }
-
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("lettable_units")
-    .update({ status: "retired" })
-    .eq("id", id)
-    .eq("site_id", siteId);
-
-  if (error) return { error: error.message };
-
-  revalidatePath(`/site/${siteId}`);
-  revalidatePath("/site");
-  return {};
-}
-
 /** Sites a property can be linked to. Used by the listing edit form. */
 export async function listSiteOptions() {
   await requireAnyPermission(["sites.operate_all","sites.finance_all"]);

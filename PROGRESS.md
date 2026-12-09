@@ -1541,8 +1541,8 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 ### Sesi 9 Des 2026 — daftar unit lebih ringkas (PR #83)
 - Daftar unit di Facilities: tombol "Nonaktifkan" dihapus (dobel dengan
   dropdown Status di form "Ubah"); `onRetire` dan impor `retireUnit` di
-  `UnitManager.tsx` ikut dibuang. Action `retireUnit` di
-  `coworking-actions.ts` masih ada, tidak dipanggil dari UI ini.
+  `UnitManager.tsx` ikut dibuang, begitu juga action `retireUnit` di
+  `coworking-actions.ts` (tidak dipakai di tempat lain).
 - Checkbox "Khusus member (wajib)" jadi "Khusus member"; keterangan wajib
   tetap ada di tooltip dan kotaknya tetap terkunci untuk tipe yang wajib.
   Tanpa migration. Branch `claude/unit-list-cleanup`.
