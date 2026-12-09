@@ -3231,7 +3231,7 @@ Branch `claude/blissful-tesla-evozl0` (dari `main` setelah PR #83), **PR #84**, 
 
 ## Sesi 9 Des 2026 (lanjutan: house rules di form pendaftaran member)
 
-Branch `claude/blissful-tesla-evozl0` (dimulai ulang dari `main` setelah PR #84), tanpa migration. Nomor PR menyusul setelah PR dibuat.
+Branch `claude/blissful-tesla-evozl0` (dimulai ulang dari `main` setelah PR #84), **PR #85**, tanpa migration.
 
 - Di form pendaftaran member (`/daftar/[token]`, `SignupForm.tsx`), blok
   House Rules tidak lagi di atas form: kini ada di dalam form, paling bawah,
