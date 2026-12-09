@@ -3143,7 +3143,7 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #78)
 
 ## Sesi 9 Des 2026 (lanjutan: tambah fasilitas bersama baru)
 
-Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #79), tanpa migration.
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #79), **PR #80**, tanpa migration. Semua butir di bawah masuk lewat PR #80.
 
 - Owner belum bisa menambah fasilitas bersama baru. Log Supabase produksi
   24 jam terakhir: tidak ada satu pun tulis ke `site_amenities` — bukan error,
