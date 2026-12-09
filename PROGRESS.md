@@ -3103,7 +3103,7 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #76)
 
 ## Sesi 9 Des 2026 (lanjutan: menu Kelola fasilitas)
 
-Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #77), tanpa migration.
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #77), **PR #78**, tanpa migration.
 
 - Units & Facilities, bagian Fasilitas: tombol "Ubah" dan "Jenis fasilitas"
   diganti satu tombol **Kelola fasilitas** (menu): *Fasilitas bersama*
