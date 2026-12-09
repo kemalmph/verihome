@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   createAmenityType, updateAmenityType, deleteAmenityType, type Amenity,
 } from "@/lib/actions/amenity-actions";
@@ -9,22 +10,26 @@ import {
 } from "@/lib/coworking/taxonomy";
 
 /**
- * The site's own facility types (owner, 6 Dec 2026): add, rename,
- * recategorise, delete. Standard types are shared by every site and are only
- * listed here — changing one would change it for other sites too.
- * site.settings, like the building's own facilities.
+ * Standard Facilities (owner, 9 Dec 2026; was the "Jenis fasilitas" panel):
+ * every facility type this site can pick, for its units and its Shared
+ * Facilities. The platform's standard types are shared by every site and only
+ * listed here — changing one would change it for other sites too. The site's
+ * own types ("khusus site ini") are added, renamed, recategorised and deleted
+ * here with site.settings; everyone else sees the list read-only.
  */
-export function AmenityTypeManager({ siteId, all, group, otherBatch, onChanged, onClose }: {
+export function AmenityTypeManager({ siteId, all, group, otherBatch, canEdit }: {
   siteId: string;
   all: Amenity[];
   /** The site's batch and how many standard types belong to the other one. */
   group: SiteGroup;
   otherBatch: number;
-  onChanged: () => void;
-  onClose: () => void;
+  /** site.settings */
+  canEdit: boolean;
 }) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
   const own = all.filter((a) => a.own);
-  const standard = all.filter((a) => !a.own);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,97 +40,116 @@ export function AmenityTypeManager({ siteId, all, group, otherBatch, onChanged, 
     setBusy(false);
     if ("error" in r && r.error) { setError(r.error); return false; }
     after?.();
-    onChanged();
+    startTransition(() => router.refresh());
     return true;
   }
 
+  const editingType = own.find((a) => a.id === editing);
+  const cats: string[] = [...AMENITY_CATEGORIES, ...new Set(all.map((a) => a.category).filter((c) => !(AMENITY_CATEGORIES as readonly string[]).includes(c)))];
+  const groups = cats
+    .map((c) => ({ c, list: all.filter((a) => a.category === c) }))
+    .filter((g) => g.list.length);
+
   return (
-    <div className="px-6 pb-5 border-b border-line" data-panel="amenity-types">
-      <div className="rounded-xl border border-line bg-canvas p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-ink">Jenis fasilitas</h3>
-            <p className="text-xs text-ink-3 mt-0.5">
-              Tambah jenis yang belum ada di daftar standar. Jenis buatan site ini hanya terlihat di site ini.
-            </p>
-          </div>
-          <button type="button" onClick={onClose}
-            className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-white whitespace-nowrap">
-            Tutup
+    <section className="bg-white border border-line rounded-2xl shadow-card mt-8" data-panel="amenity-types">
+      <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex-1 min-w-[16rem]">
+          <h2 className="text-lg font-semibold text-ink">Standard Facilities</h2>
+          <p className="text-sm text-ink-3 mt-0.5">
+            Jenis fasilitas yang bisa dipilih untuk tiap unit dan untuk Shared Facilities. Jenis standar berlaku di
+            semua site dan tidak bisa diubah di sini; jenis <span className="text-brand-ink font-medium">khusus site ini</span> bisa
+            ditambah, diubah, dan dihapus.
+          </p>
+        </div>
+        {canEdit && !adding && (
+          <button type="button" onClick={() => { setAdding(true); setEditing(null); setError(""); }}
+            className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap inline-flex items-center gap-1">
+            <span aria-hidden className="material-symbols-outlined text-base">add</span>
+            Tambah
           </button>
+        )}
+      </div>
+
+      <div className="px-6 pb-6">
+        {error && (
+          <p className="mb-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2" role="alert">{error}</p>
+        )}
+
+        {adding && (
+          <div className="rounded-xl border border-line bg-cream-2 p-4 mb-4">
+            <span className="block text-sm font-semibold text-ink">Standard facility baru · khusus site ini</span>
+            <TypeForm
+              key={`new-${own.length}`}
+              submitLabel="Tambah" busy={busy}
+              onSubmit={(label, category) => run(() => createAmenityType(siteId, { label, category }))}
+              onCancel={() => { setAdding(false); setError(""); }}
+              testId="amenity-type-new"
+            />
+          </div>
+        )}
+
+        {editingType && (
+          <div className="rounded-xl border border-line bg-cream-2 p-4 mb-4" data-amenity-type={editingType.label}>
+            <span className="block text-sm font-semibold text-ink">Ubah “{editingType.label}”</span>
+            <TypeForm
+              initial={{ label: editingType.label, category: editingType.category as AmenityCategory }}
+              submitLabel="Simpan" busy={busy}
+              onSubmit={(label, category) =>
+                run(() => updateAmenityType(siteId, editingType.id, { label, category }), () => setEditing(null))}
+              onCancel={() => { setEditing(null); setError(""); }}
+              testId="amenity-type-edit"
+            />
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-5">
+          {groups.map(({ c, list }) => (
+            <div key={c}>
+              <div className="text-xs font-semibold uppercase tracking-wide text-ink-3 mb-2">
+                {AMENITY_CATEGORY_LABEL[c as AmenityCategory] ?? c} · {list.length}
+              </div>
+              <ul className="flex flex-wrap gap-1.5">
+                {list.map((a) => a.own ? (
+                  <li key={a.id} data-amenity-type={a.label}
+                    className="inline-flex items-center gap-1 text-xs pl-2.5 pr-1 py-0.5 rounded-full border bg-brand-soft text-brand-ink border-brand-light"
+                    title="Khusus site ini">
+                    {a.label}
+                    {canEdit && (
+                      <>
+                        <button type="button" disabled={busy} aria-label={`Ubah ${a.label}`}
+                          onClick={() => { setEditing(a.id); setAdding(false); setError(""); }}
+                          className="w-5 h-5 rounded-full hover:bg-white/70 inline-flex items-center justify-center">
+                          <span aria-hidden className="material-symbols-outlined" style={{ fontSize: 14 }}>edit</span>
+                        </button>
+                        <button type="button" disabled={busy} aria-label={`Hapus ${a.label}`}
+                          onClick={() => {
+                            if (!confirm(`Hapus "${a.label}"?`)) return;
+                            run(() => deleteAmenityType(siteId, a.id));
+                          }}
+                          className="w-5 h-5 rounded-full hover:bg-white/70 hover:text-red-700 inline-flex items-center justify-center">
+                          <span aria-hidden className="material-symbols-outlined" style={{ fontSize: 14 }}>close</span>
+                        </button>
+                      </>
+                    )}
+                  </li>
+                ) : (
+                  <li key={a.id} className="text-xs px-2.5 py-0.5 rounded-full border border-line text-ink-2 bg-white">{a.label}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
-        {error && (
-          <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2" role="alert">{error}</p>
-        )}
-
-        <TypeForm
-          key={`new-${own.length}`}
-          submitLabel="Tambah jenis" busy={busy}
-          onSubmit={(label, category) => run(() => createAmenityType(siteId, { label, category }))}
-          testId="amenity-type-new"
-        />
-
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-3 mt-5 mb-2">Jenis milik site ini</h4>
-        {own.length === 0 ? (
-          <p className="text-sm text-ink-3">Belum ada.</p>
-        ) : (
-          <ul className="divide-y divide-line border border-line rounded-lg bg-white">
-            {own.map((a) => (
-              <li key={a.id} className="px-3 py-2" data-amenity-type={a.label}>
-                {editing === a.id ? (
-                  <TypeForm
-                    initial={{ label: a.label, category: a.category as AmenityCategory }}
-                    submitLabel="Simpan" busy={busy}
-                    onSubmit={(label, category) =>
-                      run(() => updateAmenityType(siteId, a.id, { label, category }), () => setEditing(null))}
-                    onCancel={() => { setEditing(null); setError(""); }}
-                    testId="amenity-type-edit"
-                  />
-                ) : (
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-sm text-ink">
-                      {a.label}
-                      <span className="text-xs text-ink-3 ml-2">
-                        {AMENITY_CATEGORY_LABEL[a.category as AmenityCategory] ?? a.category}
-                      </span>
-                    </div>
-                    <div className="flex gap-2">
-                      <button type="button" disabled={busy}
-                        onClick={() => { setEditing(a.id); setError(""); }}
-                        className="px-2.5 py-1 rounded-lg border border-line-strong text-xs text-ink-2 hover:bg-canvas">
-                        Ubah
-                      </button>
-                      <button type="button" disabled={busy}
-                        onClick={() => {
-                          if (!confirm(`Hapus jenis "${a.label}"?`)) return;
-                          run(() => deleteAmenityType(siteId, a.id));
-                        }}
-                        className="px-2.5 py-1 rounded-lg border border-red-200 text-xs text-red-700 hover:bg-red-50">
-                        Hapus
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <details className="mt-4">
-          <summary className="text-xs text-ink-3 cursor-pointer">
-            {standard.length} jenis standar untuk {SITE_GROUP_LABEL[group].toLowerCase()} (berlaku untuk semua site, tidak bisa diubah di sini)
-          </summary>
-          <p className="text-sm text-ink-2 mt-2">{standard.map((a) => a.label).join(" · ")}</p>
+        <p className="text-xs text-ink-3 mt-5">
+          {all.length - own.length} jenis standar untuk {SITE_GROUP_LABEL[group].toLowerCase()}
+          {own.length > 0 && `, ${own.length} khusus site ini`}.
           {otherBatch > 0 && (
-            <p className="text-xs text-ink-3 mt-2">
-              {otherBatch} jenis standar lain untuk {SITE_GROUP_LABEL[group === "workspace" ? "residence" : "workspace"].toLowerCase()} tidak
-              ditampilkan. Tipe site menentukan kelompoknya; ubah di Detail Site (Dashboard).
-            </p>
+            <> {otherBatch} jenis standar lain untuk {SITE_GROUP_LABEL[group === "workspace" ? "residence" : "workspace"].toLowerCase()} tidak
+              ditampilkan; tipe site menentukan kelompoknya (Detail Site di Dashboard).</>
           )}
-        </details>
+        </p>
       </div>
-    </div>
+    </section>
   );
 }
 

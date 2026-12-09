@@ -3140,3 +3140,38 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #78)
 - `scripts/test-front-office-booking.js`: pola teks "khusus member" dilonggarkan
   karena kini badge terpisah. `tsc`, `eslint`, `npm run build` lulus; dicek di
   Chromium dengan data contoh.
+
+## Sesi 9 Des 2026 (lanjutan: tambah fasilitas bersama baru)
+
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #79), **PR #80**, tanpa migration. Semua butir di bawah masuk lewat PR #80.
+
+- Owner belum bisa menambah fasilitas bersama baru. Log Supabase produksi
+  24 jam terakhir: tidak ada satu pun tulis ke `site_amenities` — bukan error,
+  jalurnya yang tidak jelas (fasilitas yang tidak ada di daftar harus dibuat
+  dulu di *Jenis fasilitas*, baru dicentang di *Fasilitas bersama*).
+- Form Fasilitas bersama kini diawali kotak **Fasilitas baru** (nama +
+  kategori + Tambah, Enter juga bisa): membuat jenis milik site lewat
+  `createAmenityType` dan langsung mencentangnya; nama yang sudah ada di daftar
+  cukup dicentang. Daftar kartu punya ubin "+ Tambah fasilitas bersama" di
+  akhir (`site.settings`).
+- Dicek di Chromium dengan data contoh (jalur nama yang sudah ada, Enter tidak
+  mengirim form); jalur membuat jenis baru butuh server action + database,
+  belum diuji di container. `tsc`, `eslint` lulus.
+- Dua definisi dari owner (sesi yang sama): **Shared Facilities (Fasilitas
+  Umum)** = fasilitas yang dicentang untuk gedung (`site_amenities`), dan
+  **Standard Facilities** = daftar jenis yang bisa dipilih (`amenities`: 45
+  jenis standar platform, hanya-baca, + jenis "khusus site ini" yang bisa
+  ditambah/diubah/dihapus). Owner memilih tetap seperti sebelumnya: jenis
+  standar platform tidak diedit dari site.
+- Halaman Units & Facilities kini punya dua bagian terpisah:
+  *Shared Facilities* (kartu, tombol **Kelola**, ubin tambah, kotak Fasilitas
+  baru di form) dan *Standard Facilities* (`AmenityTypeManager`, selalu
+  tampil: chip per kategori, jenis khusus site ini berwarna dengan ikon
+  ubah/hapus, tombol **Tambah**). Menu "Kelola fasilitas" dihapus. Ubah/tambah
+  tetap `site.settings`; bagian Standard tampil untuk `site.settings` atau
+  `site.units`.
+- Tes disesuaikan (`test-amenity-types.js`, `test-coworking-extras-ui.js`,
+  `test-member-forms-and-statements.js`): pembuka form Shared Facilities
+  ditandai `data-open-shared-form`. `tsc`, `eslint`, `npm run build` lulus;
+  dicek di Chromium dengan data contoh.
+- System Reference mungkin perlu memakai dua istilah ini (keputusan owner).

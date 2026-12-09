@@ -664,8 +664,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     // now gets its photo after saving.
     const am2 = await one("select id, label from amenities where code<>'wifi' and id not in (select amenity_id from site_amenities where site_id=$1) order by code limit 1", [site.id]);
     const sa = fp.locator("[data-panel='site-amenities']");
-    await fp.getByRole("button", { name: "Kelola fasilitas" }).click();
-    await fp.getByRole("menuitem", { name: /Fasilitas bersama/ }).click();
+    await fp.locator("[data-open-shared-form]").first().click();
     await up(sa.locator(`[data-amenity-photos="${am.label}"]`));
     check(!!(await one("select 1 x from site_photos where amenity_id=$1 and site_id=$2", [am.id, site.id])), "the facility form uploads a photo of a saved facility at once");
     await sa.getByLabel(am2.label, { exact: true }).check();

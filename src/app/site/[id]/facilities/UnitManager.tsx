@@ -418,7 +418,7 @@ function UnitForm({
         <span className="block text-xs font-medium text-ink mb-2">Fasilitas di unit ini</span>
         {amenities.length
           ? <AmenityPicker all={amenities} checked={ticked} columns="grid-cols-2 md:grid-cols-4" />
-          : <p className="text-xs text-ink-3">Belum ada jenis fasilitas. Tambahkan lewat “Jenis fasilitas” di bagian Fasilitas.</p>}
+          : <p className="text-xs text-ink-3">Belum ada jenis fasilitas. Tambahkan lewat Standard Facilities di bawah.</p>}
       </div>
 
       <div className="mt-4 pt-4 border-t border-line" data-unit-photos={unit?.name ?? "baru"}>
