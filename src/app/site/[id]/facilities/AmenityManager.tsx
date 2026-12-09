@@ -4,10 +4,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setSiteAmenityMembersOnly } from "@/lib/actions/member-rules-actions";
 import {
-  setSiteAmenities, type AmenityAssignments,
+  setSiteAmenities, setSiteAmenityDetails, type AmenityAssignments, type SiteAmenityDetail,
 } from "@/lib/actions/amenity-actions";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
-import { PhotoField, Thumbs, flushQueue, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
+import { PhotoField, PhotoLightbox, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import { AmenityTypeManager } from "./AmenityTypeManager";
 import { AmenityPicker } from "./AmenityPicker";
 
@@ -83,37 +83,20 @@ export function AmenityManager({
       {/* ── site-wide ──────────────────────────────────────────────── */}
       <div className="px-6 pb-5" data-panel="site-amenities">
         <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-ink mb-1">Fasilitas bersama · seluruh gedung</h3>
             {assignments.site.length ? (<>
-              <ul className="flex flex-wrap gap-2 mt-1">
-                {assignments.site.map((id) => {
-                  const members = assignments.siteMembersOnly.includes(id);
-                  return (
-                    <li key={id} className="text-sm">
-                      {canMemberRules ? (
-                        <AmenityMembersOnly
-                          siteId={siteId} amenityId={id} label={labelOf(id)} initial={members}
-                          onDone={() => startTransition(() => router.refresh())} onError={setError}
-                        />
-                      ) : (
-                        <span className={`inline-block px-2.5 py-1 rounded-full border ${members ? "bg-brand-soft text-brand-ink border-brand-light" : "border-line text-ink-2"}`}>
-                          {labelOf(id)}{members && " · khusus member"}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {!siteOpen && photos.length > 0 && (
-                <div className="mt-4 space-y-3" data-panel="amenity-photos">
-                  {assignments.site.filter((id) => photosOf(id).length).map((id) => (
-                    <div key={id} data-amenity-gallery={labelOf(id)}>
-                      <div className="text-xs font-medium text-ink-2 mb-1.5">{labelOf(id)}</div>
-                      <Thumbs siteId={siteId} list={photosOf(id)} canEdit={false} small />
-                    </div>
+              {!siteOpen && (
+                <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-2" data-shared-facilities>
+                  {assignments.site.map((id) => (
+                    <SharedFacilityCard
+                      key={id} siteId={siteId} amenityId={id} label={labelOf(id)}
+                      detail={assignments.siteDetails[id]} photos={photosOf(id)}
+                      membersOnly={assignments.siteMembersOnly.includes(id)} canMemberRules={canMemberRules}
+                      onMembersDone={refresh} onError={setError}
+                    />
                   ))}
-                </div>
+                </ul>
               )}
             </>) : (
               !siteOpen && (
@@ -138,9 +121,14 @@ export function AmenityManager({
             onSubmit={(e) => {
               e.preventDefault();
               const ids = picked(e.currentTarget);
+              const fd = new FormData(e.currentTarget);
               save(async () => {
                 const res = await setSiteAmenities(siteId, ids);
                 if (res?.error) return res;
+                const det = await setSiteAmenityDetails(siteId, ids.map((id) => ({
+                  amenity_id: id, description: String(fd.get(`description:${id}`) ?? ""), capacity: String(fd.get(`capacity:${id}`) ?? ""),
+                })));
+                if ("error" in det && det.error) return { error: `Fasilitas tersimpan, tapi detailnya belum: ${det.error}` };
                 // Facilities just added to the site can now hold their photos.
                 for (const id of ids) {
                   const q = queues[id] ?? [];
@@ -160,21 +148,38 @@ export function AmenityManager({
               onChange={(id, on) => setSiteChecked((c) => on ? [...c, id] : c.filter((x) => x !== id))} />
 
             <div className="mt-6 pt-5 border-t border-line" data-panel="amenity-photos">
-              <h4 className="text-sm font-semibold text-ink">Foto fasilitas</h4>
+              <h4 className="text-sm font-semibold text-ink">Detail & foto fasilitas</h4>
               <p className="text-xs text-ink-3 mb-3">
-                Foto tiap fasilitas yang dicentang. Foto fasilitas yang sudah tersimpan langsung diunggah; untuk
+                Deskripsi dan kapasitas boleh dikosongkan. Foto fasilitas yang sudah tersimpan langsung diunggah; untuk
                 fasilitas yang baru dicentang, foto diunggah saat disimpan. Mencabut fasilitas ikut menghapus fotonya.
               </p>
-              {siteChecked.length === 0 && <p className="text-sm text-ink-3">Centang fasilitas di atas untuk menambah fotonya.</p>}
+              {siteChecked.length === 0 && <p className="text-sm text-ink-3">Centang fasilitas di atas untuk mengisi detail dan fotonya.</p>}
               <ul className="space-y-4">
                 {assignments.all.filter((a) => siteChecked.includes(a.id)).map((a) => {
                   const saved = assignments.site.includes(a.id);
+                  const d = assignments.siteDetails[a.id];
                   return (
-                    <li key={a.id} data-amenity-photos={a.label}>
+                    <li key={a.id} className="rounded-xl border border-line p-4" data-amenity-detail={a.label}>
+                      <div className="text-sm font-semibold text-ink mb-2">{a.label}{!saved && <span className="font-normal text-ink-3"> (baru)</span>}</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_9rem] gap-3 mb-3">
+                        <label className="block">
+                          <span className="block text-xs font-medium text-ink mb-1">Deskripsi</span>
+                          <textarea name={`description:${a.id}`} defaultValue={d?.description ?? ""} maxLength={500} rows={2}
+                            placeholder="mis. Rooftop terbuka, buka 07.00–22.00"
+                            className="w-full border border-line-strong rounded-lg px-2.5 py-1.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+                        </label>
+                        <label className="block">
+                          <span className="block text-xs font-medium text-ink mb-1">Kapasitas (orang)</span>
+                          <input type="number" name={`capacity:${a.id}`} defaultValue={d?.capacity ?? ""} min={1} step={1} placeholder="—"
+                            className="w-full border border-line-strong rounded-lg px-2.5 py-1.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+                        </label>
+                      </div>
+                      <div data-amenity-photos={a.label}>
                       {saved
-                        ? <PhotoField siteId={siteId} kind="amenity" target={{ amenity_id: a.id }} photos={photosOf(a.id)} onChanged={refresh} label={a.label} />
-                        : <PhotoField siteId={siteId} kind="amenity" photos={[]} label={`${a.label} (baru)`}
+                        ? <PhotoField siteId={siteId} kind="amenity" target={{ amenity_id: a.id }} photos={photosOf(a.id)} onChanged={refresh} label="Foto" />
+                        : <PhotoField siteId={siteId} kind="amenity" photos={[]} label="Foto"
                             queue={queues[a.id] ?? []} onQueue={(q) => setQueues((all) => ({ ...all, [a.id]: q }))} />}
+                      </div>
                     </li>
                   );
                 })}
@@ -243,19 +248,72 @@ function ManageMenu({ onShared, onTypes }: { onShared: () => void; onTypes: () =
   );
 }
 
+/**
+ * One shared facility in the list (owner, 9 Dec 2026): its first photo
+ * (opens all of them in a modal), name, description and capacity, the last
+ * two optional. Members-only is a checkbox for site.member_rules, a badge for
+ * everyone else.
+ */
+function SharedFacilityCard({ siteId, amenityId, label, detail, photos, membersOnly, canMemberRules, onMembersDone, onError }: {
+  siteId: string; amenityId: string; label: string; detail?: SiteAmenityDetail; photos: SitePhotoRow[];
+  membersOnly: boolean; canMemberRules: boolean; onMembersDone: () => void; onError: (m: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const first = photos[0];
+  return (
+    <li className="flex gap-3 rounded-xl border border-line bg-white p-3" data-shared-facility={label}>
+      {first ? (
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Lihat foto ${label}`}
+          className="relative shrink-0 w-20 h-20 cursor-zoom-in" data-amenity-gallery={label} title={`${photos.length} foto`}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route */}
+          <img src={photoSrc(siteId, `photo=${first.id}`)} alt={first.caption ?? label} loading="lazy"
+            className="w-20 h-20 rounded-lg object-cover border border-line bg-canvas" />
+          {photos.length > 1 && (
+            <span className="absolute -bottom-1 -right-1 text-[10px] font-semibold rounded-full bg-white border border-line px-1.5 shadow-sm text-ink-2">
+              {photos.length}
+            </span>
+          )}
+        </button>
+      ) : (
+        <span aria-hidden className="shrink-0 w-20 h-20 rounded-lg border border-dashed border-line-strong bg-canvas flex items-center justify-center text-ink-3">
+          <span className="material-symbols-outlined">image</span>
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm font-semibold text-ink">{label}</span>
+          {!canMemberRules && membersOnly && (
+            <span className="text-[11px] px-2 py-0.5 rounded-full border bg-brand-soft text-brand-ink border-brand-light">Khusus member</span>
+          )}
+        </div>
+        {detail?.description
+          ? <p className="text-xs text-ink-2 mt-1 whitespace-pre-line line-clamp-3">{detail.description}</p>
+          : <p className="text-xs text-ink-3 mt-1">Belum ada deskripsi</p>}
+        {detail?.capacity && (
+          <p className="text-xs text-ink-2 mt-1 inline-flex items-center gap-1">
+            <span aria-hidden className="material-symbols-outlined text-sm text-ink-3">group</span>
+            Kapasitas {new Intl.NumberFormat("id-ID").format(detail.capacity)} orang
+          </p>
+        )}
+        {canMemberRules && (
+          <AmenityMembersOnly siteId={siteId} amenityId={amenityId} initial={membersOnly} onDone={onMembersDone} onError={onError} />
+        )}
+      </div>
+      {open && <PhotoLightbox siteId={siteId} list={photos} start={0} onClose={() => setOpen(false)} />}
+    </li>
+  );
+}
+
 /** One building amenity's members-only checkbox; shown at once, put back if refused. */
-function AmenityMembersOnly({ siteId, amenityId, label, initial, onDone, onError }: {
-  siteId: string; amenityId: string; label: string; initial: boolean;
+function AmenityMembersOnly({ siteId, amenityId, initial, onDone, onError }: {
+  siteId: string; amenityId: string; initial: boolean;
   onDone: () => void; onError: (m: string) => void;
 }) {
   const [on, setOn] = useState(initial);
   const [busy, setBusy] = useState(false);
   return (
-    <label
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${on ? "bg-brand-soft text-brand-ink border-brand-light" : "border-line-strong text-ink-2"}`}
-      title="Centang bila fasilitas ini hanya untuk member"
-    >
-      {label}
+    <label className={`mt-2 flex items-center gap-1.5 text-xs ${on ? "text-brand-ink" : "text-ink-2"}`}
+      title="Centang bila fasilitas ini hanya untuk member">
       <input
         type="checkbox"
         checked={on}
@@ -268,9 +326,9 @@ function AmenityMembersOnly({ siteId, amenityId, label, initial, onDone, onError
           if (!("success" in r) || !r.success) { setOn(!want); onError(("error" in r && r.error) || "Gagal menyimpan."); return; }
           onDone();
         }}
-        className="rounded border-line-strong ml-1"
+        className="rounded border-line-strong"
       />
-      <span className="text-xs">khusus member</span>
+      Khusus member
     </label>
   );
 }

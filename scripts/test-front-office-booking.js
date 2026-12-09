@@ -208,7 +208,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.goto(`${BASE}/site/${slug}/facilities`);
     const t = await p.textContent("main");
     check(await p.getByRole("checkbox", { name: /khusus member/i }).count() === 0, "back office gets no members-only checkbox (units or amenities)");
-    check(/Lounge bersama · khusus member/.test(t), "back office sees the lounge marked members-only");
+    check(/Lounge bersama\s*·?\s*khusus member/i.test(t), "back office sees the lounge marked members-only");
     check(await p.getByRole("button", { name: "Tambah unit" }).count() === 1, "…while still editing units");
     await ctx.close();
   }
