@@ -11,6 +11,8 @@ import { SiteDetailForm } from "./SiteDetailForm";
 import { HouseRulesPanel } from "./HouseRulesPanel";
 import { getHouseRules } from "@/lib/actions/house-rule-actions";
 import { SiteBanner } from "@/components/site/SiteBanner";
+import { PendingApplicationsNotice } from "@/components/site/PendingApplicationsNotice";
+import { countPendingApplications } from "@/lib/actions/member-form-actions";
 import { unitTypeLabel, paymentStatusLabel } from "@/lib/coworking/taxonomy";
 
 export const dynamic = "force-dynamic";
@@ -55,12 +57,13 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
 
   // Site details (moved here from Facilities, owner 6 Dec 2026): the full
   // row from getSite; the owner list for a superadmin only, who alone sets it.
-  const [d, photos, detail, owners, houseRules] = await Promise.all([
+  const [d, photos, detail, owners, houseRules, pendingApps] = await Promise.all([
     getSiteDashboard(id),
     listSitePhotos(id),
     getSite(id),
     access.actor.isSuperadmin ? listOwnerOptions() : Promise.resolve(null),
     getHouseRules(id),
+    hasSitePermission(access.perms, "site.members.view") ? countPendingApplications(id) : Promise.resolve(0),
   ]);
   if (!d || !detail) notFound();
 
@@ -120,6 +123,8 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
             </p>
           )}
         </SiteBanner>
+
+        <PendingApplicationsNotice siteSlug={site.slug} count={pendingApps} />
 
         {/* ── hero + the numbers ──────────────────────────────────────── */}
         <div className={`mb-8 grid gap-6 ${photos.hero ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-stretch" : ""}`}>

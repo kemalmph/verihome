@@ -120,6 +120,24 @@ Lanjutan 2 (owner: beri tahu pendaftar bahwa mereka bisa login di
 - `tsc` dan `eslint` bersih. Tampilan kotaknya belum dilihat di browser
   (butuh submit sungguhan ke Supabase).
 
+Lanjutan 3 (owner: "beri tanda di dashboard dan di front office bahwa ada
+member menunggu konfirmasi"):
+
+- Sebelumnya operator tidak diberi tahu ada pendaftaran baru; satu-satunya
+  tanda adalah label tab "Formulir (N baru)" di halaman Member.
+- Komponen baru `src/components/site/PendingApplicationsNotice.tsx`: kotak
+  "N member menunggu konfirmasi" dengan tautan **Tinjau →** ke
+  `/site/<slug>/members?tab=formulir`. Tidak tampil kalau N = 0.
+  - Dipasang di Dashboard site (`/site/[id]`, di bawah banner) dan Front
+    office (`/site/[id]/front-office`, di bawah judul).
+- `countPendingApplications(siteId)` di `member-form-actions.ts`: hitung
+  `site_member_applications` berstatus `pending`; butuh `site.members.view`
+  (tanpa izin itu hasilnya 0 dan kotaknya tidak tampil).
+- Belum ada email/Telegram ke operator, dan belum ada badge di sidebar.
+- `tsc` dan `eslint` bersih. Komponennya dilihat di halaman pratinjau
+  sementara (tidak di-commit); kedua halaman site belum dilihat dengan data
+  asli (butuh Supabase).
+
 System Reference tidak diubah dan belum dicek isinya. Kalau ada bagian yang
 menyebut redirect `/account` → `/?login=1` atau `/site` → `/admin-login`,
 bagian itu sekarang tidak akurat; keputusan update di tangan owner.

@@ -110,6 +110,23 @@ function appRow(a: Record<string, unknown>): ApplicationRow {
   };
 }
 
+/**
+ * How many applications wait for a decision, for the notice on the site
+ * dashboard and Front office (owner, 9 Dec 2026). Zero, not an error, for a
+ * viewer without site.members.view: the notice is simply not drawn for them.
+ */
+export async function countPendingApplications(siteId: string): Promise<number> {
+  try {
+    await requireSiteAccess(siteId, "site.members.view");
+  } catch {
+    return 0;
+  }
+  const { count } = await createAdminClient().from("site_member_applications")
+    .select("id", { count: "exact", head: true })
+    .eq("site_id", siteId).eq("status", "pending");
+  return count ?? 0;
+}
+
 /** Waiting first, then the latest decided ones. */
 export async function listApplications(siteId: string): Promise<ApplicationRow[]> {
   await requireSiteAccess(siteId, "site.members.view");
