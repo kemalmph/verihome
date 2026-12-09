@@ -167,8 +167,9 @@ export const SITE_REQUIRES: readonly Permission[] = ["sites.operate_all", "sites
 
 /**
  * The pages inside one site, in the order the owner set (1 Dec 2026):
- * Dashboard, Front office, Member, Facilities, Bookings/Calendar, Finance,
- * then Back office (Staff, Prices, Foto & Denah, Kanal Pembayaran — 7 Dec 2026) as its own group. Each with the site
+ * Dashboard, Front office, Member, Contracts, Units & Facilities, Bookings/Calendar,
+ * Finance, then Back office (Staff, Prices, Photos & Floorplans, Payment Methods —
+ * 7 Dec 2026; English names 9 Dec 2026) as its own group. Each with the site
  * permission its page requires (src/app/site/[id]/**: the list passed to
  * requireSitePage). Change both together.
  */
@@ -178,14 +179,14 @@ export const SITE_PAGES: readonly {
   { path: "",              icon: "space_dashboard", label: "Dashboard",          requires: ["site.view"] },
   { path: "/front-office", icon: "point_of_sale",   label: "Front office",       requires: ["site.reservations", "site.members"] },
   { path: "/members",      icon: "card_membership", label: "Member",             requires: ["site.members.view"] },
-  { path: "/kontrak",      icon: "contract",        label: "Kontrak",            requires: ["site.reservations.view"] },
-  { path: "/facilities",   icon: "meeting_room",    label: "Facilities",         requires: ["site.view"] },
+  { path: "/kontrak",      icon: "contract",        label: "Contracts",          requires: ["site.reservations.view"] },
+  { path: "/facilities",   icon: "meeting_room",    label: "Units & Facilities", requires: ["site.view"] },
   { path: "/calendar",     icon: "calendar_month",  label: "Bookings & Calendar", requires: ["site.reservations.view"] },
   { path: "/finance",      icon: "account_balance_wallet", label: "Finance",     requires: ["site.billing"] },
   { path: "/staff",        icon: "badge",           label: "Staff",              requires: ["site.staff"], backOffice: true },
   { path: "/prices",       icon: "sell",            label: "Prices",             requires: ["site.units", "site.catalog"], backOffice: true },
-  { path: "/photos",       icon: "photo_library",   label: "Foto & Denah",       requires: ["site.settings"], backOffice: true },
-  { path: "/payment-channels", icon: "payments",     label: "Kanal Pembayaran",   requires: ["site.settings"], backOffice: true },
+  { path: "/photos",       icon: "photo_library",   label: "Photos & Floorplans",requires: ["site.settings"], backOffice: true },
+  { path: "/payment-channels", icon: "payments",     label: "Payment Methods",    requires: ["site.settings"], backOffice: true },
 ];
 
 /**

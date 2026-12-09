@@ -707,7 +707,7 @@ const tgSign = (user, token = process.env.TELEGRAM_BOT_TOKEN) => {
     }
     await dash.ctx.close();
     // Every other page: the same banner, and only the page's own title below it (owner, 6 Dec 2026).
-    for (const [sub, title] of [["/front-office", "Front office"], ["/members", "Member"], ["/facilities", "Facilities"]]) {
+    for (const [sub, title] of [["/front-office", "Front office"], ["/members", "Member"], ["/facilities", "Units & Facilities"]]) {
       const pg = await open(fo, `/site/${slug}${sub}`);
       const logoOk = await pg.p.locator("[data-site-cover] img[data-site-logo]").evaluate((e) => e.complete && e.naturalWidth > 0).catch(() => false);
       const h1 = (await pg.p.locator("h1").first().innerText()).trim();

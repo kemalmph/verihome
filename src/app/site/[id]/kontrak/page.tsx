@@ -78,13 +78,13 @@ export default async function ContractsPage({
           <span className="mx-2">/</span>
           <Link href={`/site/${site.slug}`} className="hover:underline">{site.name}</Link>
           <span className="mx-2">/</span>
-          <span className="text-ink-2">Kontrak</span>
+          <span className="text-ink-2">Contracts</span>
         </nav>
 
         <SiteBanner siteId={access.siteId} name={site.name} brand={brand} />
 
         <header className="mb-6">
-          <h1 className="text-3xl font-bold text-ink">Kontrak</h1>
+          <h1 className="text-3xl font-bold text-ink">Contracts</h1>
           <p className="text-ink-2 mt-1">
             Sewa bulanan dan kontrak: kamar, ruang kantor, meja tetap. Pembayaran dan termin dicatat di halaman tiap kontrak.
           </p>

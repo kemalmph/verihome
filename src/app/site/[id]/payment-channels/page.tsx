@@ -34,13 +34,13 @@ export default async function PaymentChannelsPage({ params }: { params: Promise<
         <nav className="text-sm text-ink-3 mb-4">
           <Link href={`/site/${site.slug}`} className="hover:underline">{site.name}</Link>
           <span className="mx-2">/</span>
-          <span className="text-ink-2">Kanal Pembayaran</span>
+          <span className="text-ink-2">Payment Methods</span>
         </nav>
 
         <SiteBanner siteId={access.siteId} name={site.name} brand={brand} />
 
         <header className="mb-8">
-          <h1 className="text-3xl font-bold text-ink">Kanal Pembayaran</h1>
+          <h1 className="text-3xl font-bold text-ink">Payment Methods</h1>
           <p className="text-ink-2 mt-1">
             Ke mana uang member {site.name} masuk. Staf memilih kanal saat mencatat pembayaran; uang masuk per kanal
             terlihat di{" "}

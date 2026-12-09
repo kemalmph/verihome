@@ -20,7 +20,7 @@ export function PaymentChannelSelect({
 }) {
   const select = channels.length === 0 ? (
     <span className="block text-xs text-ink-3" data-no-payment-channel>
-      Belum ada kanal pembayaran aktif. Atur di Back office → Kanal Pembayaran.
+      Belum ada kanal pembayaran aktif. Atur di Back office → Payment Methods.
     </span>
   ) : (
     <select

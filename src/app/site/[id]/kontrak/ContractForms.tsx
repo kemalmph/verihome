@@ -154,7 +154,7 @@ export function NewContractForm({
     return (
       <div className="bg-white border border-line rounded-3xl p-6 shadow-card text-sm text-ink-2">
         Belum ada unit bulanan/kontrak yang tersedia. Atur unit di{" "}
-        <Link href={`/site/${siteSlug}/facilities`} className="text-brand-ink underline">Facilities</Link>.
+        <Link href={`/site/${siteSlug}/facilities`} className="text-brand-ink underline">Units & Facilities</Link>.
         <button type="button" onClick={() => setOpen(false)} className={`${smallBtn} ml-3`}>Tutup</button>
       </div>
     );
