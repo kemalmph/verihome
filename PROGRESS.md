@@ -3218,7 +3218,7 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #80)
 
 ## Sesi 9 Des 2026 (lanjutan: Standard Facilities → Facility Types)
 
-Branch `claude/blissful-tesla-evozl0` (dari `main` setelah PR #83), tanpa migration.
+Branch `claude/blissful-tesla-evozl0` (dari `main` setelah PR #83), **PR #84**, tanpa migration (hanya teks).
 
 - Atas permintaan owner, bagian *Standard Facilities* di halaman Units &
   Facilities kembali bernama jenis fasilitas: judul kini **Facility Types
