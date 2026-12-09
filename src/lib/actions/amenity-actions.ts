@@ -43,8 +43,18 @@ export interface AmenityAssignments {
   site: string[];
   /** Site amenities ticked members-only (site.member_rules). */
   siteMembersOnly: string[];
+  /** Each shared facility's optional description and capacity (20261220090000). */
+  siteDetails: Record<string, SiteAmenityDetail>;
   byUnit: Record<string, string[]>;
 }
+
+export interface SiteAmenityDetail {
+  description: string | null;
+  capacity: number | null;
+}
+
+const DESCRIPTION_MAX = 500;
+const CAPACITY_MAX = 100000;
 
 export async function getAmenityAssignments(siteId: string): Promise<AmenityAssignments> {
   await requireSiteAccess(siteId, "site.view");
@@ -55,7 +65,7 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
     admin.from("amenities").select("id, code, label, category, icon, site_id, audience")
       .or(`site_id.is.null,site_id.eq.${siteId}`)
       .order("category").order("label"),
-    admin.from("site_amenities").select("amenity_id, members_only").eq("site_id", siteId),
+    admin.from("site_amenities").select("amenity_id, members_only, description, capacity").eq("site_id", siteId),
     admin
       .from("unit_amenities")
       .select("amenity_id, unit_id, lettable_units!inner(site_id)")
@@ -83,6 +93,10 @@ export async function getAmenityAssignments(siteId: string): Promise<AmenityAssi
     otherBatch: (all ?? []).length - offered.length,
     site: (siteRows ?? []).map((r) => r.amenity_id),
     siteMembersOnly: (siteRows ?? []).filter((r) => r.members_only).map((r) => r.amenity_id),
+    siteDetails: Object.fromEntries((siteRows ?? []).map((r) => [
+      r.amenity_id as string,
+      { description: (r.description as string | null) ?? null, capacity: (r.capacity as number | null) ?? null },
+    ])),
     byUnit,
   };
 }
@@ -118,6 +132,36 @@ export async function setSiteAmenities(siteId: string, amenityIds: string[]) {
     const { error } = await admin
       .from("site_amenities")
       .insert(add.map((amenity_id) => ({ site_id: siteId, amenity_id })));
+    if (error) return { error: error.message };
+  }
+  revalidatePath(`/site/${siteId}`);
+  return { success: true };
+}
+
+/**
+ * The description and capacity of the building's shared facilities (owner,
+ * 9 Dec 2026), saved with the facility form. Only rows already on the site
+ * are touched: the update is keyed on (site_id, amenity_id), so an id that is
+ * not this site's shared facility changes nothing. Empty means "not set".
+ */
+export async function setSiteAmenityDetails(
+  siteId: string, details: { amenity_id: string; description?: string | null; capacity?: number | string | null }[],
+) {
+  try { await requireSiteAccess(siteId, "site.settings"); } catch { return { error: "Not found." }; }
+  const admin = createAdminClient();
+  for (const d of details) {
+    const description = String(d.description ?? "").trim() || null;
+    if (description && description.length > DESCRIPTION_MAX) {
+      return { error: `Deskripsi paling panjang ${DESCRIPTION_MAX} karakter.` };
+    }
+    const raw = String(d.capacity ?? "").trim();
+    const capacity = raw === "" ? null : Number(raw);
+    if (capacity !== null && (!Number.isInteger(capacity) || capacity < 1 || capacity > CAPACITY_MAX)) {
+      return { error: "Kapasitas harus bilangan bulat 1 atau lebih, atau dikosongkan." };
+    }
+    const { error } = await admin.from("site_amenities")
+      .update({ description, capacity })
+      .eq("site_id", siteId).eq("amenity_id", d.amenity_id);
     if (error) return { error: error.message };
   }
   revalidatePath(`/site/${siteId}`);
