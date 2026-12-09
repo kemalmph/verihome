@@ -93,9 +93,9 @@ Pengujian:
 - Login sungguhan belum dites (tidak ada stack Supabase lokal); perlu dicek di
   preview Vercel.
 
-System Reference tidak diubah. Bagian yang menjelaskan proxy/alur login
-(redirect ke `/?login=1` dan `/admin-login`) sudah tidak akurat untuk
-`/account` dan `/site`; keputusan update di tangan owner.
+System Reference tidak diubah dan belum dicek isinya. Kalau ada bagian yang
+menyebut redirect `/account` → `/?login=1` atau `/site` → `/admin-login`,
+bagian itu sekarang tidak akurat; keputusan update di tangan owner.
 
 ### Sesi 8 Des 2026 (biaya layanan Cosystem Pay) — PR #75
 
