@@ -3100,3 +3100,20 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #76)
 - `scripts/test-member-forms-and-statements.js`: judul `/facilities` yang
   dicek kini "Units & Facilities". `tsc`, `eslint`, `npm run build` lulus.
 - System Reference mungkin menyebut nama menu lama (keputusan owner).
+
+## Sesi 9 Des 2026 (lanjutan: menu Kelola fasilitas)
+
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #77), tanpa migration.
+
+- Units & Facilities, bagian Fasilitas: tombol "Ubah" dan "Jenis fasilitas"
+  diganti satu tombol **Kelola fasilitas** (menu): *Fasilitas bersama*
+  (centang fasilitas seluruh gedung + fotonya) dan *Jenis fasilitas* (buat
+  jenis sendiri). Keduanya tetap butuh `site.settings`.
+- Judul blok kini "Fasilitas bersama · seluruh gedung"; bila kosong tampil
+  kotak "Belum ada fasilitas bersama…" dengan tombol "Tambah fasilitas
+  bersama", supaya jelas cara menambahnya. `overflow-hidden` di kartu dibuang
+  supaya menu tidak terpotong.
+- Tes yang mengklik tombol lama disesuaikan ke menu baru:
+  `test-amenity-types.js`, `test-coworking-extras-ui.js`,
+  `test-member-forms-and-statements.js` (belum dijalankan: Supabase lokal tak
+  bisa start). Dicek di Chromium dengan data contoh, halaman uji sudah dihapus.

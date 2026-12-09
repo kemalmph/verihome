@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setSiteAmenityMembersOnly } from "@/lib/actions/member-rules-actions";
 import {
@@ -51,28 +51,23 @@ export function AmenityManager({
     startTransition(() => router.refresh());
   }
 
+  const openSite = () => { setSiteOpen(true); setTypesOpen(false); setError(""); setSiteChecked(assignments.site); setQueues({}); };
+  const openTypes = () => { setTypesOpen(true); setSiteOpen(false); setError(""); };
+
   const picked = (form: HTMLFormElement) =>
     Array.from(form.querySelectorAll<HTMLInputElement>('input[name="amenity"]:checked')).map((i) => i.value);
 
   return (
-    <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mt-8">
+    <section className="bg-white border border-line rounded-2xl shadow-card mt-8">
       <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="flex-1 min-w-[16rem]">
           <h2 className="text-lg font-semibold text-ink">Fasilitas</h2>
           <p className="text-sm text-ink-3 mt-0.5">
             Apa yang melekat pada gedung. Fasilitas tiap unit diatur di daftar Unit di atas.
             Bukan barang sekali pakai seperti air mineral — itu dicatat per booking.
           </p>
         </div>
-        {canEditSite && !typesOpen && (
-          <button
-            onClick={() => { setTypesOpen(true); setSiteOpen(false); setError(""); }}
-            className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap inline-flex items-center gap-1"
-          >
-            <span aria-hidden className="material-symbols-outlined text-base">tune</span>
-            Jenis fasilitas
-          </button>
-        )}
+        {canEditSite && <ManageMenu onShared={openSite} onTypes={openTypes} />}
       </div>
 
       {typesOpen && (
@@ -89,7 +84,7 @@ export function AmenityManager({
       <div className="px-6 pb-5" data-panel="site-amenities">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-ink mb-1">Seluruh gedung</h3>
+            <h3 className="text-sm font-semibold text-ink mb-1">Fasilitas bersama · seluruh gedung</h3>
             {assignments.site.length ? (<>
               <ul className="flex flex-wrap gap-2 mt-1">
                 {assignments.site.map((id) => {
@@ -121,17 +116,20 @@ export function AmenityManager({
                 </div>
               )}
             </>) : (
-              <p className="text-sm text-ink-3">Belum ada</p>
+              !siteOpen && (
+                <div className="mt-2 rounded-xl border border-dashed border-line-strong bg-canvas px-4 py-6 text-center">
+                  <p className="text-sm text-ink-3">Belum ada fasilitas bersama, mis. parkir, mushola, atau dapur bersama.</p>
+                  {canEditSite && (
+                    <button type="button" onClick={openSite}
+                      className="mt-3 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line-strong bg-white text-sm text-ink-2 hover:bg-canvas">
+                      <span aria-hidden className="material-symbols-outlined text-base">add</span>
+                      Tambah fasilitas bersama
+                    </button>
+                  )}
+                </div>
+              )
             )}
           </div>
-          {canEditSite && !siteOpen && (
-            <button
-              onClick={() => { setSiteOpen(true); setTypesOpen(false); setSiteChecked(assignments.site); setQueues({}); }}
-              className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap"
-            >
-              Ubah
-            </button>
-          )}
         </div>
 
         {siteOpen && (
@@ -154,6 +152,10 @@ export function AmenityManager({
               }, () => { setSiteOpen(false); setQueues({}); });
             }}
           >
+            <p className="text-xs text-ink-3 mb-3">
+              Centang fasilitas yang dipakai bersama oleh seluruh penghuni gedung. Jenis yang belum ada di daftar
+              bisa dibuat lewat Kelola fasilitas → Jenis fasilitas.
+            </p>
             <AmenityPicker all={assignments.all} checked={assignments.site}
               onChange={(id, on) => setSiteChecked((c) => on ? [...c, id] : c.filter((x) => x !== id))} />
 
@@ -190,6 +192,54 @@ export function AmenityManager({
       </div>
 
     </section>
+  );
+}
+
+/**
+ * One button for everything the building's facilities need (owner, 9 Dec
+ * 2026): the shared facilities themselves and the site's own facility types.
+ * Replaces the separate "Ubah" and "Jenis fasilitas" buttons.
+ */
+function ManageMenu({ onShared, onTypes }: { onShared: () => void; onTypes: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const item = "w-full text-left flex items-start gap-3 px-3 py-2.5 rounded-lg hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none";
+  const pick = (fn: () => void) => () => { setOpen(false); fn(); };
+  return (
+    <div ref={ref} className="relative" data-amenity-menu>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+        className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas whitespace-nowrap inline-flex items-center gap-1">
+        <span aria-hidden className="material-symbols-outlined text-base">tune</span>
+        Kelola fasilitas
+        <span aria-hidden className="material-symbols-outlined text-base">{open ? "expand_less" : "expand_more"}</span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full mt-1 z-20 w-72 rounded-xl border border-line bg-white shadow-lift p-1.5">
+          <button type="button" role="menuitem" className={item} onClick={pick(onShared)}>
+            <span aria-hidden className="material-symbols-outlined text-xl text-brand-ink">apartment</span>
+            <span>
+              <span className="block text-sm font-semibold text-ink">Fasilitas bersama</span>
+              <span className="block text-xs text-ink-3">Tambah atau ubah fasilitas seluruh gedung, beserta fotonya</span>
+            </span>
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={pick(onTypes)}>
+            <span aria-hidden className="material-symbols-outlined text-xl text-brand-ink">category</span>
+            <span>
+              <span className="block text-sm font-semibold text-ink">Jenis fasilitas</span>
+              <span className="block text-xs text-ink-3">Buat jenis baru yang belum ada di daftar standar</span>
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
