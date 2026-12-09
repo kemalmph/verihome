@@ -103,9 +103,9 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   // Hero buttons: the two doors in (owner, 9 Dec 2026).
   const heroMember = await page.locator('main a:has-text("Masuk Member")').first().getAttribute("href");
-  const heroSite = await page.locator('main a:has-text("Masuk Staf Site")').first().getAttribute("href");
+  const heroSite = await page.locator('main a:has-text("Masuk Operator Site")').first().getAttribute("href");
   check(heroMember === "/account", `"Masuk Member" (hero) → ${heroMember}`);
-  check(heroSite === "/site", `"Masuk Staf Site" (hero) → ${heroSite}`);
+  check(heroSite === "/site", `"Masuk Operator Site" (hero) → ${heroSite}`);
 
   // The two busiest buttons of the operator page, by name, go where the brief says.
   await page.goto(`${BASE}/for-operators`, { waitUntil: "domcontentloaded" });

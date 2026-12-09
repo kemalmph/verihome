@@ -17,7 +17,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  * visitor (owner, 9 Dec 2026). The proxy rewrites to this page, so the address
  * bar keeps the URL they typed: cosystem.co/account or cosystem.co/site, or a
  * deeper link under either. After signing in they land on that same URL —
- * members on their account, staff on their site panel.
+ * members on their account, site operators on their site panel.
  *
  * Not linked from anywhere; opening /auth/panel directly is harmless, it is
  * just a sign-in form.

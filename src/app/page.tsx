@@ -97,7 +97,7 @@ export default async function HomePage() {
               </p>
               <div className="flex flex-wrap gap-3">
 {/* The hero's two buttons are the two doors in (owner, 9 Dec 2026):
-                    members to /account, site staff and owners to /site. Each
+                    members to /account, site operators to /site. Each
                     shows its own login panel to a signed-out visitor.
                     Listings and /for-operators stay reachable from the navbar
                     and the sections below. */}

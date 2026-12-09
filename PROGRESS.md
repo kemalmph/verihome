@@ -73,8 +73,9 @@ langsung ke halaman masing-masing. **Tanpa migration.**
   - Prefix yang hanya mirip (mis. `/accountx`) tidak lagi ikut di-redirect;
     sekarang 404 biasa.
 - `src/app/auth/panel/page.tsx` (baru, `noindex`): panel login. Versi
-  `/account` punya tab Masuk/Buat akun. Versi `/site` hanya Masuk, dengan
-  catatan bahwa akun staf dibuat lewat undangan. Ada tautan silang ke panel
+  `/account` punya tab Masuk/Buat akun. Versi `/site` ("Untuk operator
+  site") hanya Masuk, dengan catatan bahwa akun operator site dibuat lewat
+  undangan. Ada tautan silang ke panel
   yang satunya.
 - `LoginForm`: prop baru `allowSignup` (default `true`).
 - String i18n baru `areaLogin.*` (ID/EN).
@@ -97,7 +98,7 @@ Lanjutan (owner: "dua tombol utama di homepage mengarah ke /account dan
 /site"):
 
 - Hero homepage: "Lihat Listing" → **"Masuk Member"** (`/account`), "Untuk
-  Operator" → **"Masuk Staf Site"** (`/site`). String `eco.hero.member` /
+  Operator" → **"Masuk Operator Site"** (`/site`; awalnya "Masuk Staf Site", diganti atas koreksi owner — "operator", bukan "staf"). String `eco.hero.member` /
   `eco.hero.site`; `eco.hero.listings` dihapus. Listing dan `/for-operators`
   tetap terjangkau lewat navbar dan bagian Community/Operators di bawahnya.
 - `scripts/test-homepage-links.js` disesuaikan. Hasilnya di build produksi
