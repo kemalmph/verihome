@@ -6,6 +6,8 @@ import {
   createUnit, updateUnit, retireUnit, type UnitRow,
 } from "@/lib/actions/coworking-actions";
 import { setUnitMembersOnly } from "@/lib/actions/member-rules-actions";
+import { setUnitAmenities, type Amenity } from "@/lib/actions/amenity-actions";
+import { AmenityPicker } from "./AmenityPicker";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
 import { PhotoField, PhotoLightbox, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import {
@@ -18,8 +20,11 @@ const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 /** Types that are always for members (owner's rule, 1 Dec 2026); mirrors lettable_units.requires_membership. */
 const ALWAYS_MEMBERS = new Set(["private_room", "hot_desk"]);
 
-export function UnitManager({ siteId, units, group = "workspace", canEdit = true, canMemberRules = false, costs = {}, photos = [] }: {
+export function UnitManager({ siteId, units, group = "workspace", canEdit = true, canMemberRules = false, costs = {}, photos = [], amenities = [], unitAmenities = {} }: {
   siteId: string; units: UnitRow[];
+  /** The amenity types this site offers, and which are ticked on each unit (unit_amenities). */
+  amenities?: Amenity[];
+  unitAmenities?: Record<string, string[]>;
   /** The site's batch: the unit types offered (owner, 6 Dec 2026). */
   group?: SiteGroup;
   /** This site's unit photos (site_photos kind 'unit'); uploaded inside the unit form (owner, 7 Dec 2026). */
@@ -39,11 +44,21 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
 
   const refresh = () => startTransition(() => router.refresh());
 
-  async function submit(fd: FormData, fn: (f: FormData) => Promise<{ error?: string; id?: string }>, queue: QueuedPhoto[] = []) {
+  async function submit(
+    fd: FormData, fn: (f: FormData) => Promise<{ error?: string; id?: string }>, queue: QueuedPhoto[] = [],
+    amenityIds?: { before: string[]; after: string[] },
+  ) {
     setError("");
     fd.set("site_id", siteId);
+    fd.delete("amenity");
     const res = await fn(fd);
     if (res?.error) { setError(res.error); return false; }
+    // The unit's amenities, saved with it when the ticks changed.
+    const unitId = res?.id ?? (fd.get("id") as string | null);
+    if (amenityIds && unitId && !sameSet(amenityIds.before, amenityIds.after)) {
+      const r = await setUnitAmenities(siteId, unitId, amenityIds.after);
+      if (r?.error) { setError(`Unit tersimpan, tapi fasilitasnya gagal disimpan: ${r.error}`); refresh(); return false; }
+    }
     // Photos picked while creating: the unit exists now, send them.
     if (res?.id && queue.length) {
       const err = await flushQueue(siteId, "unit", { unit_id: res.id }, queue);
@@ -53,6 +68,9 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
     return true;
   }
   const photosOf = (unitId: string) => photos.filter((p) => p.unit_id === unitId);
+  const amenitiesOf = (unitId: string) => unitAmenities[unitId] ?? [];
+  const labelOf = (id: string) => amenities.find((a) => a.id === id)?.label ?? id;
+  const tickedIn = (fd: FormData) => fd.getAll("amenity").map(String);
 
   async function onRetire(unit: UnitRow) {
     if (!confirm(
@@ -101,7 +119,10 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
             siteId={siteId}
             group={group}
             onCancel={() => setAdding(false)}
-            onSubmit={async (fd, queue) => { if (await submit(fd, createUnit, queue)) setAdding(false); }}
+            amenities={amenities}
+            onSubmit={async (fd, queue) => {
+              if (await submit(fd, createUnit, queue, { before: [], after: tickedIn(fd) })) setAdding(false);
+            }}
           />
         </div>
       )}
@@ -134,10 +155,13 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                       photos={photosOf(u.id)}
                       onPhotosChanged={refresh}
                       cost={costs[u.id] ?? 0}
+                      amenities={amenities}
+                      ticked={amenitiesOf(u.id)}
                       onCancel={() => setEditingId(null)}
                       onSubmit={async (fd) => {
                         fd.set("id", u.id);
-                        if (await submit(fd, updateUnit)) setEditingId(null);
+                        const after = tickedIn(fd);
+                        if (await submit(fd, updateUnit, [], { before: amenitiesOf(u.id), after })) setEditingId(null);
                       }}
                     />
                   </div>
@@ -151,8 +175,10 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                     data-unit-row={u.name}
                     className="px-6 py-3 border-t border-[#e8e3e0] flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 hover:bg-[#faf9f8]"
                   >
-                    <UnitThumb siteId={siteId} list={photosOf(u.id)} name={u.name} />
-                    <div className="sm:flex-1 min-w-0">
+                    <div className="flex gap-3 sm:gap-4 sm:flex-1 min-w-0">
+                    <UnitThumb siteId={siteId} list={photosOf(u.id)} name={u.name}
+                      onAdd={canEdit ? () => { setEditingId(u.id); setAdding(false); setError(""); } : undefined} />
+                    <div className="flex-1 min-w-0 self-center">
                       <div className="font-medium text-ink">
                         {u.name}
                         {u.floor && <span className="text-ink-3 font-normal"> · {u.floor}</span>}
@@ -161,6 +187,14 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                         {lettingModeLabel(u.letting_mode)} · kapasitas {u.capacity}
                         {u.size_sqm ? ` · ${u.size_sqm} m²` : ""}
                       </div>
+                      <ul className="flex flex-wrap gap-1 mt-1.5" data-unit-amenities={u.name}>
+                        {amenitiesOf(u.id).length
+                          ? amenitiesOf(u.id).map((id) => (
+                              <li key={id} className="text-[11px] px-2 py-0.5 rounded-full border border-line bg-cream text-ink-2">{labelOf(id)}</li>
+                            ))
+                          : <li className="text-[11px] text-ink-3">Belum ada fasilitas</li>}
+                      </ul>
+                    </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -211,18 +245,30 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
   );
 }
 
-/** The unit's first photo in its row, with how many there are; opens them in a modal. */
-function UnitThumb({ siteId, list, name }: { siteId: string; list: SitePhotoRow[]; name: string }) {
+/**
+ * The unit's first photo in its row, with how many there are; opens them in
+ * a modal. Without a photo: an empty tile, which opens the unit form for
+ * those who may edit it.
+ */
+function UnitThumb({ siteId, list, name, onAdd }: { siteId: string; list: SitePhotoRow[]; name: string; onAdd?: () => void }) {
   const [open, setOpen] = useState(false);
-  if (!list.length) return null;
+  const tile = "relative shrink-0 w-16 h-16 self-start sm:self-center";
+  if (!list.length) {
+    const empty = "w-16 h-16 rounded-xl border border-dashed border-line-strong bg-canvas flex items-center justify-center text-ink-3";
+    return onAdd
+      ? <button type="button" onClick={onAdd} className={`${tile} ${empty} hover:text-ink-2`} aria-label={`Tambah foto ${name}`} title="Tambah foto">
+          <span className="material-symbols-outlined" aria-hidden>add_photo_alternate</span>
+        </button>
+      : <span className={`${tile} ${empty}`} aria-hidden><span className="material-symbols-outlined">image</span></span>;
+  }
   const first = list[0];
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={`Lihat foto ${name}`}
-        className="relative shrink-0 w-14 h-14 self-start sm:self-center cursor-zoom-in" data-unit-thumb={name} title={`${list.length} foto`}>
+        className={`${tile} cursor-zoom-in`} data-unit-thumb={name} title={`${list.length} foto`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route */}
         <img src={photoSrc(siteId, `photo=${first.id}`)} alt={first.caption ?? `Foto ${name}`} loading="lazy"
-          className="w-14 h-14 rounded-xl object-cover border border-line bg-canvas" />
+          className="w-16 h-16 rounded-xl object-cover border border-line bg-canvas" />
         {list.length > 1 && (
           <span className="absolute -bottom-1 -right-1 text-[10px] font-semibold rounded-full bg-white border border-line px-1.5 shadow-sm text-ink-2">
             {list.length}
@@ -233,6 +279,8 @@ function UnitThumb({ siteId, list, name }: { siteId: string; list: SitePhotoRow[
     </>
   );
 }
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 /**
  * The members-only checkbox. A type that is always for members shows it
@@ -288,8 +336,11 @@ function UnitStatusPill({ status }: { status: string }) {
 }
 
 function UnitForm({
-  mode, siteId, group, unit, cost = 0, photos = [], onPhotosChanged, onSubmit, onCancel,
+  mode, siteId, group, unit, cost = 0, photos = [], onPhotosChanged, amenities = [], ticked = [], onSubmit, onCancel,
 }: {
+  /** The site's amenity types, and those ticked on this unit. */
+  amenities?: Amenity[];
+  ticked?: string[];
   mode: "create" | "edit";
   siteId: string;
   group: SiteGroup;
@@ -361,6 +412,13 @@ function UnitForm({
         <L label="Catatan" className="col-span-2 md:col-span-4">
           <input name="notes" defaultValue={unit?.notes ?? ""} className={i} />
         </L>
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-line" data-unit-amenity-picker={unit?.name ?? "baru"}>
+        <span className="block text-xs font-medium text-ink mb-2">Fasilitas di unit ini</span>
+        {amenities.length
+          ? <AmenityPicker all={amenities} checked={ticked} columns="grid-cols-2 md:grid-cols-4" />
+          : <p className="text-xs text-ink-3">Belum ada jenis fasilitas. Tambahkan lewat “Jenis fasilitas” di bagian Fasilitas.</p>}
       </div>
 
       <div className="mt-4 pt-4 border-t border-line" data-unit-photos={unit?.name ?? "baru"}>

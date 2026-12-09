@@ -3070,3 +3070,18 @@ Branch `claude/vigilant-curie-v21ki6`, tanpa migration.
   untuk ukuran penuh yang bisa di-scroll (membaca label denah). Panah
   kiri-kanan pindah foto, Escape atau klik latar untuk menutup. Dicek di
   Chromium lewat halaman uji sementara (sudah dihapus).
+- Facilities: daftar Unit kini satu tempat untuk tiap unit — info, foto
+  kecil (klik → modal `PhotoLightbox`; tanpa foto → kotak kosong yang membuka
+  form unit bagi yang punya `site.units`), dan chip fasilitas unit. Form unit
+  (tambah & ubah) dapat bagian "Fasilitas di unit ini" (`AmenityPicker`,
+  file baru `facilities/AmenityPicker.tsx`); disimpan lewat
+  `setUnitAmenities` setelah `createUnit`/`updateUnit`, hanya bila centangnya
+  berubah. Bagian per-unit di `AmenityManager` dihapus — bagian Fasilitas kini
+  hanya fasilitas gedung + jenis fasilitas. Izin tidak berubah: info, foto,
+  dan fasilitas unit = `site.units`; fasilitas gedung = `site.settings`.
+  Dicek di Chromium dengan data contoh (desktop & HP, halaman uji sudah
+  dihapus); tes Playwright repo belum dijalankan (Supabase lokal tak bisa
+  start di container). Tes yang ada mengisi `unit_amenities` lewat SQL, bukan
+  lewat bagian yang dipindah.
+- Catatan System Reference (keputusan owner): bila §-nya menjelaskan bahwa
+  fasilitas unit diatur di bagian Fasilitas, kini pindah ke form unit.

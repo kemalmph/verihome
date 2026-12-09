@@ -15,6 +15,10 @@ export const dynamic = "force-dynamic";
 
 /**
  * Facilities: the building's floor plans, its units and its amenities.
+ * Each unit row shows its details, a photo that opens in a modal and the
+ * amenities that come with it; all three are edited in the unit's own form
+ * (site.units). The Fasilitas section below is the building's own amenities
+ * (owner, 9 Dec 2026).
  * Site details moved to the dashboard (owner, 6 Dec 2026); floor plans are
  * shown here and added on Foto & Denah.
  * Unit photos live in the unit form, facility photos in the building's
@@ -98,6 +102,7 @@ export default async function FacilitiesPage({ params }: Props) {
 
         <UnitManager
           siteId={site.id} units={units} group={amenities.group}
+          amenities={amenities.all} unitAmenities={amenities.byUnit}
           photos={photos.photos.filter((p) => p.kind === "unit")}
           canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
           costs={can("site.units") ? await getUnitCosts(site.id) : {}}
@@ -114,9 +119,9 @@ export default async function FacilitiesPage({ params }: Props) {
 
         {(can("site.settings") || can("site.units")) && (
           <AmenityManager
-            siteId={site.id} units={units} assignments={amenities}
+            siteId={site.id} assignments={amenities}
             photos={photos.photos.filter((p) => p.kind === "amenity")}
-            canEditSite={can("site.settings")} canEditUnits={can("site.units")}
+            canEditSite={can("site.settings")}
             canMemberRules={can("site.member_rules")}
           />
         )}
