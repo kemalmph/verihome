@@ -93,6 +93,18 @@ Pengujian:
 - Login sungguhan belum dites (tidak ada stack Supabase lokal); perlu dicek di
   preview Vercel.
 
+Lanjutan (owner: "dua tombol utama di homepage mengarah ke /account dan
+/site"):
+
+- Hero homepage: "Lihat Listing" → **"Masuk Member"** (`/account`), "Untuk
+  Operator" → **"Masuk Staf Site"** (`/site`). String `eco.hero.member` /
+  `eco.hero.site`; `eco.hero.listings` dihapus. Listing dan `/for-operators`
+  tetap terjangkau lewat navbar dan bagian Community/Operators di bawahnya.
+- `scripts/test-homepage-links.js` disesuaikan. Hasilnya di build produksi
+  dengan Supabase palsu: semua cek hero lulus. Tiga yang gagal semuanya
+  `/listings` → 500, karena halaman itu butuh database (ECONNREFUSED ke
+  Supabase palsu), bukan karena perubahan ini.
+
 System Reference tidak diubah dan belum dicek isinya. Kalau ada bagian yang
 menyebut redirect `/account` → `/?login=1` atau `/site` → `/admin-login`,
 bagian itu sekarang tidak akurat; keputusan update di tangan owner.

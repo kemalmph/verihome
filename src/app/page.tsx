@@ -96,17 +96,22 @@ export default async function HomePage() {
                 {t("eco.hero.sub", lang)}
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link href="/listings" className={pill.primary}>
-                  <svg aria-hidden viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-                    <circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" />
+{/* The hero's two buttons are the two doors in (owner, 9 Dec 2026):
+                    members to /account, site staff and owners to /site. Each
+                    shows its own login panel to a signed-out visitor.
+                    Listings and /for-operators stay reachable from the navbar
+                    and the sections below. */}
+                <Link href="/account" className={pill.primary}>
+                  <svg aria-hidden viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
                   </svg>
-                  {t("eco.hero.listings", lang)} <span aria-hidden>→</span>
+                  {t("eco.hero.member", lang)} <span aria-hidden>→</span>
                 </Link>
-                <Link href="/for-operators" className={pill.secondary}>
+                <Link href="/site" className={pill.secondary}>
                   <svg aria-hidden viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
                     <rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h6M10 21v-3h4v3" />
                   </svg>
-                  {t("nav.forOperators", lang)} <span aria-hidden>→</span>
+                  {t("eco.hero.site", lang)} <span aria-hidden>→</span>
                 </Link>
               </div>
             </div>
