@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateMyProfile, type MyProfile } from "@/lib/actions/account-actions";
-import { compressPhoto } from "@/lib/client/compress-photo";
+import { CircleCropDialog } from "@/components/photo/CircleCropDialog";
 import { TelegramConnect, type TelegramAuth } from "@/components/member-forms/TelegramConnect";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
@@ -38,7 +38,6 @@ export function ProfileForm({ profile, telegramBot }: { profile: MyProfile; tele
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [photoVersion, setPhotoVersion] = useState(0);
-  const [photoBusy, setPhotoBusy] = useState(false);
   const stored = profile.has_photo && !removePhoto ? `/api/account/photo?v=${photoVersion}` : null;
 
   // Telegram: a fresh connection from the button, or dropping the verified one.
@@ -46,18 +45,18 @@ export function ProfileForm({ profile, telegramBot }: { profile: MyProfile; tele
   const [disconnect, setDisconnect] = useState(false);
   const verified = profile.telegram_verified && !disconnect;
 
-  async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+  // A chosen photo is placed in the round frame first (CircleCropDialog).
+  const [cropping, setCropping] = useState<File | null>(null);
+  function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.currentTarget.files?.[0];
     e.currentTarget.value = "";
     if (!file) return;
-    setError(""); setPhotoBusy(true);
-    try {
-      const blob = await compressPhoto(file);
-      if (photo) URL.revokeObjectURL(photo.url);
-      setPhoto({ blob, url: URL.createObjectURL(blob) }); setRemovePhoto(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Foto tidak bisa diproses.");
-    } finally { setPhotoBusy(false); }
+    setError(""); setCropping(file);
+  }
+  function placedPhoto(blob: Blob) {
+    setCropping(null);
+    if (photo) URL.revokeObjectURL(photo.url);
+    setPhoto({ blob, url: URL.createObjectURL(blob) }); setRemovePhoto(false);
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -102,7 +101,7 @@ export function ProfileForm({ profile, telegramBot }: { profile: MyProfile; tele
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-canvas cursor-pointer">
-              {photoBusy ? t("profile.photo.busy") : photo || stored ? t("profile.photo.change") : t("profile.photo.pick")}
+              {photo || stored ? t("profile.photo.change") : t("profile.photo.pick")}
               <input type="file" accept="image/*" onChange={pickPhoto} className="sr-only" aria-label={t("profile.photo")} data-photo-input />
             </label>
             {(photo || stored) && (
@@ -113,6 +112,7 @@ export function ProfileForm({ profile, telegramBot }: { profile: MyProfile; tele
             )}
           </div>
         </div>
+        {cropping && <CircleCropDialog file={cropping} size={800} onCancel={() => setCropping(null)} onDone={placedPhoto} />}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label={t("profile.name")}>
             <input name="name" required maxLength={200} defaultValue={profile.name ?? ""} className={flow.field} autoComplete="name" />

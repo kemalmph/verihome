@@ -105,7 +105,7 @@ export default async function SignupFormQrPage({ params }: {
             {site.logo_key ? (
               // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
               <img src={`/api/site/${site.id}/photo?brand=logo&v=${String(site.logo_key).slice(-12, -4)}`} alt={`Logo ${site.name}`}
-                className="w-full h-full object-contain p-[2mm]" data-site-logo />
+                className="w-full h-full object-contain" data-site-logo />
             ) : (
               <span aria-hidden data-site-logo-placeholder
                 className="w-full h-full rounded-full bg-brand text-white text-[24pt] font-extrabold tracking-[-0.04em] flex items-center justify-center">

@@ -5,7 +5,7 @@ import { HouseRulesView, houseRuleChips, type HouseRulesData } from "@/component
 import { t, type Lang } from "@/lib/i18n/strings";
 import { submitMemberApplication } from "@/lib/actions/member-form-actions";
 import type { FormField } from "@/lib/coworking/member-forms";
-import { compressPhoto } from "@/lib/client/compress-photo";
+import { CircleCropDialog } from "@/components/photo/CircleCropDialog";
 import { TelegramConnect, type TelegramAuth } from "./TelegramConnect";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
@@ -23,24 +23,15 @@ function Field({ label, required, hint, children }: { label: string; required?: 
 
 export type SignupGroup = { id: string; name: string };
 
-/** Profile photo: shrunk in the browser, shown as a round preview, sent as "photo". */
+/** Profile photo: placed in a round frame in the browser (CircleCropDialog), shown as a round preview, sent as "photo". */
 function PhotoField({ photo, onChange }: {
   photo: { blob: Blob; url: string } | null; onChange: (p: { blob: Blob; url: string } | null) => void;
 }) {
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+  const [cropping, setCropping] = useState<File | null>(null);
+  function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.currentTarget.files?.[0];
     e.currentTarget.value = "";
-    if (!file) return;
-    setError(""); setBusy(true);
-    try {
-      const blob = await compressPhoto(file);
-      if (photo) URL.revokeObjectURL(photo.url);
-      onChange({ blob, url: URL.createObjectURL(blob) });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Foto tidak bisa diproses.");
-    } finally { setBusy(false); }
+    if (file) setCropping(file);
   }
   return (
     <div>
@@ -54,7 +45,7 @@ function PhotoField({ photo, onChange }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-canvas cursor-pointer">
-            {busy ? "Memproses…" : photo ? "Ganti foto" : "Pilih foto"}
+            {photo ? "Ganti foto" : "Pilih foto"}
             <input type="file" accept="image/*" onChange={pick} className="sr-only" aria-label="Foto profil" data-photo-input />
           </label>
           {photo && (
@@ -63,7 +54,14 @@ function PhotoField({ photo, onChange }: {
           )}
         </div>
       </div>
-      {error && <p role="alert" className={`${flow.error} mt-2`}>{error}</p>}
+      {cropping && (
+        <CircleCropDialog file={cropping} size={800} onCancel={() => setCropping(null)}
+          onDone={(blob) => {
+            setCropping(null);
+            if (photo) URL.revokeObjectURL(photo.url);
+            onChange({ blob, url: URL.createObjectURL(blob) });
+          }} />
+      )}
     </div>
   );
 }
@@ -257,7 +255,7 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
         <div className={`mx-auto mb-3 w-20 h-20 rounded-full bg-white border-4 border-white shadow-card overflow-hidden flex items-center justify-center ${headerUrl ? "-mt-16 relative" : ""}`}>
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-            <img src={logoUrl} alt={`Logo ${siteName}`} className="w-full h-full object-contain p-1" data-site-logo />
+            <img src={logoUrl} alt={`Logo ${siteName}`} className="w-full h-full object-contain" data-site-logo />
           ) : (
             <span aria-hidden data-site-logo-placeholder
               className="w-full h-full rounded-full bg-brand text-white text-2xl font-extrabold tracking-[-0.04em] flex items-center justify-center">

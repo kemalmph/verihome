@@ -121,7 +121,7 @@ export default async function AccountHome() {
                             {s.logo ? (
                               // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
                               <img src={`/api/account/site/${s.id}/photo?brand=logo&v=${s.logo}`} alt=""
-                                className="w-12 h-12 rounded-full object-contain bg-white border border-line p-1" />
+                                className="w-12 h-12 rounded-full object-contain bg-white border border-line" />
                             ) : (
                               <span aria-hidden className="w-12 h-12 rounded-full bg-brand text-white font-extrabold flex items-center justify-center">
                                 {s.name.charAt(0).toUpperCase()}

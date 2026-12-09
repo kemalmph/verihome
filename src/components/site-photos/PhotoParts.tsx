@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { compressPhoto } from "@/lib/client/compress-photo";
+import { CircleCropDialog } from "@/components/photo/CircleCropDialog";
 import {
   addSitePhoto, deleteSitePhoto, updateSitePhoto,
   type PhotoKind, type SitePhotoRow,
@@ -30,26 +31,43 @@ export async function shrink(file: File, max: number): Promise<Blob> {
   return blob;
 }
 
-/** A file button that shrinks the chosen image(s) and hands each on. */
-export function Pick({ label, max, disabled, multiple = false, onPicked }: {
-  label: string; max: number; disabled?: boolean; multiple?: boolean; onPicked: (b: Blob) => Promise<void>;
+/**
+ * A file button that shrinks the chosen image(s) and hands each on. With
+ * `crop` (a round slot such as the logo), one picture opens CircleCropDialog
+ * first and comes out as a `crop`-pixel square placed by the person.
+ */
+export function Pick({ label, max, disabled, multiple = false, crop, onPicked }: {
+  label: string; max: number; disabled?: boolean; multiple?: boolean; crop?: number; onPicked: (b: Blob) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  const [cropping, setCropping] = useState<File | null>(null);
   return (
-    <label className={`${smallBtn} ${disabled || busy ? "opacity-50 pointer-events-none" : ""}`}>
-      <span className="material-symbols-outlined text-sm" aria-hidden>add_photo_alternate</span>
-      {busy ? "Mengunggah…" : label}
-      <input type="file" accept="image/*" multiple={multiple} className="sr-only" aria-label={label} disabled={disabled || busy}
-        onChange={async (e) => {
-          const files = [...(e.currentTarget.files ?? [])];
-          e.currentTarget.value = "";
-          if (!files.length) return;
-          setBusy(true);
-          try { for (const f of files) await onPicked(await shrink(f, max)); }
-          catch (err) { alert(err instanceof Error ? err.message : "Gambar tidak bisa diproses."); }
-          finally { setBusy(false); }
-        }} />
-    </label>
+    <>
+      <label className={`${smallBtn} ${disabled || busy ? "opacity-50 pointer-events-none" : ""}`}>
+        <span className="material-symbols-outlined text-sm" aria-hidden>add_photo_alternate</span>
+        {busy ? "Mengunggah…" : label}
+        <input type="file" accept="image/*" multiple={multiple && !crop} className="sr-only" aria-label={label} disabled={disabled || busy}
+          onChange={async (e) => {
+            const files = [...(e.currentTarget.files ?? [])];
+            e.currentTarget.value = "";
+            if (!files.length) return;
+            if (crop) { setCropping(files[0]); return; }
+            setBusy(true);
+            try { for (const f of files) await onPicked(await shrink(f, max)); }
+            catch (err) { alert(err instanceof Error ? err.message : "Gambar tidak bisa diproses."); }
+            finally { setBusy(false); }
+          }} />
+      </label>
+      {cropping && crop && (
+        <CircleCropDialog file={cropping} size={crop} onCancel={() => setCropping(null)}
+          onDone={async (blob) => {
+            setCropping(null); setBusy(true);
+            try { await onPicked(blob); }
+            catch (err) { alert(err instanceof Error ? err.message : "Gambar tidak bisa diproses."); }
+            finally { setBusy(false); }
+          }} />
+      )}
+    </>
   );
 }
 

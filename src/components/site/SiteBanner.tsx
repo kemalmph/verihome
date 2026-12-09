@@ -46,7 +46,7 @@ export function SiteBanner({ siteId, name, brand, size = "page", addHref, missin
     >
       {brand.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route
-        <img src={src("logo", brand.logo)} alt={`Logo ${name}`} className="w-full h-full object-contain p-1.5" data-site-logo />
+        <img src={src("logo", brand.logo)} alt={`Logo ${name}`} className="w-full h-full object-contain" data-site-logo />
       ) : (
         <span aria-hidden data-site-logo-placeholder
           className={`w-full h-full rounded-full bg-brand text-white font-extrabold tracking-[-0.04em] flex items-center justify-center ${big ? "text-4xl" : "text-2xl"}`}>

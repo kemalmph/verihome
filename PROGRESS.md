@@ -3038,3 +3038,23 @@ Branch `claude/great-carson-ydo0ey`, **PR #61**, tanpa migration.
   `/search-site`). `npm run build` lulus; tes belum dijalankan — Docker/Supabase
   lokal gagal start di container ini.
 - System Reference **versi 55** (owner: "update reference"): §01 *Two front doors*, §02 opt-in direktori, dan §21 *The public directory* kini menyebut direktori di `/listings` (PR #61) dan redirect `/search-site`.
+
+## Sesi 9 Des 2026 (atur posisi gambar di slot bulat)
+
+Branch `claude/vigilant-curie-v21ki6`, tanpa migration.
+
+- Komponen baru `src/components/photo/CircleCropDialog.tsx`: sebelum gambar
+  diunggah ke slot bulat, muncul dialog untuk menggeser (drag, dua jari, atau
+  tombol panah) dan memperbesar/memperkecil (slider, scroll mouse, pinch).
+  Diperkecil melewati "penuh", gambar tampil utuh dengan latar putih (untuk
+  logo lebar). Hasilnya JPEG persegi; lingkarannya persis yang terlihat di
+  dialog.
+- Dipasang di: logo site (Foto & Denah, `Pick` di `PhotoParts.tsx` dapat
+  opsi `crop`, keluaran 512 px), foto profil `/account/profil` dan foto
+  profil di formulir pendaftaran member (800 px).
+- Padding di sekitar logo di semua tampilan bulat dihapus (banner site,
+  formulir pendaftaran, direktori `/listings`, beranda akun, peraturan, poster
+  QR) supaya logo yang sudah diatur memenuhi lingkaran. Logo lama yang tidak
+  persegi tetap utuh (`object-contain`), hanya tanpa jarak tepi.
+- Dicek di Chromium lewat halaman uji sementara (sudah dihapus): geser, zoom,
+  zoom-out penuh, keluaran 512×512. `tsc` dan `eslint` bersih.
