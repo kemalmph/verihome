@@ -3178,7 +3178,7 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #79)
 
 ## Sesi 9 Des 2026 (lanjutan: petunjuk hapus Shared Facility)
 
-Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #80), tanpa migration.
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #80), **PR #81**, tanpa migration.
 
 - Owner minta Shared Facilities bisa dihapus/diganti nama; sempat dibuat tombol
   Ubah/Hapus per kartu + migration `site_amenities.name`, lalu **dibatalkan
