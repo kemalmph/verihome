@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  createUnit, updateUnit, retireUnit, type UnitRow,
+  createUnit, updateUnit, type UnitRow,
 } from "@/lib/actions/coworking-actions";
 import { setUnitMembersOnly } from "@/lib/actions/member-rules-actions";
 import { setUnitAmenities, type Amenity } from "@/lib/actions/amenity-actions";
@@ -71,16 +71,6 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
   const amenitiesOf = (unitId: string) => unitAmenities[unitId] ?? [];
   const labelOf = (id: string) => amenities.find((a) => a.id === id)?.label ?? id;
   const tickedIn = (fd: FormData) => fd.getAll("amenity").map(String);
-
-  async function onRetire(unit: UnitRow) {
-    if (!confirm(
-      `Nonaktifkan "${unit.name}"?\n\nUnit tidak dihapus — ia keluar dari kapasitas dan dashboard, ` +
-      `tapi riwayat yang menunjuk padanya tetap utuh.`
-    )) return;
-    const fd = new FormData();
-    fd.set("id", unit.id);
-    await submit(fd, retireUnit);
-  }
 
   // Grouped by type so a site with forty desks does not read as forty rows of noise.
   const grouped = UNIT_TYPES
@@ -224,14 +214,6 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                         >
                           Ubah
                         </button>
-                        {u.status !== "retired" && (
-                          <button
-                            onClick={() => onRetire(u)}
-                            className="text-sm text-[#8c3a2c] hover:underline"
-                          >
-                            Nonaktifkan
-                          </button>
-                        )}
                       </div>}
                     </div>
                   </div>
@@ -318,7 +300,7 @@ function MembersOnlyToggle({ unit, onDone, onError }: {
         }}
         className="rounded border-line-strong"
       />
-      Khusus member{forced && " (wajib)"}
+      Khusus member
     </label>
   );
 }
