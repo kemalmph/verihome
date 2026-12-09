@@ -3088,7 +3088,7 @@ Branch `claude/vigilant-curie-v21ki6`, **PR #76**, tanpa migration. Semua butir 
 
 ## Sesi 9 Des 2026 (lanjutan: nama menu sidebar)
 
-Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #76), tanpa migration.
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #76), **PR #77**, tanpa migration.
 
 - Nama menu site di sidebar (`src/lib/nav/menu.ts`): Kontrak → **Contracts**,
   Facilities → **Units & Facilities**, Foto & Denah → **Photos & Floorplans**,
