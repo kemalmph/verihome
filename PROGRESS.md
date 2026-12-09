@@ -106,6 +106,20 @@ Lanjutan (owner: "dua tombol utama di homepage mengarah ke /account dan
   `/listings` → 500, karena halaman itu butuh database (ECONNREFUSED ke
   Supabase palsu), bukan karena perubahan ini.
 
+Lanjutan 2 (owner: beri tahu pendaftar bahwa mereka bisa login di
+`cosystem.co/account`):
+
+- Kotak "Terima kasih" setelah formulir pendaftaran member (`/daftar/[token]`,
+  `SignupForm`) sekarang punya paragraf tambahan (`data-signup-login-hint`):
+  "Setelah pendaftaran diterima, Anda bisa masuk ke akun Anda di
+  cosystem.co/account dengan username atau email dan password Anda."
+  - Ditulis "setelah diterima" karena akun baru dibuat saat site menerima
+    pendaftaran.
+  - Tidak menyebut "password yang baru dibuat", karena email yang sudah
+    terdaftar tetap memakai password lama.
+- `tsc` dan `eslint` bersih. Tampilan kotaknya belum dilihat di browser
+  (butuh submit sungguhan ke Supabase).
+
 System Reference tidak diubah dan belum dicek isinya. Kalau ada bagian yang
 menyebut redirect `/account` → `/?login=1` atau `/site` → `/admin-login`,
 bagian itu sekarang tidak akurat; keputusan update di tangan owner.

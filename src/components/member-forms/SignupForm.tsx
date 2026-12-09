@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { HouseRulesView, houseRuleChips, type HouseRulesData } from "@/components/site/HouseRulesView";
 import { t, type Lang } from "@/lib/i18n/strings";
 import { submitMemberApplication } from "@/lib/actions/member-form-actions";
@@ -104,6 +105,13 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
       <div className="mt-6 rounded-2xl border border-success-line bg-success-soft px-4 py-4 text-sm text-success-ink" role="status" data-signup-done>
         <p className="font-semibold">Terima kasih, pendaftaran Anda sudah kami terima.</p>
         <p className="mt-1">Tim {siteName} akan meninjau dan menghubungi Anda.</p>
+        {/* Where to sign in (owner, 9 Dec 2026). The account only exists once
+            the site accepts the application, so say "after", not "now". */}
+        <p className="mt-3 border-t border-success-line pt-3" data-signup-login-hint>
+          Setelah pendaftaran diterima, Anda bisa masuk ke akun Anda di{" "}
+          <Link href="/account" className="font-semibold underline">cosystem.co/account</Link>{" "}
+          dengan username atau email dan password Anda.
+        </p>
       </div>
     );
   }
