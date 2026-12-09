@@ -181,6 +181,17 @@
   html {
     @apply font-sans;
   }
+  /* A scroll box must be the containing block of what it scrolls. Otherwise an
+     absolutely positioned child — the sr-only "Aksi" header in the last column
+     of a wide table — is placed at its static spot ~1000px to the right, is not
+     clipped by the box (it is not its containing block), and widens the whole
+     page. iOS Safari then zooms the page out to fit that width: the member list
+     shrank to a third of the screen (9 Dec 2026). In the base layer, so a
+     `sticky` or `fixed` utility on the same element still wins. */
+  .overflow-x-auto,
+  .overflow-auto {
+    position: relative;
+  }
 }
 [data-sidebar="collapsed"] {
   --sidebar-w: 4.5rem;

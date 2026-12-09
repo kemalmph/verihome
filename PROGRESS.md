@@ -1538,6 +1538,24 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+### Sesi 9 Des 2026 — halaman member mengecil di iPhone (PR #82)
+- Gejala: di iOS Safari halaman Member kadang mengecil (daftar hanya ~1/3
+  layar, sisanya putih). Penyebab: `<span className="sr-only">Aksi</span>` di
+  kolom terakhir tabel lebar (`min-w-max`). `sr-only` = `position: absolute`;
+  wadah `overflow-x-auto` tidak `relative`, jadi span itu ditaruh di posisi
+  statisnya ~1000px ke kanan, tidak terpotong, dan melebarkan halaman. Safari
+  lalu zoom-out supaya muat. "Kadang" karena tergantung kapan Safari
+  menghitung ulang skala (lebar tabel berubah saat foto/data dimuat, dan
+  skala zoom diingat saat kembali ke halaman).
+- Perbaikan global di `src/app/globals.css` (`@layer base`):
+  `.overflow-x-auto, .overflow-auto { position: relative }` — berlaku untuk
+  semua tabel yang bisa digeser. Direproduksi di Chromium 390px:
+  `scrollWidth` 756 → 390. Tanpa migration. Branch
+  `claude/confident-johnson-t2fjew`, **PR #82**.
+- Catatan untuk System Reference (§19, jebakan): sr-only/absolute di dalam
+  wadah scroll yang tidak `relative` melebarkan halaman — owner yang
+  memutuskan apakah dicatat.
+
 ### Sesi 7 Des 2026 — Resend & email domain (PR #57)
 - **Cloudflare Email Routing** aktif untuk `cosystem.co` (owner, lewat
   dashboard): `team@cosystem.co` diteruskan ke Gmail owner. MX + SPF root
