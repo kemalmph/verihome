@@ -452,6 +452,16 @@ export const STRINGS = {
   "login.creating":       { id: "Membuat akun…",    en: "Creating account…" },
   "login.or":             { id: "atau",             en: "or" },
   "login.google":         { id: "Lanjutkan dengan Google", en: "Continue with Google" },
+  // Panel login yang tampil langsung di /account dan /site (owner, 9 Des 2026).
+  "areaLogin.accountTitle": { id: "Masuk ke akun Anda", en: "Sign in to your account" },
+  "areaLogin.accountSub":   { id: "Untuk member coworking, penghuni, dan tamu. Setelah masuk, Anda langsung ke halaman Anda.", en: "For coworking members, residents and guests. Once signed in, you go straight to your page." },
+  "areaLogin.siteTitle":    { id: "Masuk ke panel site", en: "Sign in to the site panel" },
+  "areaLogin.siteSub":      { id: "Untuk staf dan pemilik site. Setelah masuk, Anda langsung ke panel site Anda.", en: "For site staff and owners. Once signed in, you go straight to your site panel." },
+  "areaLogin.toSite":       { id: "Staf atau pemilik site?", en: "Site staff or owner?" },
+  "areaLogin.toAccount":    { id: "Member atau penghuni?", en: "Member or resident?" },
+  "areaLogin.toSiteLink":   { id: "Masuk ke panel site", en: "Sign in to the site panel" },
+  "areaLogin.toAccountLink": { id: "Masuk ke akun member", en: "Sign in as a member" },
+  "areaLogin.noSignup":     { id: "Akun staf dibuat lewat undangan dari pemilik site.", en: "Staff accounts are created by invitation from the site owner." },
 
   // ── List your property ────────────────────────────────────────────────────
   "listProp.title":       { id: "Daftarkan properti Anda", en: "List your property" },

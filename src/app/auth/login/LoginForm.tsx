@@ -10,11 +10,13 @@ const labelCls = "text-xs font-semibold text-ink-2 uppercase tracking-wider bloc
 
 type Mode = "signin" | "signup";
 
-export function LoginForm({ next, reason, initialMode = "signin", googleEnabled = false }: {
+export function LoginForm({ next, reason, initialMode = "signin", googleEnabled = false, allowSignup = true }: {
   next: string; reason?: string; initialMode?: Mode; googleEnabled?: boolean;
+  /** False on the /site panel: staff and site owners are invited, never self-registered. */
+  allowSignup?: boolean;
 }) {
   const t = useT();
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mode, setMode] = useState<Mode>(allowSignup ? initialMode : "signin");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -48,7 +50,7 @@ export function LoginForm({ next, reason, initialMode = "signin", googleEnabled 
 
   return (
     <div className="bg-white rounded-2xl border border-line-strong shadow-sm overflow-hidden">
-      <div className="flex border-b border-line">
+      {allowSignup && <div className="flex border-b border-line">
         {([["signin", t("login.tabSignIn")], ["signup", t("login.tabSignUp")]] as const).map(([value, label]) => (
           <button
             key={value}
@@ -63,7 +65,7 @@ export function LoginForm({ next, reason, initialMode = "signin", googleEnabled 
             {label}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="p-7">
         {reason && !error && !notice && (

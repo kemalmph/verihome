@@ -16,8 +16,18 @@ import { siteSlugFromPath } from "@/lib/nav/menu";
 // enter); each page and action then enforces its own permission.
 const PROTECTED_PREFIXES = ["/account", "/admin", "/site"];
 
-/** Prefixes whose visitors belong at the staff login, not the public one. */
-const STAFF_PREFIXES = ["/admin", "/site"];
+/**
+ * Areas that show their own login panel, at their own URL, to a signed-out
+ * visitor (owner, 9 Dec 2026): cosystem.co/account for members, cosystem.co/site
+ * for site staff and owners. A rewrite, not a redirect, so the address stays
+ * what they typed and signing in returns them to it. /admin keeps its
+ * separate /admin-login.
+ */
+const PANEL_AREAS = ["/account", "/site"] as const;
+
+function inArea(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -53,14 +63,25 @@ export async function proxy(request: NextRequest) {
   const isAdminLogin = pathname === "/admin-login";
 
   if (isProtected && !isAdminLogin && !user) {
-    const redirectUrl = request.nextUrl.clone();
-    if (STAFF_PREFIXES.some((p) => pathname.startsWith(p))) {
-      redirectUrl.pathname = "/admin-login";
-    } else {
-      redirectUrl.pathname = "/";
-      redirectUrl.searchParams.set("login", "1");
+    const area = PANEL_AREAS.find((p) => inArea(pathname, p));
+    if (area) {
+      const panelUrl = request.nextUrl.clone();
+      panelUrl.pathname = "/auth/panel";
+      panelUrl.search = "";
+      panelUrl.searchParams.set("area", area.slice(1));
+      panelUrl.searchParams.set("next", pathname + request.nextUrl.search);
+      const rewrite = NextResponse.rewrite(panelUrl, { request });
+      // Keep whatever the session refresh set (an expired session's cookies
+      // being cleared, for one).
+      supabaseResponse.cookies.getAll().forEach((c) => rewrite.cookies.set(c));
+      return rewrite;
     }
-    return NextResponse.redirect(redirectUrl);
+    if (inArea(pathname, "/admin")) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/admin-login";
+      redirectUrl.search = "";
+      return NextResponse.redirect(redirectUrl);
+    }
   }
 
   // Remember the site last opened, for the sidebar's active site off site
