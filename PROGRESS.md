@@ -3058,3 +3058,8 @@ Branch `claude/vigilant-curie-v21ki6`, tanpa migration.
   persegi tetap utuh (`object-contain`), hanya tanpa jarak tepi.
 - Dicek di Chromium lewat halaman uji sementara (sudah dihapus): geser, zoom,
   zoom-out penuh, keluaran 512×512. `tsc` dan `eslint` bersih.
+- Panel Foto & Denah kini menulis ukuran yang diharapkan di bawah tiap slot
+  (`SizeHint` di `SitePhotosManager.tsx`): logo 1:1 min. 512×512 px, header
+  3:1 ideal 1600×533 px (tepi atas/bawah terpotong di layar lebar), foto utama
+  16:9 ideal 1920×1080 px, denah sisi terpanjang ~1800 px. Angkanya sama
+  dengan batas `max` yang dipakai saat gambar dikecilkan sebelum diunggah.

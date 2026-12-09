@@ -10,6 +10,16 @@ import { Pick, Thumbs, smallBtn } from "@/components/site-photos/PhotoParts";
 
 const BRAND_NAME: Record<BrandImage, string> = { logo: "Logo", header: "Foto header", hero: "Foto utama" };
 
+/** The size each slot expects, shown under it (owner, 9 Dec 2026). Matches the `max` each Pick shrinks to. */
+function SizeHint({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-1 text-xs text-ink-3 mt-1.5" data-size-hint>
+      <span className="material-symbols-outlined text-sm leading-4" aria-hidden>straighten</span>
+      <span>{children}</span>
+    </p>
+  );
+}
+
 /**
  * Back office → Foto & Denah (owner, 7 Dec 2026): the site's logo, header
  * photo, hero picture and floor plans, all site.settings (the page requires
@@ -90,6 +100,7 @@ export function SitePhotosManager({ siteId, photos }: {
               <Pick label={photos.logo ? "Ganti logo" : "Unggah logo"} max={512} crop={512} onPicked={(b) => brand("logo", b)} />
               {photos.logo && <button type="button" className={smallBtn} onClick={() => confirm("Hapus logo?") && brand("logo", null)}>Hapus</button>}
             </div>
+            <SizeHint>Persegi 1:1, minimal <b className="font-semibold text-ink-2">512 × 512 px</b>. Posisinya bisa diatur saat mengunggah.</SizeHint>
           </div>
           <div>
             <div className="w-full aspect-[3/1] rounded-2xl border border-line bg-canvas flex items-center justify-center overflow-hidden">
@@ -102,6 +113,10 @@ export function SitePhotosManager({ siteId, photos }: {
               <Pick label={photos.header ? "Ganti foto header" : "Unggah foto header"} max={1600} onPicked={(b) => brand("header", b)} />
               {photos.header && <button type="button" className={smallBtn} onClick={() => confirm("Hapus foto header?") && brand("header", null)}>Hapus</button>}
             </div>
+            <SizeHint>
+              Lanskap 3:1, ideal <b className="font-semibold text-ink-2">1600 × 533 px</b>. Di layar lebar bagian atas dan bawah
+              terpotong, jadi letakkan objek penting di tengah.
+            </SizeHint>
           </div>
         </div>
         <div className="mt-6 max-w-xl" data-brand-slot="hero">
@@ -116,6 +131,7 @@ export function SitePhotosManager({ siteId, photos }: {
             <Pick label={photos.hero ? "Ganti foto utama" : "Unggah foto utama"} max={1920} onPicked={(b) => brand("hero", b)} />
             {photos.hero && <button type="button" className={smallBtn} onClick={() => confirm("Hapus foto utama?") && brand("hero", null)}>Hapus</button>}
           </div>
+          <SizeHint>Lanskap 16:9, ideal <b className="font-semibold text-ink-2">1920 × 1080 px</b>. Tepinya bisa terpotong sedikit di halaman site.</SizeHint>
         </div>
       </div>
 
@@ -125,6 +141,7 @@ export function SitePhotosManager({ siteId, photos }: {
           <div>
             <h3 className="text-sm font-semibold text-ink">Denah ruangan ({floorPlans.length})</h3>
             <p className="text-xs text-ink-3">Gambar denah per lantai atau area. Klik untuk melihat ukuran penuh.</p>
+            <SizeHint>Orientasi bebas, sisi terpanjang sekitar <b className="font-semibold text-ink-2">1800 px</b> supaya tulisan di denah tetap terbaca.</SizeHint>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input ref={planCaption} maxLength={200} placeholder="Keterangan, mis. Lantai 1" aria-label="Keterangan denah"
