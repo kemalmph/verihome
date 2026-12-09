@@ -3234,8 +3234,9 @@ Branch `claude/blissful-tesla-evozl0` (dari `main` setelah PR #83), **PR #84**, 
 Branch `claude/blissful-tesla-evozl0` (dimulai ulang dari `main` setelah PR #84), tanpa migration. Nomor PR menyusul setelah PR dibuat.
 
 - Di form pendaftaran member (`/daftar/[token]`, `SignupForm.tsx`), blok
-  House Rules tidak lagi di atas form: kini ada di dalam form, tepat di bawah
-  foto profil (`data-signup-rules`). `SignupForm` menerima `rules` dan `lang`.
+  House Rules tidak lagi di atas form: kini ada di dalam form, paling bawah,
+  tepat sebelum tombol Kirim (`data-signup-rules`; sempat di bawah foto
+  profil, lalu owner minta paling bawah). `SignupForm` menerima `rules` dan `lang`.
   Bila formulir sudah ditutup, aturan tetap tampil di atas pesan penutupan.
   Pratinjau builder ikut berubah karena memakai `SignupCard` yang sama.
 - `tsc`, `eslint` lulus. Belum dicek di browser; `test-house-rules-public.js`

@@ -73,7 +73,7 @@ function PhotoField({ photo, onChange }: {
  */
 export function SignupForm({ token, fields, siteName, groups = [], telegramBot = null, preview = false, rules = null, lang = "id" }: {
   token: string; fields: FormField[]; siteName: string; groups?: SignupGroup[];
-  /** The site's house rules, shown inside the form right after the profile photo (owner, 9 Dec 2026). */
+  /** The site's house rules, shown inside the form at the bottom, just above the submit button (owner, 9 Dec 2026). */
   rules?: HouseRulesData | null; lang?: Lang;
   /** The bot for "Hubungkan Telegram"; without it only the typed username. */
   telegramBot?: string | null; preview?: boolean;
@@ -187,12 +187,6 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
       </div>
       <PhotoField photo={photo} onChange={setPhoto} />
 
-      {rules && (rules.rules.length > 0 || houseRuleChips(rules, lang).length > 0) && (
-        <div className="rounded-2xl border border-line bg-cream-2 p-4" data-signup-rules>
-          <HouseRulesView data={rules} lang={lang} compact note={t("rules.signupNote", lang)} />
-        </div>
-      )}
-
       {fields.map((f) => (
         f.type === "checkbox" ? (
           <label key={f.id} className="flex items-start gap-3 text-sm text-ink-2">
@@ -216,6 +210,12 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
           </Field>
         )
       ))}
+
+      {rules && (rules.rules.length > 0 || houseRuleChips(rules, lang).length > 0) && (
+        <div className="rounded-2xl border border-line bg-cream-2 p-4" data-signup-rules>
+          <HouseRulesView data={rules} lang={lang} compact note={t("rules.signupNote", lang)} />
+        </div>
+      )}
 
       {/* Honeypot: hidden from people, filled by bots. */}
       {!preview && (
