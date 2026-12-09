@@ -3041,7 +3041,7 @@ Branch `claude/great-carson-ydo0ey`, **PR #61**, tanpa migration.
 
 ## Sesi 9 Des 2026 (atur posisi gambar di slot bulat)
 
-Branch `claude/vigilant-curie-v21ki6`, tanpa migration.
+Branch `claude/vigilant-curie-v21ki6`, **PR #76**, tanpa migration. Semua butir di bawah masuk lewat PR #76.
 
 - Komponen baru `src/components/photo/CircleCropDialog.tsx`: sebelum gambar
   diunggah ke slot bulat, muncul dialog untuk menggeser (drag, dua jari, atau
