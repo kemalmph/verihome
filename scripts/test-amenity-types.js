@@ -56,7 +56,8 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     const facilities = `${BASE}/site/${A.slug}/facilities`;
     await page.goto(facilities, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Jenis fasilitas" }).click();
+    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
+    await page.getByRole("menuitem", { name: /Jenis fasilitas/ }).click();
     const panel = page.locator('[data-panel="amenity-types"]');
     check(await panel.isVisible(), "Jenis fasilitas panel opens");
     check(await panel.getByText(/\d+ jenis standar untuk workspace/).isVisible(), "standard types for the site's batch listed as read-only");
@@ -101,7 +102,8 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     // ── tick on the building and a unit ──
     await page.getByRole("button", { name: "Tutup" }).click();
-    await page.locator('[data-panel="site-amenities"]').getByRole("button", { name: "Ubah" }).click();
+    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
+    await page.getByRole("menuitem", { name: /Fasilitas bersama/ }).click();
     await page.locator('[data-panel="site-amenities"]').getByLabel(renamed).check();
     await page.getByRole("button", { name: "Simpan fasilitas" }).click();
     await settle();
@@ -110,7 +112,8 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     // ── delete refused while used ──
     await page.goto(facilities, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Jenis fasilitas" }).click();
+    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
+    await page.getByRole("menuitem", { name: /Jenis fasilitas/ }).click();
     await panel.locator(`[data-amenity-type="${renamed}"]`).getByRole("button", { name: "Hapus" }).click();
     await settle();
     check(await panel.getByText(/Masih dipakai di gedung, 1 unit/).isVisible(), "delete refused while ticked, says where");
@@ -128,7 +131,8 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await q("delete from unit_amenities where amenity_id=$1", [typeId]);
     await q("delete from site_amenities where amenity_id=$1", [typeId]);
     await page.goto(facilities, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Jenis fasilitas" }).click();
+    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
+    await page.getByRole("menuitem", { name: /Jenis fasilitas/ }).click();
     await panel.locator(`[data-amenity-type="${renamed}"]`).getByRole("button", { name: "Hapus" }).click();
     await settle();
     check((await q("select 1 from amenities where id=$1", [typeId])).length === 0, "unused type deleted");
@@ -150,7 +154,8 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     const pickerLabels = async (slug) => {
       await page.goto(`${BASE}/site/${slug}/facilities`, { waitUntil: "networkidle" });
-      await page.locator('[data-panel="site-amenities"]').getByRole("button", { name: "Ubah" }).click();
+      await page.getByRole("button", { name: "Kelola fasilitas" }).click();
+      await page.getByRole("menuitem", { name: /Fasilitas bersama/ }).click();
       const labels = await page.locator('[data-panel="site-amenities"] input[name="amenity"]').evaluateAll(
         (els) => els.map((e) => e.closest("label").textContent.trim()));
       await page.getByRole("button", { name: "Tambah unit" }).click();
