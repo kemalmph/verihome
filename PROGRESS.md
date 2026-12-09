@@ -3157,3 +3157,21 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #79)
 - Dicek di Chromium dengan data contoh (jalur nama yang sudah ada, Enter tidak
   mengirim form); jalur membuat jenis baru butuh server action + database,
   belum diuji di container. `tsc`, `eslint` lulus.
+- Dua definisi dari owner (sesi yang sama): **Shared Facilities (Fasilitas
+  Umum)** = fasilitas yang dicentang untuk gedung (`site_amenities`), dan
+  **Standard Facilities** = daftar jenis yang bisa dipilih (`amenities`: 45
+  jenis standar platform, hanya-baca, + jenis "khusus site ini" yang bisa
+  ditambah/diubah/dihapus). Owner memilih tetap seperti sebelumnya: jenis
+  standar platform tidak diedit dari site.
+- Halaman Units & Facilities kini punya dua bagian terpisah:
+  *Shared Facilities* (kartu, tombol **Kelola**, ubin tambah, kotak Fasilitas
+  baru di form) dan *Standard Facilities* (`AmenityTypeManager`, selalu
+  tampil: chip per kategori, jenis khusus site ini berwarna dengan ikon
+  ubah/hapus, tombol **Tambah**). Menu "Kelola fasilitas" dihapus. Ubah/tambah
+  tetap `site.settings`; bagian Standard tampil untuk `site.settings` atau
+  `site.units`.
+- Tes disesuaikan (`test-amenity-types.js`, `test-coworking-extras-ui.js`,
+  `test-member-forms-and-statements.js`): pembuka form Shared Facilities
+  ditandai `data-open-shared-form`. `tsc`, `eslint`, `npm run build` lulus;
+  dicek di Chromium dengan data contoh.
+- System Reference mungkin perlu memakai dua istilah ini (keputusan owner).

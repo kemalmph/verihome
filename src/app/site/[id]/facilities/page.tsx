@@ -7,6 +7,7 @@ import { getSite, getUnitCosts } from "@/lib/actions/coworking-actions";
 import { Thumbs } from "@/components/site-photos/PhotoParts";
 import { UnitManager } from "./UnitManager";
 import { AmenityManager } from "./AmenityManager";
+import { AmenityTypeManager } from "./AmenityTypeManager";
 import { getAmenityAssignments } from "@/lib/actions/amenity-actions";
 import { listSitePhotos } from "@/lib/actions/site-photo-actions";
 import { SiteBanner } from "@/components/site/SiteBanner";
@@ -17,8 +18,8 @@ export const dynamic = "force-dynamic";
  * Facilities: the building's floor plans, its units and its amenities.
  * Each unit row shows its details, a photo that opens in a modal and the
  * amenities that come with it; all three are edited in the unit's own form
- * (site.units). The Fasilitas section below is the building's own amenities
- * (owner, 9 Dec 2026).
+ * (site.units). Below: Shared Facilities (Fasilitas Umum), the building's own,
+ * then Standard Facilities, the types both pick from (owner, 9 Dec 2026).
  * Site details moved to the dashboard (owner, 6 Dec 2026); floor plans are
  * shown here and added on Foto & Denah.
  * Unit photos live in the unit form, facility photos in the building's
@@ -124,6 +125,12 @@ export default async function FacilitiesPage({ params }: Props) {
             canEditSite={can("site.settings")}
             canMemberRules={can("site.member_rules")}
           />
+        )}
+
+        {/* Standard Facilities: the types units and Shared Facilities pick from (owner, 9 Dec 2026). */}
+        {(can("site.settings") || can("site.units")) && (
+          <AmenityTypeManager siteId={site.id} all={amenities.all} group={amenities.group}
+            otherBatch={amenities.otherBatch} canEdit={can("site.settings")} />
         )}
       </main>
     </div>

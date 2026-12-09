@@ -56,10 +56,9 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     const facilities = `${BASE}/site/${A.slug}/facilities`;
     await page.goto(facilities, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
-    await page.getByRole("menuitem", { name: /Jenis fasilitas/ }).click();
     const panel = page.locator('[data-panel="amenity-types"]');
-    check(await panel.isVisible(), "Jenis fasilitas panel opens");
+    check(await panel.isVisible(), "Standard Facilities section is on the page");
+    await panel.getByRole("button", { name: "Tambah", exact: true }).click();
     check(await panel.getByText(/\d+ jenis standar untuk workspace/).isVisible(), "standard types for the site's batch listed as read-only");
     check(await panel.getByText(/10 jenis standar lain untuk hunian/).count() === 1, "...and the other batch's count is named");
 
@@ -69,7 +68,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     // ── add ──
     await newForm.locator('input[name="label"]').fill(`  ${label}  `);
     await newForm.locator('select[name="category"]').selectOption("comfort");
-    await newForm.getByRole("button", { name: "Tambah jenis" }).click();
+    await newForm.getByRole("button", { name: "Tambah", exact: true }).click();
     await settle();
     let rows = await q("select id, label, category, site_id from amenities where site_id=$1", [A.id]);
     check(rows.length === 1 && rows[0].label === label && rows[0].category === "comfort", `type added, trimmed, category kept (${JSON.stringify(rows)})`);
@@ -78,11 +77,11 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     // ── duplicates ──
     await newForm.locator('input[name="label"]').fill("wifi");
-    await newForm.getByRole("button", { name: "Tambah jenis" }).click();
+    await newForm.getByRole("button", { name: "Tambah", exact: true }).click();
     await settle();
     check(await panel.getByText(/sudah ada sebagai jenis standar/).isVisible(), "standard label (any case) refused with a sentence");
     await newForm.locator('input[name="label"]').fill(label.toUpperCase());
-    await newForm.getByRole("button", { name: "Tambah jenis" }).click();
+    await newForm.getByRole("button", { name: "Tambah", exact: true }).click();
     await settle();
     check(await panel.getByText(/sudah ada di site ini/).isVisible(), "own duplicate refused");
     check((await q("select 1 from amenities where site_id=$1", [A.id])).length === 1, "...and nothing written");
@@ -101,9 +100,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     // (the UI offers no button; the guard is covered by test-site-isolation.)
 
     // ── tick on the building and a unit ──
-    await page.getByRole("button", { name: "Tutup" }).click();
-    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
-    await page.getByRole("menuitem", { name: /Fasilitas bersama/ }).click();
+    await page.locator("[data-open-shared-form]").first().click();
     await page.locator('[data-panel="site-amenities"]').getByLabel(renamed).check();
     await page.getByRole("button", { name: "Simpan fasilitas" }).click();
     await settle();
@@ -112,8 +109,6 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     // ── delete refused while used ──
     await page.goto(facilities, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
-    await page.getByRole("menuitem", { name: /Jenis fasilitas/ }).click();
     await panel.locator(`[data-amenity-type="${renamed}"]`).getByRole("button", { name: "Hapus" }).click();
     await settle();
     check(await panel.getByText(/Masih dipakai di gedung, 1 unit/).isVisible(), "delete refused while ticked, says where");
@@ -131,8 +126,6 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
     await q("delete from unit_amenities where amenity_id=$1", [typeId]);
     await q("delete from site_amenities where amenity_id=$1", [typeId]);
     await page.goto(facilities, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Kelola fasilitas" }).click();
-    await page.getByRole("menuitem", { name: /Jenis fasilitas/ }).click();
     await panel.locator(`[data-amenity-type="${renamed}"]`).getByRole("button", { name: "Hapus" }).click();
     await settle();
     check((await q("select 1 from amenities where id=$1", [typeId])).length === 0, "unused type deleted");
@@ -154,8 +147,7 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
 
     const pickerLabels = async (slug) => {
       await page.goto(`${BASE}/site/${slug}/facilities`, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "Kelola fasilitas" }).click();
-      await page.getByRole("menuitem", { name: /Fasilitas bersama/ }).click();
+      await page.locator("[data-open-shared-form]").first().click();
       const labels = await page.locator('[data-panel="site-amenities"] input[name="amenity"]').evaluateAll(
         (els) => els.map((e) => e.closest("label").textContent.trim()));
       await page.getByRole("button", { name: "Tambah unit" }).click();

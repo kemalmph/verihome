@@ -63,10 +63,9 @@ const RUN = Date.now().toString(36);
   // ── amenities ─────────────────────────────────────────────────────────────
   const sitePage = `${BASE}/site/${site.id}/facilities`;
   await page.goto(sitePage, { waitUntil: "domcontentloaded" });
-  check(await page.getByRole("heading", { name: "Fasilitas", exact: true }).isVisible(), "amenity section renders");
+  check(await page.getByRole("heading", { name: /Shared Facilities/ }).isVisible(), "amenity section renders");
 
-  await page.getByRole("button", { name: "Kelola fasilitas" }).click();
-  await page.getByRole("menuitem", { name: /Fasilitas bersama/ }).click();
+  await page.locator("[data-open-shared-form]").first().click();
   const siteForm = page.locator("form").filter({ has: page.locator('input[name="amenity"]') }).first();
   // Tick parking and mushola by their visible labels.
   await siteForm.locator("label", { hasText: "Parkir" }).locator("input").check();
@@ -85,8 +84,7 @@ const RUN = Date.now().toString(36);
   // Saving a smaller set must REPLACE, not accumulate — otherwise unticking
   // something would never remove it.
   await page.goto(sitePage, { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Kelola fasilitas" }).click();
-  await page.getByRole("menuitem", { name: /Fasilitas bersama/ }).click();
+  await page.locator("[data-open-shared-form]").first().click();
   const siteForm2 = page.locator("form").filter({ has: page.locator('input[name="amenity"]') }).first();
   await siteForm2.locator("label", { hasText: "Mushola" }).locator("input").uncheck();
   await siteForm2.getByRole("button", { name: "Simpan fasilitas" }).click();
