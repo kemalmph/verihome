@@ -1538,7 +1538,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
-### Sesi 9 Des 2026 — halaman member mengecil di iPhone
+### Sesi 9 Des 2026 — halaman member mengecil di iPhone (PR #82)
 - Gejala: di iOS Safari halaman Member kadang mengecil (daftar hanya ~1/3
   layar, sisanya putih). Penyebab: `<span className="sr-only">Aksi</span>` di
   kolom terakhir tabel lebar (`min-w-max`). `sr-only` = `position: absolute`;
@@ -1551,7 +1551,7 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
   `.overflow-x-auto, .overflow-auto { position: relative }` — berlaku untuk
   semua tabel yang bisa digeser. Direproduksi di Chromium 390px:
   `scrollWidth` 756 → 390. Tanpa migration. Branch
-  `claude/confident-johnson-t2fjew`.
+  `claude/confident-johnson-t2fjew`, **PR #82**.
 - Catatan untuk System Reference (§19, jebakan): sr-only/absolute di dalam
   wadah scroll yang tidak `relative` melebarkan halaman — owner yang
   memutuskan apakah dicatat.
