@@ -1538,6 +1538,15 @@ menebak lebih buruk daripada ketidakcocokan yang tercatat.
 
 ## Selesai
 
+### Sesi 9 Des 2026 — daftar unit lebih ringkas (PR #83)
+- Daftar unit di Facilities: tombol "Nonaktifkan" dihapus (dobel dengan
+  dropdown Status di form "Ubah"); `onRetire` dan impor `retireUnit` di
+  `UnitManager.tsx` ikut dibuang, begitu juga action `retireUnit` di
+  `coworking-actions.ts` (tidak dipakai di tempat lain).
+- Checkbox "Khusus member (wajib)" jadi "Khusus member"; keterangan wajib
+  tetap ada di tooltip dan kotaknya tetap terkunci untuk tipe yang wajib.
+  Tanpa migration. Branch `claude/unit-list-cleanup`.
+
 ### Sesi 9 Des 2026 — halaman member mengecil di iPhone (PR #82)
 - Gejala: di iOS Safari halaman Member kadang mengecil (daftar hanya ~1/3
   layar, sisanya putih). Penyebab: `<span className="sr-only">Aksi</span>` di
