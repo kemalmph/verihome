@@ -3228,3 +3228,16 @@ Branch `claude/blissful-tesla-evozl0` (dari `main` setelah PR #83), **PR #84**, 
   `test-amenity-types.js` ikut diganti. `tsc`, `eslint` lulus.
 - Bila System Reference sudah memakai istilah "Standard Facilities", istilah
   itu perlu ikut diganti (keputusan owner).
+
+## Sesi 9 Des 2026 (lanjutan: house rules di form pendaftaran member)
+
+Branch `claude/blissful-tesla-evozl0` (dimulai ulang dari `main` setelah PR #84), **PR #85**, tanpa migration.
+
+- Di form pendaftaran member (`/daftar/[token]`, `SignupForm.tsx`), blok
+  House Rules tidak lagi di atas form: kini ada di dalam form, paling bawah,
+  tepat sebelum tombol Kirim (`data-signup-rules`; sempat di bawah foto
+  profil, lalu owner minta paling bawah). `SignupForm` menerima `rules` dan `lang`.
+  Bila formulir sudah ditutup, aturan tetap tampil di atas pesan penutupan.
+  Pratinjau builder ikut berubah karena memakai `SignupCard` yang sama.
+- `tsc`, `eslint` lulus. Belum dicek di browser; `test-house-rules-public.js`
+  hanya mencari `data-signup-rules` di halaman, jadi tetap berlaku.
