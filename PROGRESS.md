@@ -3063,3 +3063,10 @@ Branch `claude/vigilant-curie-v21ki6`, tanpa migration.
   3:1 ideal 1600×533 px (tepi atas/bawah terpotong di layar lebar), foto utama
   16:9 ideal 1920×1080 px, denah sisi terpanjang ~1800 px. Angkanya sama
   dengan batas `max` yang dipakai saat gambar dikecilkan sebelum diunggah.
+- Foto denah (dan foto unit/fasilitas) yang diperbesar kini terbuka di modal,
+  bukan tab baru: `PhotoLightbox` di `PhotoParts.tsx`, dipakai `Thumbs`
+  (Foto & Denah, denah & foto fasilitas di Facilities) dan `UnitThumb`
+  (`UnitManager.tsx`). Awalnya pas di layar; klik gambar / tombol zoom / Z
+  untuk ukuran penuh yang bisa di-scroll (membaca label denah). Panah
+  kiri-kanan pindah foto, Escape atau klik latar untuk menutup. Dicek di
+  Chromium lewat halaman uji sementara (sudah dihapus).

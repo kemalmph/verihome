@@ -7,7 +7,7 @@ import {
 } from "@/lib/actions/coworking-actions";
 import { setUnitMembersOnly } from "@/lib/actions/member-rules-actions";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
-import { PhotoField, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
+import { PhotoField, PhotoLightbox, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import {
   UNIT_TYPES, LETTING_MODES, UNIT_STATUSES, unitTypesFor, type SiteGroup,
   lettingModeLabel, unitStatusLabel, pricePeriodLabel,
@@ -211,22 +211,26 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
   );
 }
 
-/** The unit's first photo in its row, with how many there are; opens the photo. */
+/** The unit's first photo in its row, with how many there are; opens them in a modal. */
 function UnitThumb({ siteId, list, name }: { siteId: string; list: SitePhotoRow[]; name: string }) {
+  const [open, setOpen] = useState(false);
   if (!list.length) return null;
   const first = list[0];
   return (
-    <a href={photoSrc(siteId, `photo=${first.id}`)} target="_blank" rel="noreferrer"
-      className="relative shrink-0 w-14 h-14 self-start sm:self-center" data-unit-thumb={name} title={`${list.length} foto`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route */}
-      <img src={photoSrc(siteId, `photo=${first.id}`)} alt={first.caption ?? `Foto ${name}`} loading="lazy"
-        className="w-14 h-14 rounded-xl object-cover border border-line bg-canvas" />
-      {list.length > 1 && (
-        <span className="absolute -bottom-1 -right-1 text-[10px] font-semibold rounded-full bg-white border border-line px-1.5 shadow-sm text-ink-2">
-          {list.length}
-        </span>
-      )}
-    </a>
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Lihat foto ${name}`}
+        className="relative shrink-0 w-14 h-14 self-start sm:self-center cursor-zoom-in" data-unit-thumb={name} title={`${list.length} foto`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- private image behind a checked route */}
+        <img src={photoSrc(siteId, `photo=${first.id}`)} alt={first.caption ?? `Foto ${name}`} loading="lazy"
+          className="w-14 h-14 rounded-xl object-cover border border-line bg-canvas" />
+        {list.length > 1 && (
+          <span className="absolute -bottom-1 -right-1 text-[10px] font-semibold rounded-full bg-white border border-line px-1.5 shadow-sm text-ink-2">
+            {list.length}
+          </span>
+        )}
+      </button>
+      {open && <PhotoLightbox siteId={siteId} list={list} start={0} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
