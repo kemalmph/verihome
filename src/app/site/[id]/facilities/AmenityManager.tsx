@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setSiteAmenityMembersOnly } from "@/lib/actions/member-rules-actions";
 import {
-  setSiteAmenities, setSiteAmenityDetails, type AmenityAssignments, type SiteAmenityDetail,
+  createAmenityType, setSiteAmenities, setSiteAmenityDetails, type AmenityAssignments, type SiteAmenityDetail,
 } from "@/lib/actions/amenity-actions";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
 import { PhotoField, PhotoLightbox, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import { AmenityTypeManager } from "./AmenityTypeManager";
 import { AmenityPicker } from "./AmenityPicker";
+import { AMENITY_CATEGORIES, AMENITY_CATEGORY_LABEL, type AmenityCategory } from "@/lib/coworking/taxonomy";
 
 export function AmenityManager({
   siteId, assignments, canEditSite = true, canMemberRules = false, photos = [],
@@ -34,6 +35,9 @@ export function AmenityManager({
   // facilities not saved on the site yet (sent after saving).
   const [siteChecked, setSiteChecked] = useState<string[]>([]);
   const [queues, setQueues] = useState<Record<string, QueuedPhoto[]>>({});
+  // Types created from the shared-facility form, ticked as they appear.
+  const [added, setAdded] = useState<string[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
@@ -51,7 +55,15 @@ export function AmenityManager({
     startTransition(() => router.refresh());
   }
 
-  const openSite = () => { setSiteOpen(true); setTypesOpen(false); setError(""); setSiteChecked(assignments.site); setQueues({}); };
+  const openSite = () => { setSiteOpen(true); setTypesOpen(false); setError(""); setSiteChecked(assignments.site); setQueues({}); setAdded([]); };
+
+  /** Tick a facility in the open form: one already listed at once, a new one once the page has it. */
+  function tick(id: string) {
+    setSiteChecked((c) => c.includes(id) ? c : [...c, id]);
+    const box = formRef.current?.querySelector<HTMLInputElement>(`input[name="amenity"][value="${id}"]`);
+    if (box) box.checked = true;
+    else setAdded((a) => [...a, id]);
+  }
   const openTypes = () => { setTypesOpen(true); setSiteOpen(false); setError(""); };
 
   const picked = (form: HTMLFormElement) =>
@@ -96,6 +108,16 @@ export function AmenityManager({
                       onMembersDone={refresh} onError={setError}
                     />
                   ))}
+                  {canEditSite && (
+                    <li>
+                      <button type="button" onClick={openSite}
+                        className="w-full h-full min-h-[6.5rem] rounded-xl border border-dashed border-line-strong bg-canvas text-sm text-ink-2 hover:bg-white inline-flex items-center justify-center gap-1"
+                        data-add-shared-facility>
+                        <span aria-hidden className="material-symbols-outlined text-base">add</span>
+                        Tambah fasilitas bersama
+                      </button>
+                    </li>
+                  )}
                 </ul>
               )}
             </>) : (
@@ -117,6 +139,7 @@ export function AmenityManager({
 
         {siteOpen && (
           <form
+            ref={formRef}
             className="mt-4"
             onSubmit={(e) => {
               e.preventDefault();
@@ -137,14 +160,14 @@ export function AmenityManager({
                   if (err) return { error: `Fasilitas tersimpan, tapi foto ${labelOf(id)} gagal diunggah: ${err}` };
                 }
                 return {};
-              }, () => { setSiteOpen(false); setQueues({}); });
+              }, () => { setSiteOpen(false); setQueues({}); setAdded([]); });
             }}
           >
+            <NewSharedFacility siteId={siteId} all={assignments.all} onReady={(id) => { tick(id); refresh(); }} />
             <p className="text-xs text-ink-3 mb-3">
-              Centang fasilitas yang dipakai bersama oleh seluruh penghuni gedung. Jenis yang belum ada di daftar
-              bisa dibuat lewat Kelola fasilitas → Jenis fasilitas.
+              Atau centang dari daftar di bawah: fasilitas yang dipakai bersama oleh seluruh penghuni gedung.
             </p>
-            <AmenityPicker all={assignments.all} checked={assignments.site}
+            <AmenityPicker all={assignments.all} checked={[...assignments.site, ...added]}
               onChange={(id, on) => setSiteChecked((c) => on ? [...c, id] : c.filter((x) => x !== id))} />
 
             <div className="mt-6 pt-5 border-t border-line" data-panel="amenity-photos">
@@ -191,7 +214,7 @@ export function AmenityManager({
               ))}
             </div>
 
-            <Buttons busy={busy} onCancel={() => { setSiteOpen(false); setQueues({}); setError(""); }} />
+            <Buttons busy={busy} onCancel={() => { setSiteOpen(false); setQueues({}); setAdded([]); setError(""); }} />
           </form>
         )}
       </div>
@@ -244,6 +267,62 @@ function ManageMenu({ onShared, onTypes }: { onShared: () => void; onTypes: () =
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Adding a shared facility that is not in the list yet (owner, 9 Dec 2026):
+ * a name and a category make the site's own type (createAmenityType, as under
+ * Jenis fasilitas) and tick it in the form around it. A name the list already
+ * has just ticks that one. Not a <form>: it sits inside the facility form, so
+ * Enter is caught here rather than submitting the whole form.
+ */
+function NewSharedFacility({ siteId, all, onReady }: {
+  siteId: string; all: { id: string; label: string }[]; onReady: (id: string) => void;
+}) {
+  const [label, setLabel] = useState("");
+  const [category, setCategory] = useState<AmenityCategory>("comfort");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function add() {
+    const name = label.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    setNote(null);
+    const known = all.find((a) => a.label.toLowerCase() === name.toLowerCase());
+    if (known) {
+      onReady(known.id); setLabel("");
+      setNote({ ok: true, text: `"${known.label}" sudah ada di daftar dan kini dicentang.` });
+      return;
+    }
+    setBusy(true);
+    const r = await createAmenityType(siteId, { label: name, category });
+    setBusy(false);
+    if (!("success" in r) || !r.success || !r.id) { setNote({ ok: false, text: ("error" in r && r.error) || "Gagal menambah." }); return; }
+    onReady(r.id); setLabel("");
+    setNote({ ok: true, text: `"${name}" ditambahkan dan dicentang. Isi detailnya di bawah, lalu Simpan fasilitas.` });
+  }
+
+  const i = "rounded-lg border border-line-strong px-3 py-1.5 text-sm bg-white";
+  return (
+    <div className="rounded-xl border border-line bg-cream-2 p-4 mb-5" data-new-shared-facility>
+      <span className="block text-sm font-semibold text-ink">Fasilitas baru</span>
+      <span className="block text-xs text-ink-3 mb-2">Belum ada di daftar? Tulis namanya, mis. Rooftop, Pantry, atau Ruang laktasi.</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="Nama fasilitas"
+          aria-label="Nama fasilitas baru" className={`${i} flex-1 min-w-48`}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+        <select value={category} onChange={(e) => setCategory(e.target.value as AmenityCategory)} aria-label="Kategori" className={i}>
+          {AMENITY_CATEGORIES.map((c) => <option key={c} value={c}>{AMENITY_CATEGORY_LABEL[c]}</option>)}
+        </select>
+        <button type="button" onClick={add} disabled={busy || !label.trim()}
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60">
+          <span aria-hidden className="material-symbols-outlined text-base">add</span>
+          {busy ? "Menambah…" : "Tambah"}
+        </button>
+      </div>
+      {note && <p role={note.ok ? "status" : "alert"} className={`text-xs mt-2 ${note.ok ? "text-success-ink" : "text-red-700"}`}>{note.text}</p>}
     </div>
   );
 }
