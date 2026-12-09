@@ -3140,3 +3140,20 @@ Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #78)
 - `scripts/test-front-office-booking.js`: pola teks "khusus member" dilonggarkan
   karena kini badge terpisah. `tsc`, `eslint`, `npm run build` lulus; dicek di
   Chromium dengan data contoh.
+
+## Sesi 9 Des 2026 (lanjutan: tambah fasilitas bersama baru)
+
+Branch `claude/vigilant-curie-v21ki6` (dimulai ulang dari `main` setelah PR #79), tanpa migration.
+
+- Owner belum bisa menambah fasilitas bersama baru. Log Supabase produksi
+  24 jam terakhir: tidak ada satu pun tulis ke `site_amenities` — bukan error,
+  jalurnya yang tidak jelas (fasilitas yang tidak ada di daftar harus dibuat
+  dulu di *Jenis fasilitas*, baru dicentang di *Fasilitas bersama*).
+- Form Fasilitas bersama kini diawali kotak **Fasilitas baru** (nama +
+  kategori + Tambah, Enter juga bisa): membuat jenis milik site lewat
+  `createAmenityType` dan langsung mencentangnya; nama yang sudah ada di daftar
+  cukup dicentang. Daftar kartu punya ubin "+ Tambah fasilitas bersama" di
+  akhir (`site.settings`).
+- Dicek di Chromium dengan data contoh (jalur nama yang sudah ada, Enter tidak
+  mengirim form); jalur membuat jenis baru butuh server action + database,
+  belum diuji di container. `tsc`, `eslint` lulus.
