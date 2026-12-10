@@ -5,6 +5,7 @@ import { Footer } from "@/components/layout/Footer";
 import { pill, kicker } from "@/components/brand/styles";
 import { getLocale } from "@/lib/i18n/server";
 import { t, type StringKey } from "@/lib/i18n/strings";
+import { SPACE_CATEGORIES, type SpaceCategoryKey } from "@/components/brand/space-categories";
 
 /**
  * The page for prospective operators — prototype V7 ("Run Your Space.").
@@ -88,12 +89,14 @@ const FEATURES: { title: StringKey; desc: StringKey; icon: React.ReactNode }[] =
   },
 ];
 
-const MODELS: { img: string; tag: StringKey; title: StringKey; desc: StringKey; alt: StringKey }[] = [
-  { img: "/images/home/model-coworking.jpg",       tag: "home.models.tagWork",  title: "home.models.cowork.t", desc: "home.models.cowork.d", alt: "home.models.cowork.a" },
-  { img: "/images/home/model-serviced-office.jpg", tag: "home.models.tagWork",  title: "home.models.office.t", desc: "home.models.office.d", alt: "home.models.office.a" },
-  { img: "/images/home/model-creative-hub.jpg",    tag: "home.models.tagMixed", title: "home.models.hub.t",    desc: "home.models.hub.d",    alt: "home.models.hub.a" },
-  { img: "/images/home/model-hostel-coliving.jpg", tag: "home.models.tagLive",  title: "home.models.live.t",   desc: "home.models.live.d",   alt: "home.models.live.a" },
-];
+/* The space models are the homepage's four categories (owner, 10 Dec 2026),
+   each with a description written for the operator, not the visitor. */
+const OPERATOR_DESC: Record<SpaceCategoryKey, StringKey> = {
+  cowork: "home.models.cowork.d",
+  hub: "home.models.hub.d",
+  live: "home.models.live.d",
+  res: "home.models.res.d",
+};
 
 export const metadata = { title: "Cosystem for Operators" };
 
@@ -214,28 +217,22 @@ export default async function ForOperatorsPage() {
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
-              {MODELS.map((m) => (
+              {SPACE_CATEGORIES.map((c) => (
                 <article
-                  key={m.title}
+                  key={c.key}
                   className="overflow-hidden rounded-[15px] md:rounded-[19px] bg-cream border border-[#f3e9df] transition-all duration-200 hover:-translate-y-1 hover:shadow-lift"
                 >
                   <div className="relative h-[130px] md:h-[190px]">
-                    <Image
-                      src={m.img}
-                      alt={t(m.alt, lang)}
-                      fill
-                      sizes="(min-width: 1024px) 280px, 50vw"
-                      className="object-cover"
-                    />
+                    <Image src={c.img} alt={t(c.alt, lang)} fill sizes="(min-width: 1024px) 280px, 50vw" className="object-cover" />
                   </div>
                   <div className="p-3 md:px-[17px] md:pt-[17px] md:pb-[19px]">
-                    <span className="inline-block mb-2 text-[10px] font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-                      {t(m.tag, lang)}
-                    </span>
-                    <h3 className="text-sm md:text-[17px] font-bold tracking-[-0.02em] text-ink mb-[5px]">
-                      {t(m.title, lang)}
-                    </h3>
-                    <p className="text-[11px] md:text-[13px] leading-[1.45] text-ink-3">{t(m.desc, lang)}</p>
+                    <div className="flex items-center gap-2.5 mb-1.5">
+                      <svg aria-hidden viewBox="0 0 48 48" className="shrink-0 w-6 h-6 md:w-7 md:h-7 text-brand" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                        {c.icon}
+                      </svg>
+                      <h3 className="text-sm md:text-[17px] font-bold tracking-[-0.02em] text-ink">{t(c.title, lang)}</h3>
+                    </div>
+                    <p className="text-[11px] md:text-[13px] leading-[1.45] text-ink-3">{t(OPERATOR_DESC[c.key], lang)}</p>
                   </div>
                 </article>
               ))}
