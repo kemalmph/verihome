@@ -59,7 +59,10 @@ export function NavDropdown({ label, items }: { label: StringKey; items: NavLink
                 onClick={() => setOpen(false)}
                 className="block px-3.5 py-2.5 rounded-xl hover:bg-cream transition-colors"
               >
-                <span className="block text-sm font-semibold text-ink">{t(item.label)}</span>
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  {t(item.label)}
+                  {item.alpha && <span className="rounded-full bg-brand-soft text-brand-ink px-1.5 py-px text-[10px] font-semibold leading-4 lowercase">alpha</span>}
+                </span>
                 {item.blurb && (
                   <span className="block mt-0.5 text-xs text-ink-3 leading-snug">{t(item.blurb)}</span>
                 )}

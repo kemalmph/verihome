@@ -44,9 +44,10 @@ export function NavMobileMenu({ lang }: { lang: Lang }) {
                 <Link
                   key={item.label}
                   href={item.href}
-                  className="block px-3 py-2 rounded-xl text-sm font-medium text-ink-2 hover:bg-cream"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-2 hover:bg-cream"
                 >
                   {t(item.label, lang)}
+                  {item.alpha && <span className="rounded-full bg-brand-soft text-brand-ink px-1.5 py-px text-[10px] font-semibold leading-4 lowercase">alpha</span>}
                 </Link>
               ))}
             </div>
