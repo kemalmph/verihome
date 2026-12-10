@@ -18,7 +18,7 @@
 const { chromium } = require("playwright");
 
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3000";
-const PAGES = ["/", "/for-operators", "/contact", "/listings", "/terms", "/privacy"];
+const PAGES = ["/", "/for-operators", "/about", "/contact", "/listings", "/terms", "/privacy"];
 
 const pass = [];
 const fail = [];
