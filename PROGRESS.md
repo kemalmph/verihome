@@ -79,6 +79,10 @@ sejak 2014; visi dan tiga kartu di bawahnya memakai wording owner.
 - **Masih draft:** `robots: noindex, nofollow`, tidak ditautkan dari navbar
   maupun footer. Setelah owner menyetujui teks: hapus `robots`, tambah
   tautan (kemungkinan footer), dan catat di `DESIGN.md` §7.
+- Tambahan "berawal dari Bandung" + paragraf penggerak coworking dibatalkan
+  owner (di-revert). Gantinya: kartu alamat **Jl. Dipati Ukur No. 5,
+  Bandung** dan email **team@cosystem.co** (mailto) di bawah dua pintu,
+  menggantikan baris "Kontak Kami". Owner menyebut ini **draft final**.
 - Paragraf cerita kedua adalah rumusan Claude — perlu dikonfirmasi owner.
 - System Reference §1 akan perlu menyebut `/about` begitu halamannya terbit;
   tidak diubah.

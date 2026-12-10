@@ -15,7 +15,7 @@ import { t, type StringKey } from "@/lib/i18n/strings";
  * kos and residential living since 2014. The vision and its three cards are
  * the owner's wording. Photos reuse the space-category set in /images/home.
  * The closing section mirrors the homepage's two doors: operators and
- * members.
+ * members, then our address and email.
  */
 
 const EXPERIENCE: { label: StringKey; img: string }[] = [
@@ -25,9 +25,14 @@ const EXPERIENCE: { label: StringKey; img: string }[] = [
   { label: "about.exp.res", img: "/images/home/eco-residence.webp" },
 ];
 
+const ADDRESS = "Jl. Dipati Ukur No. 5, Bandung";
+const EMAIL = "team@cosystem.co";
+
 const ICON = {
   building: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h6M10 21v-3h4v3" /></>,
   person: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  pin: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
   network: (
     <>
       <circle cx="12" cy="5" r="2.5" />
@@ -166,12 +171,30 @@ export default async function AboutPage() {
                 </article>
               ))}
             </div>
-            <p className="mt-6 text-sm text-ink-3">
-              {t("about.contact", lang)}{" "}
-              <Link href="/contact" className="font-semibold text-brand-ink hover:underline">
-                {t("nav.contact", lang)} →
-              </Link>
-            </p>
+            {/* Address and email (owner, 10 Dec 2026). */}
+            <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+              <div className="flex items-start gap-4 rounded-2xl bg-white border border-line shadow-card p-5 md:p-6">
+                <span className="grid place-items-center shrink-0 w-11 h-11 rounded-[14px] bg-brand-soft text-brand">
+                  <Glyph className="w-[22px] h-[22px]">{ICON.pin}</Glyph>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-ink-3">{t("about.address", lang)}</p>
+                  <p className="mt-1 text-[15px] font-bold text-ink">{ADDRESS}</p>
+                </div>
+              </div>
+              <a
+                href={`mailto:${EMAIL}`}
+                className="flex items-start gap-4 rounded-2xl bg-white border border-line shadow-card p-5 md:p-6 transition-all hover:-translate-y-0.5 hover:shadow-lift"
+              >
+                <span className="grid place-items-center shrink-0 w-11 h-11 rounded-[14px] bg-brand-soft text-brand">
+                  <Glyph className="w-[22px] h-[22px]">{ICON.mail}</Glyph>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-ink-3">{t("about.email", lang)}</p>
+                  <p className="mt-1 text-[15px] font-bold text-brand-ink break-all">{EMAIL}</p>
+                </div>
+              </a>
+            </div>
           </div>
         </section>
       </main>
