@@ -252,7 +252,8 @@ text-brand-ink`, huruf kecil), bukan di bar header atau homepage. Sejak
 10 Des 2026 Marketplace juga ada di dropdown Product, dengan chip yang sama.
 Halaman marketplace sendiri (`/listings`) tetap memakai gaya V7 penuh.
 
-Footer (`src/components/layout/Footer.tsx`): satu baris — tagline,
+Footer (`src/components/layout/Footer.tsx`): satu baris tanpa logo dan
+tagline (owner, 10 Des 2026) —
 tautan (Product, Solutions, Marketplace *alpha*, List Your Property *alpha*,
 Contact, Syarat, Privasi), hak cipta.
 
