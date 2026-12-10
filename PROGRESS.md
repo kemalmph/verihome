@@ -63,27 +63,25 @@ tangan di sini akan basi pada commit berikutnya.
 Branch `claude/inspiring-cannon-i674to`, dari `main` setelah PR #92. Owner:
 "Rancang halaman about us. Draft dulu." Isi: Cosystem dibangun dari
 pengalaman mengelola coworking, creative hub, kos, dan residential living
-sejak 2014; visinya ekosistem yang memudahkan pemilik mengelola aset dan
-individu menjalani hidup dinamis dan hemat di era digital.
+sejak 2014; visi dan tiga kartu di bawahnya memakai wording owner.
 
-- `src/app/about/page.tsx` baru: header (judul + kartu "2014"), cerita,
-  empat foto jenis ruang (memakai ulang foto `/images/home`), panel visi
-  gelap dengan tiga pilar, panel CTA ke `/contact`.
+- `src/app/about/page.tsx` (draft kedua, dibuat ulang atas permintaan
+  owner): header + empat foto jenis ruang (memakai ulang foto
+  `/images/home`); cerita "Dari dua sisi pintu yang sama" dengan kartu
+  "2014"; panel visi gelap; bagian "Mulai dari sisi Anda" dengan dua pintu —
+  operator → `/for-operators`, member → `/account` — dan tautan ke
+  `/contact`.
+- Visi (wording owner): "Membangun satu platform dan ekosistem bagi
+  pengelola ruang, dan bagi member yang mencari tempat bekerja dan tinggal
+  yang fleksibel." Kartu: Untuk pengelola ruang, Untuk member, Satu
+  ekosistem.
 - Teks ID/EN di `strings.ts`, kunci `about.*`.
 - **Masih draft:** `robots: noindex, nofollow`, tidak ditautkan dari navbar
   maupun footer. Setelah owner menyetujui teks: hapus `robots`, tambah
   tautan (kemungkinan footer), dan catat di `DESIGN.md` §7.
-- Wording visi direvisi atas arahan owner (versi kedua, tanpa versi
-  ringkas): "Membangun satu platform dan ekosistem yang menghubungkan
-  pengelola ruang dengan member: memudahkan pengelola menjalankan dan
-  mengembangkan ruangnya, dan memudahkan setiap orang menemukan tempat
-  bekerja dan tinggal yang fleksibel, sesuai hidup yang dinamis di era
-  digital." Pilar ikut disesuaikan: Untuk pengelola ruang, Untuk
-  member, Satu ekosistem.
-- Paragraf cerita kedua (pekerjaan tersebar di buku catatan, spreadsheet,
-  grup chat) adalah rumusan Claude — perlu dikonfirmasi owner.
-- System Reference §1 (*Two front doors*/halaman publik) akan perlu menyebut
-  `/about` begitu halamannya terbit; tidak diubah.
+- Paragraf cerita kedua adalah rumusan Claude — perlu dikonfirmasi owner.
+- System Reference §1 akan perlu menyebut `/about` begitu halamannya terbit;
+  tidak diubah.
 
 ### Sesi 10 Des 2026 (System Reference v63) — PR #92
 

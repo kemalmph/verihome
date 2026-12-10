@@ -12,8 +12,10 @@ import { t, type StringKey } from "@/lib/i18n/strings";
  * is, drop `robots` below and add the link.
  *
  * The story: Cosystem grew out of running coworking spaces, creative hubs,
- * kos and residences since 2014. The vision is the owner's own wording.
- * Photos reuse the space-category set in /images/home.
+ * kos and residential living since 2014. The vision and its three cards are
+ * the owner's wording. Photos reuse the space-category set in /images/home.
+ * The closing section mirrors the homepage's two doors: operators and
+ * members.
  */
 
 const EXPERIENCE: { label: StringKey; img: string }[] = [
@@ -23,35 +25,37 @@ const EXPERIENCE: { label: StringKey; img: string }[] = [
   { label: "about.exp.res", img: "/images/home/eco-residence.webp" },
 ];
 
+const ICON = {
+  building: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h6M10 21v-3h4v3" /></>,
+  person: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  network: (
+    <>
+      <circle cx="12" cy="5" r="2.5" />
+      <circle cx="5" cy="18" r="2.5" />
+      <circle cx="19" cy="18" r="2.5" />
+      <path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9" />
+    </>
+  ),
+};
+
 const PILLARS: { title: StringKey; desc: StringKey; icon: React.ReactNode }[] = [
-  {
-    title: "about.v.owner.t",
-    desc: "about.v.owner.d",
-    icon: <path d="M4 21V10l8-6 8 6v11M9 21v-6h6v6" />,
-  },
-  {
-    title: "about.v.people.t",
-    desc: "about.v.people.d",
-    icon: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21a8 8 0 0 1 16 0" />
-      </>
-    ),
-  },
-  {
-    title: "about.v.eco.t",
-    desc: "about.v.eco.d",
-    icon: (
-      <>
-        <circle cx="12" cy="5" r="2.5" />
-        <circle cx="5" cy="18" r="2.5" />
-        <circle cx="19" cy="18" r="2.5" />
-        <path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9" />
-      </>
-    ),
-  },
+  { title: "about.v.owner.t", desc: "about.v.owner.d", icon: ICON.building },
+  { title: "about.v.people.t", desc: "about.v.people.d", icon: ICON.person },
+  { title: "about.v.eco.t", desc: "about.v.eco.d", icon: ICON.network },
 ];
+
+const DOORS: { title: StringKey; desc: StringKey; cta: StringKey; href: string; icon: React.ReactNode; primary: boolean }[] = [
+  { title: "about.join.op.t", desc: "about.join.op.d", cta: "about.join.op.cta", href: "/for-operators", icon: ICON.building, primary: true },
+  { title: "about.join.mem.t", desc: "about.join.mem.d", cta: "about.join.mem.cta", href: "/account", icon: ICON.person, primary: false },
+];
+
+function Glyph({ children, className }: { children: React.ReactNode; className: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      {children}
+    </svg>
+  );
+}
 
 export async function generateMetadata() {
   const lang = await getLocale();
@@ -69,55 +73,19 @@ export default async function AboutPage() {
     <>
       <Navbar />
       <main className="bg-white">
-        {/* ── Header ──────────────────────────────────────────────── */}
+        {/* ── Header + the four kinds of space ────────────────────── */}
         <section className="bg-cream-2 pt-14 pb-12 md:pt-[84px] md:pb-[72px]">
-          <div className="max-w-[1160px] mx-auto px-4 md:px-6 grid grid-cols-1 lg:grid-cols-[1.35fr_.65fr] items-end gap-10 lg:gap-16">
-            <div className="min-w-0">
-              <p className={kicker}>{t("about.kicker", lang)}</p>
-              <h1 className="mt-3.5 mb-6 max-w-[14ch] text-[40px] md:text-[clamp(48px,5.6vw,72px)] leading-[1.0] font-extrabold tracking-[-0.05em] text-ink">
-                {t("about.title", lang)}
-                <span className="text-brand">.</span>
-              </h1>
-              <p className="max-w-[620px] text-base md:text-lg leading-[1.65] text-ink-3">
-                {t("about.lead", lang)}
-              </p>
-            </div>
-            <div className="rounded-3xl bg-white border border-line shadow-card p-7 md:p-9">
-              <p className="text-sm font-semibold text-ink-3">{t("about.since", lang)}</p>
-              <p className="mt-1 text-[72px] md:text-[96px] leading-none font-black tracking-[-0.06em] text-ink tabular-nums">
-                2014
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {EXPERIENCE.map((e) => (
-                  <span key={e.label} className="rounded-full bg-cream border border-[#f3e9df] px-3.5 py-1.5 text-[13px] font-semibold text-ink-2">
-                    {t(e.label, lang)}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── Story ───────────────────────────────────────────────── */}
-        <section className="py-14 md:pt-[84px] md:pb-[76px]">
           <div className="max-w-[1160px] mx-auto px-4 md:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-[.8fr_1.2fr] gap-6 lg:gap-16">
-              <div>
-                <p className={kicker}>{t("about.story.kicker", lang)}</p>
-                <h2 className="mt-3 text-[32px] md:text-[clamp(32px,4vw,44px)] leading-[1.08] font-extrabold tracking-[-0.04em] text-ink">
-                  {t("about.story.title", lang)}
-                </h2>
-              </div>
-              <div className="grid gap-5 text-base leading-[1.7] text-ink-2">
-                <p>{t("about.story.p1", lang)}</p>
-                <p>{t("about.story.p2", lang)}</p>
-              </div>
-            </div>
+            <p className={kicker}>{t("about.kicker", lang)}</p>
+            <h1 className="mt-3.5 mb-6 max-w-[16ch] text-[40px] md:text-[clamp(48px,5.6vw,72px)] leading-[1.0] font-extrabold tracking-[-0.05em] text-ink">
+              {t("about.title", lang)}
+              <span className="text-brand">.</span>
+            </h1>
+            <p className="max-w-[660px] text-base md:text-lg leading-[1.65] text-ink-3">{t("about.lead", lang)}</p>
 
-            <p className={`${kicker} mt-14 md:mt-[72px] mb-5`}>{t("about.exp.kicker", lang)}</p>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
+            <div className="mt-10 md:mt-14 grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
               {EXPERIENCE.map((e) => (
-                <figure key={e.label} className="relative h-[180px] md:h-[260px] overflow-hidden rounded-[15px] md:rounded-[19px] bg-panel">
+                <figure key={e.label} className="relative h-[170px] md:h-[250px] overflow-hidden rounded-[15px] md:rounded-[19px] bg-panel">
                   <Image src={e.img} alt="" fill sizes="(min-width: 1024px) 280px, 50vw" className="object-cover" />
                   <div aria-hidden className="absolute inset-0 bg-[linear-gradient(0deg,rgba(15,17,18,.7)_0%,rgba(15,17,18,0)_55%)]" />
                   <figcaption className="absolute left-4 bottom-3.5 md:left-5 md:bottom-4 text-white text-[15px] md:text-[18px] font-bold tracking-[-0.02em]">
@@ -125,6 +93,28 @@ export default async function AboutPage() {
                   </figcaption>
                 </figure>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Story ───────────────────────────────────────────────── */}
+        <section className="py-14 md:py-[84px]">
+          <div className="max-w-[1160px] mx-auto px-4 md:px-6 grid grid-cols-1 lg:grid-cols-[.7fr_1.3fr] items-start gap-8 lg:gap-16">
+            <div className="rounded-3xl bg-cream border border-[#f3e9df] p-7 md:p-9">
+              <p className="text-sm font-semibold text-ink-3">{t("about.since", lang)}</p>
+              <p className="mt-1 text-[72px] md:text-[96px] leading-none font-black tracking-[-0.06em] text-ink tabular-nums">
+                2014
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className={kicker}>{t("about.story.kicker", lang)}</p>
+              <h2 className="mt-3 mb-6 text-[32px] md:text-[clamp(32px,4vw,44px)] leading-[1.08] font-extrabold tracking-[-0.04em] text-ink">
+                {t("about.story.title", lang)}
+              </h2>
+              <div className="grid gap-5 text-base leading-[1.7] text-ink-2">
+                <p>{t("about.story.p1", lang)}</p>
+                <p>{t("about.story.p2", lang)}</p>
+              </div>
             </div>
           </div>
         </section>
@@ -144,9 +134,7 @@ export default async function AboutPage() {
                 {PILLARS.map((p) => (
                   <article key={p.title} className="rounded-2xl bg-white/[.06] border border-white/10 p-6">
                     <div className="mb-4 grid place-items-center w-[46px] h-[46px] rounded-[14px] bg-brand text-white">
-                      <svg aria-hidden viewBox="0 0 24 24" className="w-[22px] h-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-                        {p.icon}
-                      </svg>
+                      <Glyph className="w-[22px] h-[22px]">{p.icon}</Glyph>
                     </div>
                     <h3 className="text-[17px] font-bold tracking-[-0.02em]">{t(p.title, lang)}</h3>
                     <p className="mt-2 text-sm leading-[1.6] text-white/70">{t(p.desc, lang)}</p>
@@ -157,20 +145,33 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        {/* ── Closing CTA ─────────────────────────────────────────── */}
+        {/* ── Two doors in ────────────────────────────────────────── */}
         <section className="pb-12 md:pb-[78px]">
           <div className="max-w-[1160px] mx-auto px-4 md:px-6">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 md:gap-7 rounded-3xl bg-[#fff2e7] border border-[#ffead9] p-6 md:px-[34px] md:py-7">
-              <div>
-                <h2 className="text-[23px] md:text-[25px] leading-[1.12] font-extrabold tracking-[-0.03em] text-ink">
-                  {t("about.cta.title", lang)}
-                </h2>
-                <p className="mt-2 text-[13px] md:text-sm text-ink-3 max-w-[460px]">{t("about.cta.sub", lang)}</p>
-              </div>
-              <Link href="/contact" className={`${pill.primary} w-full md:w-auto`}>
-                {t("nav.contact", lang)} <span aria-hidden>→</span>
-              </Link>
+            <p className={kicker}>{t("about.join.kicker", lang)}</p>
+            <h2 className="mt-3 mb-7 text-[32px] md:text-[clamp(32px,4vw,44px)] leading-[1.08] font-extrabold tracking-[-0.04em] text-ink">
+              {t("about.join.title", lang)}
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+              {DOORS.map((d) => (
+                <article key={d.title} className="flex flex-col items-start rounded-3xl bg-[#fff2e7] border border-[#ffead9] p-6 md:p-8">
+                  <div className="mb-4 grid place-items-center w-[54px] h-[54px] rounded-[17px] bg-white text-brand">
+                    <Glyph className="w-[25px] h-[25px]">{d.icon}</Glyph>
+                  </div>
+                  <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink">{t(d.title, lang)}</h3>
+                  <p className="mt-2 mb-6 text-sm leading-[1.6] text-ink-3 max-w-[420px]">{t(d.desc, lang)}</p>
+                  <Link href={d.href} className={`${d.primary ? pill.primary : pill.secondary} mt-auto w-full sm:w-auto`}>
+                    {t(d.cta, lang)} <span aria-hidden>→</span>
+                  </Link>
+                </article>
+              ))}
             </div>
+            <p className="mt-6 text-sm text-ink-3">
+              {t("about.contact", lang)}{" "}
+              <Link href="/contact" className="font-semibold text-brand-ink hover:underline">
+                {t("nav.contact", lang)} →
+              </Link>
+            </p>
           </div>
         </section>
       </main>
