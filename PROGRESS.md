@@ -72,6 +72,12 @@ Product, tambahkan Marketplace (alpha) ke Product. **Tanpa migration.**
   chip "alpha" yang sama dengan footer. Footer tidak berubah (Marketplace
   tetap ada di sana).
 - `DESIGN.md` §7 diperbarui.
+- Setelah PR #90 di-merge: artifact Cosystem Design System diperbarui
+  (`project/README.md` bagian Logo dan Navigasi publik, `lastChange` di
+  indeks), versi `1796867773-aee7`. Belum diubah: grup Photos di artifact
+  masih memuat `model-coworking.jpg`, `model-serviced-office.jpg`,
+  `model-hostel-coliving.jpg` (sudah dihapus dari repo di PR #89), dan
+  paragraf pembuka README-nya masih menyebut serviced office dan hostel.
 - Dicek: `tsc` dan eslint bersih; dropdown desktop dan menu ponsel dilihat
   lewat screenshot; `scripts/test-homepage-links.js` lulus kecuali
   `/listings` 500 karena container tanpa env Supabase.
@@ -92,8 +98,8 @@ PR #88 di-merge. Owner: homepage dibuat lebih simpel. **Tanpa migration.**
   `group-data-[tone=hero]/nav:` supaya putih. Halaman lain tidak berubah.
 - `Footer`: logo dihapus (di semua halaman).
 - 24 kunci string `eco.*` yang tak terpakai lagi dihapus.
-- `DESIGN.md` §5 dan §7 diperbarui. Artifact Cosystem Design System belum
-  diperbarui.
+- `DESIGN.md` §5 dan §7 diperbarui. Artifact Cosystem Design System
+  menyusul setelah PR #90 (lihat "Sesi 10 Des 2026 (navbar)").
 - `scripts/test-homepage-links.js`: cek tombol jelajahi nonaktif diganti
   cek satu section hero, tinggi hero = layar, navbar transparan. Lulus
   kecuali `/listings` 500 karena container tanpa env Supabase.
