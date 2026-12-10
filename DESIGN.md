@@ -254,9 +254,9 @@ Halaman marketplace sendiri (`/listings`) tetap memakai gaya V7 penuh.
 
 Footer (`src/components/layout/Footer.tsx`): satu baris tanpa logo dan
 tagline (owner, 10 Des 2026) —
-tautan (Product, Solutions, Marketplace *alpha*, List Your Property *alpha*,
-Tentang Kami, Contact, Syarat, Privasi), hak cipta. "Tentang Kami" → `/about`
-(owner, 10 Dec 2026) hanya ada di footer, tidak di navbar.
+tautan (Tentang Kami, Product, Solutions, Marketplace *alpha*, List Your
+Property *alpha*, Contact, Syarat, Privasi), hak cipta. "Tentang Kami" →
+`/about` (owner, 10 Dec 2026) paling kiri, hanya ada di footer, tidak di navbar.
 
 ## 8. Halaman tanpa prototype
 
