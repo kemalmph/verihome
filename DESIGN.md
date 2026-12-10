@@ -210,7 +210,7 @@ garis 24×24, stroke 1.8, `currentColor` (lihat `src/app/page.tsx`).
 ## 5. Logo
 
 `<Logo variant="dark" | "light" height={…} />`. Tinggi lazim: 24 (navbar),
-22 (footer), 26 (sidebar), 20 (bar ponsel). Jangan menulis "Cosystem" sebagai
+26 (sidebar), 20 (bar ponsel). Footer tidak memakai logo (owner, 10 Des 2026). Jangan menulis "Cosystem" sebagai
 teks berwarna untuk menggantikan logo.
 
 ---
@@ -236,13 +236,21 @@ dijangkau lewat Pricing dan footer. Di kanan bar: tombol bahasa (mulai
 di semua lebar (keputusan owner, 28 Nov 2026). "Coba Gratis" tidak di bar;
 ia aksi utama di hero dan CTA penutup.
 
+**Homepage** (owner, 10 Des 2026): hanya satu hero — foto memenuhi layar
+pertama (`100svh`) di desktop dan ponsel, judul "An ecosystem for spaces and
+communities." dan dua tombol masuk (Member → `/account`, Operator Site →
+`/site`). Navbar di atasnya **transparan**: `<Navbar transparent />` memberi
+`data-tone="hero"`, logo varian `light`, dan teks menu jadi putih lewat
+kelas `group-data-[tone=hero]/nav:`. Navbar transparan tidak sticky; ia
+ikut bergulir bersama hero. Halaman lain tetap memakai navbar putih sticky.
+
 **Marketplace adalah produk sekunder** (keputusan owner, 28 Nov 2026;
 diperbarui 1 Des 2026, PR #24): Marketplace dan List Your Property tinggal di
 **footer**, masing-masing dengan chip "alpha" (`bg-brand-soft
 text-brand-ink`, huruf kecil), bukan di header, menu utama, atau homepage.
 Halaman marketplace sendiri (`/listings`) tetap memakai gaya V7 penuh.
 
-Footer (`src/components/layout/Footer.tsx`): satu baris — wordmark, tagline,
+Footer (`src/components/layout/Footer.tsx`): satu baris — tagline,
 tautan (Product, Solutions, Marketplace *alpha*, List Your Property *alpha*,
 Contact, Syarat, Privasi), hak cipta.
 

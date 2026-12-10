@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Logo } from "@/components/brand/Logo";
 import { getLocale } from "@/lib/i18n/server";
 import { t, type StringKey } from "@/lib/i18n/strings";
 
 /**
- * The public footer (prototype V7): one quiet row — wordmark, tagline,
- * links, copyright.
+ * The public footer (prototype V7): one quiet row — tagline, links,
+ * copyright. No wordmark since 10 Dec 2026 (owner): the header already
+ * carries it.
  *
  * The V7 copy lists Product, Solutions and Contact. Terms and Privacy are
  * kept beside them: they are real pages, and a public site that takes
@@ -29,9 +29,6 @@ export async function Footer() {
   return (
     <footer id="footer" className="w-full border-t border-line bg-white text-[13px] text-ink-3">
       <div className="max-w-[1160px] mx-auto px-4 md:px-6 py-7 flex flex-col md:flex-row md:items-center md:justify-between gap-4 md:gap-5">
-        <Link href="/" aria-label="Cosystem" className="shrink-0">
-          <Logo height={22} />
-        </Link>
         <p className="md:whitespace-nowrap">{t("footer.tagline", lang)}</p>
         <nav className="flex flex-wrap gap-x-5 gap-y-2">
           {LINKS.map((l) => (

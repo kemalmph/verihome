@@ -20,7 +20,7 @@ export function NavMobileMenu({ lang }: { lang: Lang }) {
     <details className="lg:hidden relative">
       <summary
         aria-label={t("nav.menu", lang)}
-        className="list-none cursor-pointer flex items-center justify-center w-10 h-10 rounded-full text-ink hover:bg-cream transition-colors [&::-webkit-details-marker]:hidden"
+        className="list-none cursor-pointer flex items-center justify-center w-10 h-10 rounded-full text-ink hover:bg-cream group-data-[tone=hero]/nav:text-white group-data-[tone=hero]/nav:hover:bg-white/15 transition-colors [&::-webkit-details-marker]:hidden"
       >
         <span aria-hidden className="material-symbols-outlined">menu</span>
       </summary>

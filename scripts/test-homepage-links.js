@@ -102,13 +102,15 @@ const check = (ok, what) => (ok ? pass : fail).push(what);
   // The homepage hero sends members to /account and site staff to /site.
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
 
-  // "Jelajahi listing" and "Jelajahi komunitas" are disabled (owner,
-  // 9 Dec 2026): still shown, but no longer links.
-  for (const label of ["Jelajahi listing", "Jelajahi komunitas"]) {
-    const asLink = await page.locator(`main a:has-text("${label}")`).count();
-    const shown = await page.locator(`main [aria-disabled="true"]:has-text("${label}")`).count();
-    check(asLink === 0 && shown === 1, `"${label}" nonaktif (link: ${asLink}, tampil nonaktif: ${shown})`);
-  }
+  // Since 10 Dec 2026 the homepage is one hero and nothing else (owner):
+  // one section in <main>, the photo filling the first screen, a
+  // transparent navbar on top of it.
+  const sections = await page.locator("main section").count();
+  check(sections === 1, `homepage hanya satu section hero (${sections})`);
+  const hero = await page.locator("main section").first().boundingBox();
+  check(hero && Math.round(hero.height) >= 1000, `hero memenuhi layar (${hero && Math.round(hero.height)}px dari 1000)`);
+  const headerBg = await page.locator('header[data-tone="hero"]').evaluate((h) => getComputedStyle(h).backgroundColor).catch(() => "no header");
+  check(headerBg === "rgba(0, 0, 0, 0)", `navbar homepage transparan (${headerBg})`);
   // Hero buttons: the two doors in (owner, 9 Dec 2026).
   const heroMember = await page.locator('main a:has-text("Masuk Member")').first().getAttribute("href");
   const heroSite = await page.locator('main a:has-text("Masuk Operator Site")').first().getAttribute("href");
