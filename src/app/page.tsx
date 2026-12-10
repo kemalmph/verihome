@@ -5,6 +5,7 @@ import { Footer } from "@/components/layout/Footer";
 import { pill, kicker } from "@/components/brand/styles";
 import { getLocale } from "@/lib/i18n/server";
 import { t, type StringKey } from "@/lib/i18n/strings";
+import { SPACE_CATEGORIES, type SpaceCategoryKey } from "@/components/brand/space-categories";
 
 /**
  * The homepage — the ecosystem page ("An ecosystem for spaces and
@@ -22,36 +23,12 @@ export const metadata = {
   description: "Discover and grow spaces where people work, live, and connect.",
 };
 
-const CATEGORIES: { title: StringKey; desc: StringKey; img: string; alt: StringKey; icon: React.ReactNode }[] = [
-  {
-    title: "eco.cat.cowork.t",
-    desc: "eco.cat.cowork.d",
-    img: "/images/home/eco-coworking.jpg",
-    alt: "eco.cat.cowork.a",
-    icon: <><path d="m24 5 19 10-19 10L5 15 24 5Z" /><path d="m5 24 19 10 19-10M5 33l19 10 19-10" /></>,
-  },
-  {
-    title: "eco.cat.hub.t",
-    desc: "eco.cat.hub.d",
-    img: "/images/home/model-creative-hub.jpg",
-    alt: "eco.cat.hub.a",
-    icon: <><circle cx="17" cy="15" r="7" /><path d="M4 40v-3a12 12 0 0 1 24 0v3M32 9a7 7 0 0 1 0 13M34 28a10 10 0 0 1 10 10v2" /></>,
-  },
-  {
-    title: "eco.cat.live.t",
-    desc: "eco.cat.live.d",
-    img: "/images/home/eco-coliving.webp",
-    alt: "eco.cat.live.a",
-    icon: <><path d="M5 22h38v20H5zM9 22V9h30v13M5 31h38M13 42v-7M35 42v-7" /><path d="M15 15h18" /></>,
-  },
-  {
-    title: "eco.cat.res.t",
-    desc: "eco.cat.res.d",
-    img: "/images/home/eco-residence.webp",
-    alt: "eco.cat.res.a",
-    icon: <path d="M5 42V19h15v23M20 42V7h14v35M34 42V14h9v28M10 25h5M10 32h5M25 14h4M25 22h4M25 30h4M25 37h4M38 21h1M38 29h1M38 36h1" />,
-  },
-];
+const HOME_DESC: Record<SpaceCategoryKey, StringKey> = {
+  cowork: "eco.cat.cowork.d",
+  hub: "eco.cat.hub.d",
+  live: "eco.cat.live.d",
+  res: "eco.cat.res.d",
+};
 
 const DASH_MENU: StringKey[] = [
   "eco.dash.overview", "eco.dash.members", "eco.dash.spaces",
@@ -135,7 +112,7 @@ export default async function HomePage() {
             </span>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-[18px]">
-            {CATEGORIES.map((c) => (
+            {SPACE_CATEGORIES.map((c) => (
               <Link
                 key={c.title}
                 href="/listings"
@@ -151,7 +128,7 @@ export default async function HomePage() {
                     </svg>
                     <h3 className="text-sm md:text-[17px] font-bold tracking-[-0.02em] text-ink">{t(c.title, lang)}</h3>
                   </div>
-                  <p className="text-[12px] md:text-[13px] leading-[1.45] text-ink-3">{t(c.desc, lang)}</p>
+                  <p className="text-[12px] md:text-[13px] leading-[1.45] text-ink-3">{t(HOME_DESC[c.key], lang)}</p>
                 </div>
               </Link>
             ))}
