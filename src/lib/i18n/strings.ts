@@ -287,7 +287,6 @@ export const STRINGS = {
   "footer.terms":        { id: "Syarat & Ketentuan", en: "Terms & Conditions" },
   "footer.privacy":      { id: "Kebijakan Privasi", en: "Privacy Policy" },
   "footer.rights":       { id: "Hak cipta dilindungi undang-undang.", en: "All rights reserved." },
-  "footer.tagline":      { id: "An ecosystem of spaces and communities",  en: "An ecosystem of spaces and communities" },
   "footer.product":      { id: "Produk",           en: "Product" },
   "footer.solutions":    { id: "Solusi",           en: "Solutions" },
   "footer.contact":      { id: "Kontak",           en: "Contact" },
