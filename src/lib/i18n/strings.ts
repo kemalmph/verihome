@@ -369,7 +369,7 @@ export const STRINGS = {
   "about.exp.kos":       { id: "Kos", en: "Kos" },
   "about.exp.res":       { id: "Residential living", en: "Residential living" },
   "about.vision.kicker": { id: "Visi", en: "Vision" },
-  "about.vision.quote":  { id: "Membangun satu platform dan ekosistem bagi pengelola ruang, dan bagi member yang mencari tempat bekerja dan tinggal yang fleksibel.", en: "To build one platform and ecosystem for space operators, and for members looking for flexible places to work and live." },
+  "about.vision.quote":  { id: "Membangun satu platform dan ekosistem yang menghubungkan pengelola ruang dengan member: memudahkan pengelola menjalankan dan mengembangkan ruangnya, dan memudahkan setiap orang menemukan tempat bekerja dan tinggal yang fleksibel, sesuai hidup yang dinamis di era digital.", en: "To build one platform and ecosystem that connects space operators with members: making it easy for operators to run and grow their spaces, and easy for people to find flexible places to work and live, to fit a dynamic life in the digital era." },
   "about.v.owner.t":     { id: "Untuk pengelola ruang", en: "For space operators" },
   "about.v.owner.d":     { id: "Unit, member, kontrak, tagihan, dan pembayaran dalam satu platform, supaya ruang dan aset bekerja lebih baik dengan tenaga yang lebih sedikit.", en: "Units, members, contracts, bills and payments on one platform, so spaces and assets work harder with less effort." },
   "about.v.people.t":    { id: "Untuk member", en: "For members" },
