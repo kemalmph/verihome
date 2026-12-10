@@ -289,6 +289,7 @@ export const STRINGS = {
   "footer.rights":       { id: "Hak cipta dilindungi undang-undang.", en: "All rights reserved." },
   "footer.product":      { id: "Produk",           en: "Product" },
   "footer.solutions":    { id: "Solusi",           en: "Solutions" },
+  "footer.about":        { id: "Tentang Kami",     en: "About Us" },
   "footer.contact":      { id: "Kontak",           en: "Contact" },
 
   // ── Homepage (prototype V7) ───────────────────────────────────────────────

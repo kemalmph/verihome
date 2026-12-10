@@ -7,9 +7,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { t, type StringKey } from "@/lib/i18n/strings";
 
 /**
- * About us — DRAFT (10 Dec 2026). Not linked from the navbar or footer yet
- * and kept out of search engines until the owner approves the copy; when it
- * is, drop `robots` below and add the link.
+ * About us (owner, 10 Dec 2026). Linked from the footer only.
  *
  * The story: Cosystem grew out of running coworking spaces, creative hubs,
  * kos and residential living since 2014. The vision and its three cards are
@@ -67,7 +65,6 @@ export async function generateMetadata() {
   return {
     title: t("about.metaTitle", lang),
     description: t("about.metaDesc", lang),
-    robots: { index: false, follow: false },
   };
 }
 
