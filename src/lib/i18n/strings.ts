@@ -257,7 +257,6 @@ export const STRINGS = {
   "nav.saved":           { id: "Unit Tersimpan",   en: "Saved Listings" },
   "nav.appointments":    { id: "Jadwal Kunjungan", en: "Appointments" },
   "nav.signOut":         { id: "Keluar",           en: "Sign Out" },
-  "nav.listings":        { id: "Listing",          en: "Listings" },
   "nav.forOperators":    { id: "Untuk Operator",   en: "For Operators" },
   "nav.forOperatorsBlurb": { id: "Kelola ruang dan komunitas Anda dengan Cosystem", en: "Run your space and community with Cosystem" },
   "eco.hero.title":      { id: "Ekosistem untuk ruang dan komunitas", en: "An ecosystem for spaces and communities" },
@@ -279,6 +278,8 @@ export const STRINGS = {
   "nav.p.featuresBlurb": { id: "Booking, member, event, pembayaran, dan lainnya", en: "Bookings, members, events, payments and more" },
   "nav.p.platform":      { id: "Platform",         en: "Platform" },
   "nav.p.platformBlurb": { id: "Dashboard operator dan aplikasi member", en: "The operator dashboard and the member app" },
+  "nav.p.pricingBlurb":  { id: "Paket disesuaikan dengan ruang Anda — hubungi kami", en: "Plans fitted to your space — talk to us" },
+  "nav.p.marketplaceBlurb": { id: "Cari ruang kerja dan hunian yang terdaftar", en: "Browse listed workspaces and places to live" },
   "nav.r.marketplace":   { id: "Marketplace",      en: "Marketplace" },
 
   // ── Footer ────────────────────────────────────────────────────────────────
