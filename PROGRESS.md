@@ -73,6 +73,10 @@ individu menjalani hidup dinamis dan hemat di era digital.
 - **Masih draft:** `robots: noindex, nofollow`, tidak ditautkan dari navbar
   maupun footer. Setelah owner menyetujui teks: hapus `robots`, tambah
   tautan (kemungkinan footer), dan catat di `DESIGN.md` §7.
+- Wording visi direvisi owner: "Membangun satu platform dan ekosistem bagi
+  pengelola ruang, dan bagi member yang mencari tempat bekerja dan tinggal
+  yang fleksibel." Pilar ikut disesuaikan: Untuk pengelola ruang, Untuk
+  member, Satu ekosistem.
 - Paragraf cerita kedua (pekerjaan tersebar di buku catatan, spreadsheet,
   grup chat) adalah rumusan Claude — perlu dikonfirmasi owner.
 - System Reference §1 (*Two front doors*/halaman publik) akan perlu menyebut
