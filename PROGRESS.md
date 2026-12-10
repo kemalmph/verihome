@@ -69,7 +69,8 @@ migration.**
   cipta. Kunci `footer.tagline` dihapus dari `strings.ts`.
 - Judul tab homepage ("Cosystem — An ecosystem for spaces and
   communities") dan judul hero tidak diubah.
-- `DESIGN.md` §7 diperbarui. Artifact Cosystem Design System belum.
+- `DESIGN.md` §7 diperbarui. Artifact Cosystem Design System juga (baris
+  footer di README-nya, versi `1796868343-1c7c`).
 
 ### Sesi 10 Des 2026 (navbar) — PR #90
 
@@ -87,10 +88,13 @@ Product, tambahkan Marketplace (alpha) ke Product. **Tanpa migration.**
 - `DESIGN.md` §7 diperbarui.
 - Setelah PR #90 di-merge: artifact Cosystem Design System diperbarui
   (`project/README.md` bagian Logo dan Navigasi publik, `lastChange` di
-  indeks), versi `1796867773-aee7`. Belum diubah: grup Photos di artifact
-  masih memuat `model-coworking.jpg`, `model-serviced-office.jpg`,
-  `model-hostel-coliving.jpg` (sudah dihapus dari repo di PR #89), dan
-  paragraf pembuka README-nya masih menyebut serviced office dan hostel.
+  indeks), versi `1796867773-aee7`. Lalu dirapikan (versi
+  `1796868343-1c7c`): grup Photos tidak lagi memuat `model-coworking.jpg`,
+  `model-serviced-office.jpg`, `model-hostel-coliving.jpg` (sudah dihapus
+  dari repo di PR #89; hanya catatannya di indeks yang dikeluarkan, upload-nya
+  masih ada di asset store artifact), dan paragraf pembuka README menyebut
+  jenis ruang yang sekarang (coworking, creative hub, co-living, hunian
+  terkelola).
 - Dicek: `tsc` dan eslint bersih; dropdown desktop dan menu ponsel dilihat
   lewat screenshot; `scripts/test-homepage-links.js` lulus kecuali
   `/listings` 500 karena container tanpa env Supabase.
