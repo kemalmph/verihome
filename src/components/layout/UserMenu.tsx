@@ -56,14 +56,14 @@ export function UserMenu({ user, areas = [], tone = "header" }: UserMenuProps) {
         className={`list-none cursor-pointer flex items-center gap-2 rounded-lg transition-colors [&::-webkit-details-marker]:hidden ${
           dashboard
             ? "px-2 py-1.5 hover:bg-white/10 md:hover:bg-cream"
-            : "px-3 py-2 hover:bg-cream"
+            : "px-3 py-2 hover:bg-cream group-data-[tone=hero]/nav:hover:bg-white/15"
         }`}
       >
         <div className="w-8 h-8 rounded-full bg-brand flex items-center justify-center text-white text-sm font-bold">
           {user.name.charAt(0).toUpperCase()}
         </div>
         {!dashboard && (
-          <span className="hidden lg:block text-sm font-medium text-ink">
+          <span className="hidden lg:block text-sm font-medium text-ink group-data-[tone=hero]/nav:text-white">
             {user.name.split(" ")[0]}
           </span>
         )}
@@ -73,7 +73,7 @@ export function UserMenu({ user, areas = [], tone = "header" }: UserMenuProps) {
         <svg
           aria-hidden
           viewBox="0 0 24 24"
-          className={`w-4 h-4 shrink-0 ${dashboard ? "text-white/70 md:text-ink-3" : "text-ink-3"}`}
+          className={`w-4 h-4 shrink-0 ${dashboard ? "text-white/70 md:text-ink-3" : "text-ink-3 group-data-[tone=hero]/nav:text-white/70"}`}
           fill="none"
           stroke="currentColor"
           strokeWidth={2}

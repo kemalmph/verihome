@@ -13,8 +13,13 @@ import { t } from "@/lib/i18n/strings";
 /**
  * The public header (prototype V7): wordmark, four menu entries, then the
  * account controls. Sticky, white with a slight blur over the hero.
+ *
+ * `transparent` (homepage only, owner 10 Dec 2026): no background, laid over
+ * the full-screen hero photo and scrolling away with it. The header carries
+ * data-tone="hero"; the menu entries, dropdown triggers, phone menu button
+ * and account name turn white through `group-data-[tone=hero]/nav:` classes.
  */
-export async function Navbar() {
+export async function Navbar({ transparent = false }: { transparent?: boolean } = {}) {
   const supabase = await createClient();
   const [{ data: { user } }, lang] = await Promise.all([
     supabase.auth.getUser(),
@@ -33,10 +38,17 @@ export async function Navbar() {
   const areas = user ? accountAreas(await getNavContext()) : [];
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-black/5">
+    <header
+      data-tone={transparent ? "hero" : undefined}
+      className={`group/nav z-50 ${
+        transparent
+          ? "absolute inset-x-0 top-0 bg-transparent"
+          : "sticky top-0 bg-white/95 backdrop-blur-md border-b border-black/5"
+      }`}
+    >
       <nav className="flex items-center justify-between gap-6 w-full max-w-[1160px] mx-auto px-4 md:px-6 h-[66px] md:h-[76px]">
         <Link href="/" aria-label="Cosystem" className="shrink-0">
-          <Logo height={24} priority />
+          <Logo height={24} priority variant={transparent ? "light" : "dark"} />
         </Link>
 
         <div className="hidden lg:flex items-center gap-8">
@@ -45,7 +57,7 @@ export async function Navbar() {
               <Link
                 key={entry.label}
                 href={entry.href}
-                className="text-sm font-semibold text-ink-2 hover:text-ink transition-colors"
+                className="text-sm font-semibold text-ink-2 hover:text-ink group-data-[tone=hero]/nav:text-white/90 group-data-[tone=hero]/nav:hover:text-white transition-colors"
               >
                 {t(entry.label, lang)}
               </Link>

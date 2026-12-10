@@ -37,12 +37,12 @@ export function NavDropdown({ label, items }: { label: StringKey; items: NavLink
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-0.5 text-sm font-semibold text-ink-2 hover:text-ink transition-colors"
+        className="flex items-center gap-0.5 text-sm font-semibold text-ink-2 hover:text-ink group-data-[tone=hero]/nav:text-white/90 group-data-[tone=hero]/nav:hover:text-white transition-colors"
       >
         {t(label)}
         <span
           aria-hidden
-          className={`material-symbols-outlined text-[18px] text-ink-3 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`material-symbols-outlined text-[18px] text-ink-3 group-data-[tone=hero]/nav:text-white/70 transition-transform ${open ? "rotate-180" : ""}`}
         >
           expand_more
         </span>

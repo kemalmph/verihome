@@ -1,11 +1,10 @@
 import type { StringKey } from "@/lib/i18n/strings";
 
 /**
- * The four kinds of space, as the homepage shows them (owner, 7 Dec 2026):
- * photo, icon and name. Shared with /for-operators, whose "space models"
- * section shows the same cards (owner, 10 Dec 2026) but keeps its own
- * description per card, written from the operator's side — so each page
- * supplies its own `desc` by `key`.
+ * The four kinds of space: photo, icon and name. First drawn for the
+ * homepage (7 Dec 2026); since 10 Dec 2026 the homepage is only its hero and
+ * these cards live on in the "space models" section of /for-operators, with
+ * descriptions written from the operator's side (`home.models.*.d`).
  */
 export type SpaceCategoryKey = "cowork" | "hub" | "live" | "res";
 
