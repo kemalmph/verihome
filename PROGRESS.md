@@ -79,10 +79,6 @@ sejak 2014; visi dan tiga kartu di bawahnya memakai wording owner.
 - **Masih draft:** `robots: noindex, nofollow`, tidak ditautkan dari navbar
   maupun footer. Setelah owner menyetujui teks: hapus `robots`, tambah
   tautan (kemungkinan footer), dan catat di `DESIGN.md` §7.
-- Tambahan owner: Cosystem berawal dari Bandung (chip "Berawal dari
-  Bandung" di kartu 2014, juga di paragraf pembuka dan cerita), dan paragraf
-  ketiga cerita: membangun ekosistem bersama penggerak coworking dan creative
-  hub di Indonesia dan kawasan. Masih draft.
 - Paragraf cerita kedua adalah rumusan Claude — perlu dikonfirmasi owner.
 - System Reference §1 akan perlu menyebut `/about` begitu halamannya terbit;
   tidak diubah.

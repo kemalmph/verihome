@@ -11,9 +11,8 @@ import { t, type StringKey } from "@/lib/i18n/strings";
  * and kept out of search engines until the owner approves the copy; when it
  * is, drop `robots` below and add the link.
  *
- * The story: Cosystem started in Bandung in 2014 and grew out of running
- * coworking spaces, creative hubs, kos and residential living, built with
- * coworking and creative-hub movers in Indonesia and the region. The vision and its three cards are
+ * The story: Cosystem grew out of running coworking spaces, creative hubs,
+ * kos and residential living since 2014. The vision and its three cards are
  * the owner's wording. Photos reuse the space-category set in /images/home.
  * The closing section mirrors the homepage's two doors: operators and
  * members.
@@ -106,13 +105,6 @@ export default async function AboutPage() {
               <p className="mt-1 text-[72px] md:text-[96px] leading-none font-black tracking-[-0.06em] text-ink tabular-nums">
                 2014
               </p>
-              <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white border border-[#f3e9df] px-3.5 py-1.5 text-[13px] font-semibold text-ink-2">
-                <Glyph className="w-4 h-4 text-brand">
-                  <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" />
-                  <circle cx="12" cy="9.5" r="2.5" />
-                </Glyph>
-                {t("about.origin", lang)}
-              </p>
             </div>
             <div className="min-w-0">
               <p className={kicker}>{t("about.story.kicker", lang)}</p>
@@ -122,7 +114,6 @@ export default async function AboutPage() {
               <div className="grid gap-5 text-base leading-[1.7] text-ink-2">
                 <p>{t("about.story.p1", lang)}</p>
                 <p>{t("about.story.p2", lang)}</p>
-                <p>{t("about.story.p3", lang)}</p>
               </div>
             </div>
           </div>
