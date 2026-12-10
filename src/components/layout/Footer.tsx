@@ -8,18 +8,19 @@ import { t, type StringKey } from "@/lib/i18n/strings";
  * homepage hero already say both.
  *
  * The V7 copy lists Product, Solutions and Contact; About joined them on
- * 10 Dec 2026 (owner). Terms and Privacy are
+ * 10 Dec 2026 (owner), first in the row. Terms and Privacy are
  * kept beside them: they are real pages, and a public site that takes
  * bookings and payments should not hide its legal terms.
  */
 const LINKS: { href: string; label: StringKey; alpha?: boolean }[] = [
+  // First in the row (owner, 10 Dec 2026).
+  { href: "/about", label: "footer.about" },
   { href: "/for-operators#features", label: "footer.product" },
   { href: "/for-operators#solutions", label: "footer.solutions" },
   // Moved here from the header's Resources menu (1 Dec 2026). Both are still
   // early, so they carry an "alpha" chip.
   { href: "/listings", label: "nav.r.marketplace", alpha: true },
   { href: "/list-your-property", label: "footer.listProperty", alpha: true },
-  { href: "/about", label: "footer.about" },
   { href: "/contact", label: "footer.contact" },
   { href: "/terms", label: "footer.terms" },
   { href: "/privacy", label: "footer.privacy" },
