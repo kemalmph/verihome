@@ -226,6 +226,10 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
                 channels={channels}
                 forms={signupQrs}
                 initialPending={pendingList}
+                canBook={canBook}
+                hotDesks={units
+                  .filter((u) => u.unit_type === "hot_desk" && u.letting_mode === "daily" && u.status === "available")
+                  .map((u) => ({ id: u.id, name: u.name }))}
               />
             </Counter>
           )}

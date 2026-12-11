@@ -8,7 +8,7 @@ import { listVouchers, type VoucherRow } from "@/lib/actions/voucher-actions";
 import { NewVoucherForm, VoucherStatusButton } from "./VoucherForms";
 import { listPlans, type PlanRow } from "@/lib/actions/membership-actions";
 import { listItems } from "@/lib/actions/reservation-detail-actions";
-import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
+import { unitTypeLabel, pricePeriodLabel, membershipPer } from "@/lib/coworking/taxonomy";
 import { NewPlanForm, PlanCard } from "../members/MemberForms";
 import { NewItemForm } from "./CatalogForm";
 import { listBundles, type BundleRow } from "@/lib/actions/bundle-actions";
@@ -370,7 +370,7 @@ function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
                     </div>
                     <div className="mt-1 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink whitespace-nowrap">
                       {rupiah(p.price)}
-                      <span className="text-sm font-semibold text-ink-3"> / {p.period === "yearly" ? "tahun" : "bulan"}</span>
+                      <span className="text-sm font-semibold text-ink-3"> / {membershipPer(p.period)}</span>
                     </div>
                     {canEdit && (
                       <div className="mt-0.5 text-xs text-ink-3" data-plan-margin>

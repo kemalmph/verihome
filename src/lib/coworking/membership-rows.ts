@@ -41,7 +41,7 @@ export async function planSnapshot(
       snapshot: {
         plan_id: null,
         price: priceOverride ?? 0,
-        period: periodWithoutPlan === "yearly" ? "yearly" : "monthly",
+        period: periodWithoutPlan === "yearly" || periodWithoutPlan === "daily" ? periodWithoutPlan : "monthly",
         day_passes_per_month: 0,
         meeting_room_hours_per_month: 0,
         hot_desk_included: false,

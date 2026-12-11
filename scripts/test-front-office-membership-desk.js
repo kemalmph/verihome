@@ -8,7 +8,9 @@
  * sells the plan. Dates are filled from today and follow the plan. A
  * superstaff (site.billing) marks it paid on a channel; front_office cannot
  * and is told finance will. With no open form the QR tab says where to make
- * one. Phone viewport: no horizontal overflow.
+ * one. Phone viewport: no horizontal overflow. Day Pass: a daily plan ends
+ * the day it starts, reaches the ledger at its full price per day, and its
+ * hot desk is booked from the desk at no charge — for one day and for three.
  *
  * Needs the local stack and a built app started with the local Supabase env:
  *   npx supabase start && npm run build && npm run start
@@ -59,6 +61,8 @@ function termEnd(s, period) {
   await db.query("insert into lettable_units(site_id, name, unit_type, letting_mode, capacity, price) values ($1,'Coworking Desk','hot_desk','daily',20,75000)", [site.id]);
   const monthly = await one("insert into membership_plans(site_id, name, price, period) values ($1,'Bulanan Desk',500000,'monthly') returning id", [site.id]);
   await db.query("insert into membership_plans(site_id, name, price, period) values ($1,'Tahunan Desk',5000000,'yearly')", [site.id]);
+  // Day Pass (20261221090000): per day, hot desk included.
+  const dayPass = await one("insert into membership_plans(site_id, name, price, period, hot_desk_included) values ($1,'Day Pass',50000,'daily',true) returning id", [site.id]);
   const token = `desk${RUN}${"x".repeat(24)}`.slice(0, 32);
   const form = await one("insert into site_member_forms(site_id, title, public_token, status) values ($1,'Daftar member',$2,'open') returning id", [site.id, token]);
   // An existing member.
@@ -92,6 +96,7 @@ function termEnd(s, period) {
     check(await desk(p).getAttribute("data-membership-desk") === "who", "desk opens on step 1 (member)");
     check(await p.locator('[data-desk-mode="existing"][aria-selected="true"]').count() === 1, "with members, 'Member terdaftar' is the first tab");
     await pick(p, "site_member_id", `Member Lama ${RUN}`);
+    await desk(p).locator('select[name="plan_id"]').selectOption(monthly.id);
     check(await desk(p).locator('input[name="starts_on"]').inputValue() === today, `start date filled with today (${today})`);
     check(await desk(p).locator('input[name="ends_on"]').inputValue() === termEnd(today, "monthly"), `end date one month on (${termEnd(today, "monthly")})`);
     await desk(p).locator('select[name="plan_id"]').selectOption({ label: /Tahunan Desk/ }).catch(async () => {
@@ -125,6 +130,7 @@ function termEnd(s, period) {
     await p.locator('[data-membership-desk="plan"]').waitFor({ timeout: 15000 });
     check((await desk(p).locator("h3").first().textContent()).includes(`Walk In ${RUN}`), "plan step names the new member");
     check(/Akun Cosystem baru dibuat/.test(await p.locator("[data-desk-member-note]").textContent()), "plan step says a new account was made");
+    await desk(p).locator('select[name="plan_id"]').selectOption(monthly.id);
     const wm = await one("select sm.id from site_members sm join users u on u.id=sm.user_id where sm.site_id=$1 and u.email=$2", [site.id, `walkin-${RUN}@test.invalid`]);
     check(!!wm, "the walk-in is now a site member");
     await desk(p).getByRole("button", { name: "Simpan membership" }).click();
@@ -179,6 +185,61 @@ function termEnd(s, period) {
     await q.locator("[data-desk-pay]").waitFor({ timeout: 15000 });
     check(await q.locator("[data-desk-mark-paid]").count() === 0, "front_office is not offered 'Tandai lunas'");
     check(/bagian keuangan/.test(await q.locator("[data-desk-pay]").textContent()), "front_office is told finance records the payment");
+
+    // ── 6. Day Pass, one day: full price, hot desk free ──────────────────
+    {
+      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.locator("[data-open-membership-desk]").click();
+      await pick(p, "site_member_id", `Member Lama ${RUN}`);
+      const opt = desk(p).locator('select[name="plan_id"] option', { hasText: "Day Pass" });
+      check(/Rp50\.000\/hari/.test(await opt.textContent()), `Day Pass is offered per day (${(await opt.textContent()).trim()})`);
+      await desk(p).locator('select[name="plan_id"]').selectOption(dayPass.id);
+      check(await desk(p).locator('input[name="ends_on"]').inputValue() === today, "Day Pass ends the day it starts");
+      await desk(p).getByRole("button", { name: "Simpan membership" }).click();
+      await p.locator("[data-desk-pay]").waitFor({ timeout: 15000 });
+      await p.locator("[data-desk-mark-paid]").click();
+      await p.locator('[data-desk-done="paid"]').waitFor({ timeout: 15000 });
+      const ms = await one("select id, price, period, day_passes_per_month, payment_status from memberships where site_member_id=$1 and plan_id=$2 order by created_at desc limit 1", [exMember.id, dayPass.id]);
+      check(ms?.period === "daily" && Number(ms.day_passes_per_month) === 1 && ms.payment_status === "paid", `Day Pass stored daily, 1 hot-desk day, paid (${ms?.period}, ${ms?.day_passes_per_month}, ${ms?.payment_status})`);
+      const per = (await db.query("select amount from membership_periods where membership_id=$1", [ms.id])).rows;
+      check(per.length === 1 && Number(per[0].amount) === 50000, `one period at the full Rp50.000 (${per.map((x) => x.amount)})`);
+      const led = await one("select coalesce(sum(amount),0) s from ledger_entries where membership_id=$1 and account='unearned_revenue' and direction='credit'", [ms.id]);
+      check(Number(led.s) === 50000, `ledger holds Rp50.000 as unearned revenue, not a thirtieth (${led.s})`);
+      check(await p.locator("[data-day-pass-desk]").count() === 1, "done: the desk offers the Day Pass hot desk");
+      if (OUT) await p.screenshot({ path: `${OUT}/desk-day-pass.png`, fullPage: false });
+      await p.locator("[data-day-pass-book]").click();
+      await p.locator("[data-day-pass-booked]").waitFor({ timeout: 15000 });
+      check(await p.locator("[data-day-pass-booked]").getAttribute("data-day-pass-booked") === "0", "hot desk booked at no charge");
+      const r = await one("select pass_units, total_price, membership_id from unit_reservations where membership_id=$1", [ms.id]);
+      check(r && Number(r.pass_units) === 1 && Number(r.total_price) === 0, `booking uses the pass's day (${r?.pass_units}, Rp${r?.total_price})`);
+      if (OUT) await p.screenshot({ path: `${OUT}/desk-day-pass-booked.png`, fullPage: false });
+    }
+
+    // ── 7. Day Pass, three days ──────────────────────────────────────────
+    {
+      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.locator("[data-open-membership-desk]").click();
+      await pick(p, "site_member_id", `Walk In ${RUN}`);
+      await desk(p).locator('select[name="plan_id"]').selectOption(dayPass.id);
+      const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 2);
+      const last = d.toISOString().slice(0, 10);
+      await desk(p).locator('input[name="ends_on"]').fill(last);
+      await desk(p).getByRole("button", { name: "Simpan membership" }).click();
+      await p.locator("[data-desk-pay]").waitFor({ timeout: 15000 });
+      await p.locator("[data-desk-mark-paid]").click();
+      await p.locator('[data-desk-done="paid"]').waitFor({ timeout: 15000 });
+      const ms = await one("select id, day_passes_per_month from memberships where site_member_id=$1 and plan_id=$2 order by created_at desc limit 1", [wm.id, dayPass.id]);
+      const per = (await db.query("select amount from membership_periods where membership_id=$1 order by period_no", [ms.id])).rows;
+      check(per.length === 3 && per.every((x) => Number(x.amount) === 50000), `three days: three periods of Rp50.000 (${per.map((x) => x.amount)})`);
+      check(Number(ms.day_passes_per_month) === 3, `three days: three hot-desk days (${ms.day_passes_per_month})`);
+      await p.locator("[data-day-pass-book]").click();
+      await p.locator("[data-day-pass-booked]").waitFor({ timeout: 15000 });
+      const r = await one("select pass_units, total_price from unit_reservations where membership_id=$1", [ms.id]);
+      check(r && Number(r.pass_units) === 3 && Number(r.total_price) === 0, `three-day desk booking is free (${r?.pass_units}, Rp${r?.total_price})`);
+      // A second desk the same days is beyond the pass: charged, not free.
+      const e = await db.query("update unit_reservations set pass_units = pass_units + 1 where membership_id=$1", [ms.id]).then(() => null, (x) => x.message);
+      check(/pass_exceeds_booking|pass_quota_exceeded/.test(e ?? ""), `the pass cannot cover more than its days (${e})`);
+    }
 
     // ── 5. no open form ──────────────────────────────────────────────────
     await db.query("update site_member_forms set status='closed' where id=$1", [form.id]);

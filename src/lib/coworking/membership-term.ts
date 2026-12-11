@@ -9,8 +9,10 @@
 
 const f = (d: Date) => d.toISOString().slice(0, 10);
 
-/** The last day of one period (`monthly` or `yearly`) starting on `starts_on`. */
+/** The last day of one period (`daily`, `monthly` or `yearly`) starting on `starts_on`. */
 export function termEnd(starts_on: string, period: string): string {
+  // A Day Pass covers the day it starts.
+  if (period === "daily") return starts_on;
   const start = new Date(`${starts_on}T00:00:00Z`);
   const months = period === "yearly" ? 12 : 1;
   const day = start.getUTCDate();
