@@ -83,6 +83,8 @@ menyusul setelah private desk tersedia.
   `test-folio` 42/0, `test-pricing` 34 cek lulus (berhenti di tempat lama).
 - Temuan "Coworking Bulanan memberi 0 hari" di sesi sebelumnya **selesai**
   dengan ini.
+- Owner: paket "Day Pass 10" diganti nama jadi **"Flex 10 days"** (produksi,
+  data saja; isi tetap Rp700.000, 10 hari per bulan keanggotaan).
 
 ### Sesi 11 Des 2026 (Mingguan dan Day Pass 10) — PR #96
 
