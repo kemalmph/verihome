@@ -273,7 +273,7 @@ export function LinkAccountForm({
     <form onSubmit={onSubmit} className="mt-3 bg-white border border-line rounded-2xl p-5 shadow-card max-w-2xl" data-link-account-form>
       <p className="text-sm text-ink-3 mb-4">
         Kontrak ini belum tertaut ke akun Cosystem. Setelah ditautkan, penyewanya bisa melihat kontrak dan tagihannya
-        dari akunnya; di site hunian ia otomatis jadi member.
+        dari akunnya, dan ia otomatis jadi member site ini (gratis).
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <TenantFields siteSlug={siteSlug} members={members} canCreateAccount={canCreateAccount} allowName={false} />

@@ -74,7 +74,7 @@ export function MembershipDesk({
   forms: SignupFormQr[];
   initialPending: PendingApplication[];
 }) {
-  // Closed until the desk presses "Jual membership" (owner's flow), so the
+  // Closed until the desk presses "Jual paket membership" (owner's flow), so the
   // other counters' forms are not crowded by a second set of fields.
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>({ at: "who" });
@@ -105,7 +105,7 @@ export function MembershipDesk({
   if (!open) {
     return (
       <button type="button" className={pill.primarySm} onClick={() => setOpen(true)} data-open-membership-desk>
-        Jual membership
+        Jual paket membership
       </button>
     );
   }
@@ -149,7 +149,7 @@ export function MembershipDesk({
             members.length === 0 ? (
               <p className="text-sm text-ink-3">Belum ada member aktif. Pakai &ldquo;Daftar di meja&rdquo; atau &ldquo;Scan QR&rdquo;.</p>
             ) : (
-              <NewMembershipForm siteId={siteId} members={members} plans={plans} label="Jual membership"
+              <NewMembershipForm siteId={siteId} members={members} plans={plans} label="Jual paket membership"
                 canManualDiscount={canManualDiscount} today={today} defaultOpen defaultStatus="active"
                 onCancel={close}
                 onCreated={(m) => {
@@ -296,7 +296,7 @@ function NextSteps({ onReset, onClose, deskDone = false }: {
           Lanjut: booking hot desk / ruangan
         </a>
       )}
-      <button type="button" className={smallBtn} onClick={onReset}>Jual membership lain</button>
+      <button type="button" className={smallBtn} onClick={onReset}>Jual paket membership lain</button>
       <button type="button" className={smallBtn} onClick={onClose}>Tutup</button>
     </div>
   );

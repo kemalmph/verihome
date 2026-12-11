@@ -21,8 +21,9 @@ import { buildInstalments, contractValue, type InstalmentScheme } from "@/lib/co
  * The tenant is one of three:
  *   member   an existing member of this site (their account);
  *   account  name + email: the account is found or created, as when adding a
- *            member (needs site.members too). At a residence site the
- *            resident trigger (20261217090000) then makes them a member;
+ *            member (needs site.members too). The resident trigger
+ *            (20261217090000, every site since 20261224090000) then makes
+ *            them a member;
  *   name     a typed name and contact, no account — linked later.
  *
  * Every function checks site access itself (§19.6); ids from the client are
@@ -288,7 +289,7 @@ export async function createSiteContract(siteId: string, fd: FormData) {
 /**
  * Attach an account to a contract that names its tenant only (the
  * register's). Only while it has none: changing who holds a contract is not
- * this. The resident trigger then enrolls them at a residence site.
+ * this. The resident trigger then enrolls them as a site member.
  */
 export async function linkContractAccount(reservationId: string, fd: FormData) {
   return siteGuard(async () => {
@@ -310,6 +311,7 @@ export async function linkContractAccount(reservationId: string, fd: FormData) {
     if (!done?.length) return { error: "Kontrak ini sudah tertaut ke akun." };
 
     revalidatePath(`/site/${access.siteId}/kontrak`);
+    revalidatePath(`/site/${access.siteId}/members`);
     return { success: true as const };
   });
 }

@@ -58,6 +58,35 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 11 Des 2026 (penyewa jadi member di semua site) — PR #96
+
+Lanjutan di PR yang sama (belum di-merge). Owner: "Kalau membership saja
+tidak bayar, jadi yang dia bayar adalah paketnya atau sewa ruangan. … yang
+sudah punya ruangan seperti sewa tapi belum jadi member bisa kita daftarkan
+dan tautkan ke paket sewa ruangan tadi." Istilah: **member** = pendaftaran
+gratis (`site_members`); **paket membership** = yang dibayar (`memberships`).
+
+- **Migration `20261224090000_tenants_become_members_everywhere.sql`** — lokal
+  dan **produksi** (versi `20261211060956`): `reservation_makes_member` tidak
+  lagi membatasi ke site hunian. Kontrak bulanan/lease ber-akun (pending atau
+  confirmed) di site apa pun → penyewa jadi member aktif, termasuk lewat
+  "Tautkan akun" di Kontrak. Booking per jam/hari (meeting room, hot desk
+  sehari) tetap tidak membuat member. Backfill produksi: 0 baris (dua kontrak
+  lease berjalan, RO6 dan RO10, belum punya akun — mereka jadi member begitu
+  staf menekan "Tautkan akun").
+- **Aplikasi**: tombol Front office "Jual membership" → **"Jual paket
+  membership"** (juga "… lain"); catatan form Tautkan akun kini "otomatis jadi
+  member site ini (gratis)"; `linkContractAccount` ikut me-revalidate halaman
+  Member.
+- **Tes**: cek SQL lokal (kontrak coworking tanpa akun → ditautkan → member
+  aktif "Otomatis dari kontrak …"; hourly tidak); `test-front-office-membership-desk`
+  53/0; `tsc` dan `next build` bersih.
+- Belum diputuskan owner: kontrak sewa ruangan **tidak** memberi hot desk
+  (hot desk hanya dari paket). Usulan **guest list** untuk tamu non-member
+  (pemesan meeting room) masih dibahas — lihat jawaban di chat sesi ini.
+- System Reference: §-bagian penyewa jadi member (fase 2 panel member) kini
+  berlaku untuk semua jenis site — disebut di chat, artifact tidak diubah.
+
 ### Sesi 11 Des 2026 (hot desk setiap hari) — PR #96
 
 Lanjutan di PR yang sama (belum di-merge). Owner: "Coworking Bulanan memang

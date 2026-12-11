@@ -562,7 +562,7 @@ export function NewMembershipForm({
   memberName?: string;
   /** Today in Jakarta (YYYY-MM-DD): the start date is filled with it and the end follows the plan. */
   today?: string;
-  /** Open at once, without the "Jual membership" button (front office). */
+  /** Open at once, without the "Jual paket membership" button (front office). */
   defaultOpen?: boolean;
   /** The status the form starts on: "active" at the desk, where the member is standing there. */
   defaultStatus?: "pending" | "active";

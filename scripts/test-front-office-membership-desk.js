@@ -99,7 +99,7 @@ function termEnd(s, period) {
     // ── 1. superstaff, existing member, paid on the spot ─────────────────
     const p = await ctxFor(ss, { viewport: { width: 1280, height: 900 } });
     await p.goto(`${BASE}/site/${slug}/front-office`);
-    check(await p.locator("[data-membership-desk]").count() === 0, "desk is closed until 'Jual membership' is pressed");
+    check(await p.locator("[data-membership-desk]").count() === 0, "desk is closed until 'Jual paket membership' is pressed");
     await p.locator("[data-open-membership-desk]").click();
     check(await desk(p).getAttribute("data-membership-desk") === "who", "desk opens on step 1 (member)");
     check(await p.locator('[data-desk-mode="existing"][aria-selected="true"]').count() === 1, "with members, 'Member terdaftar' is the first tab");
@@ -127,7 +127,7 @@ function termEnd(s, period) {
     if (OUT) await p.screenshot({ path: `${OUT}/desk-done.png`, fullPage: false });
 
     // ── 2. registered at the desk, pay later ─────────────────────────────
-    await p.getByRole("button", { name: "Jual membership lain" }).click();
+    await p.getByRole("button", { name: "Jual paket membership lain" }).click();
     await p.locator('[data-desk-mode="new"]').click();
     const f = p.locator("[data-add-member-form]");
     await f.locator('input[name="name"]').fill(`Walk In ${RUN}`);
@@ -149,7 +149,7 @@ function termEnd(s, period) {
     check(m2 && m2.status === "active" && m2.payment_status === "unpaid" && m2.plan_id === monthly.id, `desk signup: membership active, unpaid, monthly plan (${m2?.status}/${m2?.payment_status})`);
 
     // ── 3. scan QR, fill on a phone, accept at the desk ──────────────────
-    await p.getByRole("button", { name: "Jual membership lain" }).click();
+    await p.getByRole("button", { name: "Jual paket membership lain" }).click();
     await p.locator('[data-desk-mode="qr"]').click();
     check(await p.locator("[data-desk-qr] svg").count() === 1, "QR tab draws the code");
     check((await p.locator("[data-desk-qr]").textContent()).includes(`/daftar/${token}`), "QR tab shows the form's public link");
