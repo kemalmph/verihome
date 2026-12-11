@@ -252,6 +252,20 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
             </Counter>
           )}
 
+          {/* Guests (owner, 11 Dec 2026): people who are not members — added by
+              hand, or by themselves through the QR form. */}
+          <Counter icon="person_pin" title="Tamu" text="Orang yang bukan member, misalnya pemesan ruang rapat. Catat di daftar tamu, atau minta mereka mengisi sendiri lewat kode QR.">
+            <div className="flex flex-wrap gap-2" data-front-office-guests>
+              <Link href={`/site/${site.slug}/tamu?tambah=1`} className={pill.primarySm} data-front-office-add-guest>Tambah tamu</Link>
+              <Link href={`/site/${site.slug}/tamu#qr`} className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-canvas" data-front-office-guest-qr>
+                Kode QR tamu
+              </Link>
+              <Link href={`/site/${site.slug}/tamu`} className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-canvas">
+                Daftar tamu
+              </Link>
+            </div>
+          </Counter>
+
           {canBook && (
             <Counter icon="contract" title="Kontrak sewa" text="Kamar, ruang kantor, atau meja tetap per bulan — dengan termin pembayaran.">
               <div className="flex flex-wrap gap-2" data-front-office-contract>

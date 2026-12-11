@@ -14,10 +14,13 @@ import { GUEST_LIMITS, readGuestFields } from "@/lib/coworking/guests";
  * them (resolveBookingGuest); listed, edited and turned into members here.
  *
  * Seeing the list: site.members.view or site.reservations (the desk that
- * books them). Editing: the same. Making a guest a member: site.members.
+ * books them). Adding, editing and the QR form: site.reservations or
+ * site.members — the front desk, not back office or finance, who only read.
+ * Making a guest a member: site.members.
  */
 
 const SEE = ["site.members.view", "site.reservations"] as const;
+const EDIT = ["site.reservations", "site.members"] as const;
 
 export interface SiteGuest {
   id: string;
@@ -31,6 +34,8 @@ export interface SiteGuest {
   social_media: string | null;
   notes: string | null;
   site_member_id: string | null;
+  /** desk: staff or a booking; form: the guest filled the QR form. */
+  source: "desk" | "form";
   created_at: string;
   /** Bookings not cancelled or expired. */
   visits: number;
@@ -45,9 +50,9 @@ const COUNTED = new Set(["pending", "confirmed", "completed"]);
 export async function listSiteGuests(siteId: string): Promise<SiteGuest[]> {
   await requireSiteAccess(siteId, SEE);
   const { data } = await createAdminClient().from("site_guests")
-    .select("id, full_name, nickname, company, profession, phone, email, social_media, notes, site_member_id, created_at, unit_reservations(starts_at, total_price, status)")
+    .select("id, full_name, nickname, company, profession, phone, email, social_media, notes, site_member_id, source, created_at, unit_reservations(starts_at, total_price, status)")
     .eq("site_id", siteId)
-    .order("full_name");
+    .order("created_at", { ascending: false });
   type R = Omit<SiteGuest, "visits" | "spent" | "last_visit"> & {
     unit_reservations: { starts_at: string; total_price: number | null; status: string }[] | null;
   };
@@ -76,9 +81,28 @@ export async function guestOptions(siteId: string): Promise<{ id: string; label:
   }));
 }
 
+/** Add a guest by hand at the desk (owner, 11 Dec 2026). */
+export async function createGuest(siteId: string, fd: FormData) {
+  return siteGuard(async () => {
+    const access = await requireSiteAccess(siteId, EDIT);
+    const f = readGuestFields(fd);
+    if ("error" in f) return { error: f.error };
+    const notes = String(fd.get("notes") ?? "").trim().slice(0, GUEST_LIMITS.notes) || null;
+    const { data, error } = await createAdminClient().from("site_guests")
+      .insert({ site_id: siteId, ...f, notes, created_by: access.actor.userId, source: "desk" })
+      .select("id").single();
+    if (error) {
+      if (error.code === "23505") return { error: `Email ${f.email} sudah ada di daftar tamu. Cari lalu ubah datanya.` };
+      return { error: error.message };
+    }
+    revalidatePath(`/site/${siteId}/tamu`);
+    return { success: true as const, id: data.id as string };
+  });
+}
+
 export async function updateGuest(siteId: string, guestId: string, fd: FormData) {
   return siteGuard(async () => {
-    await requireSiteAccess(siteId, SEE);
+    await requireSiteAccess(siteId, EDIT);
     if (!looksLikeUuid(guestId)) return { error: "Tamu tidak ditemukan." };
     const f = readGuestFields(fd);
     if ("error" in f) return { error: f.error };

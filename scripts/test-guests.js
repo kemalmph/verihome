@@ -180,6 +180,101 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       const tm = await one("select status, notes from site_members where site_id=$1 and user_id=$2", [site.id, tu.user.id]);
       check(tm && tm.status === "active" && /Otomatis dari kontrak/.test(tm.notes), "coworking contract linked to an account: tenant is now a member");
     }
+
+    // ── 9. Front office → Tambah tamu (20261227090000) ──────────────────────
+    await p.goto(`${BASE}/site/${slug}/front-office`);
+    check(await p.locator("[data-front-office-guests]").count() === 1, "Front office has a Tamu counter");
+    await p.locator("[data-front-office-add-guest]").click();
+    await p.waitForURL(/\/tamu\?tambah=1/, { timeout: 15000 });
+    const addForm = p.locator("[data-add-guest-form]");
+    check(await addForm.count() === 1, "Tambah tamu opens the add form straight away");
+    const desk = `desk-${RUN}@tamu.test`;
+    await addForm.locator('input[name="full_name"]').fill("Budi Santoso");
+    await addForm.locator('input[name="email"]').fill(desk);
+    await addForm.locator('input[name="company"]').fill("CV Budi");
+    await addForm.getByRole("button", { name: "Simpan tamu" }).click();
+    await p.locator("[data-add-guest-done]").waitFor({ timeout: 15000 });
+    const gb = await one("select full_name, company, source from site_guests where site_id=$1 and email=$2", [site.id, desk]);
+    check(gb && gb.full_name === "Budi Santoso" && gb.company === "CV Budi" && gb.source === "desk", "guest added from the Guests page (source desk)");
+    await p.locator("[data-add-guest]").click();
+    await addForm.locator('input[name="full_name"]').fill("Budi Lagi");
+    await addForm.locator('input[name="email"]').fill(desk.toUpperCase());
+    await addForm.getByRole("button", { name: "Simpan tamu" }).click();
+    await p.getByText(/sudah ada di daftar tamu/).waitFor({ timeout: 10000 });
+    check((await one("select count(*)::int n from site_guests where site_id=$1 and email=$2", [site.id, desk])).n === 1, "same email again is refused with a message");
+
+    // ── 10. back office: read only ──────────────────────────────────────────
+    const bo = await staff("bo");
+    await db.query("insert into site_staff(site_id, user_id, role) values ($1,$2,'back_office')", [site.id, bo.id]);
+    const b = await pageFor(bo);
+    await b.goto(`${BASE}/site/${slug}/tamu`);
+    check(await b.locator("[data-guest-list]").count() === 1, "back office sees the guest list");
+    check(await b.locator("[data-add-guest]").count() === 0 && await b.locator("[data-guest-edit-toggle]").count() === 0 && await b.locator("[data-guest-form-create]").count() === 0,
+      "…but no add, edit or create-form buttons");
+
+    // ── 11. the QR form ────────────────────────────────────────────────────
+    await p.goto("about:blank");
+    await p.goto(`${BASE}/site/${slug}/tamu#qr`);
+    await p.locator("[data-guest-form-create]").click();
+    await p.locator("[data-guest-qr] svg").waitFor({ timeout: 15000 });
+    const sf = await one("select guest_form_token t, guest_form_open o from sites where id=$1", [site.id]);
+    check(sf.t && sf.t.length >= 20 && sf.o === true, "Buat formulir creates a token and opens the form");
+    const formUrl = (await p.locator("[data-guest-form-url]").textContent()).trim();
+    check(formUrl.endsWith(`/daftar-tamu/${sf.t}`), `QR panel shows the public link (${formUrl})`);
+    if (OUT) await p.screenshot({ path: `${OUT}/guest-qr-panel.png`, fullPage: true });
+
+    const anon = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const fill = async (name, mail, extra = {}) => {
+      await anon.goto("about:blank");
+      await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
+      await anon.fill('[data-guest-form] input[name="full_name"]', name);
+      await anon.fill('[data-guest-form] input[name="email"]', mail);
+      for (const [k, v] of Object.entries(extra)) {
+        if (k === "website") await anon.locator('input[name="website"]').evaluate((el, v) => { el.value = v; }, v);
+        else await anon.fill(`[data-guest-form] input[name="${k}"]`, v);
+      }
+      await anon.getByRole("button", { name: "Kirim" }).click();
+    };
+    const self = `self-${RUN}@tamu.test`;
+    await fill("Sari Dewi", self, { phone: "0811111111", profession: "Desainer" });
+    await anon.locator("[data-guest-form-sent]").waitFor({ timeout: 15000 });
+    if (OUT) await anon.screenshot({ path: `${OUT}/guest-self-form.png`, fullPage: true });
+    const gs = await one("select full_name, phone, profession, source from site_guests where site_id=$1 and email=$2", [site.id, self]);
+    check(gs && gs.full_name === "Sari Dewi" && gs.phone === "0811111111" && gs.profession === "Desainer" && gs.source === "form", "a guest fills the form without logging in (source form)");
+
+    await fill("Budi Ganti Nama", desk, { phone: "0822222222", company: "PT Lain" });
+    await anon.locator("[data-guest-form-sent]").waitFor({ timeout: 15000 });
+    const gb2 = await one("select full_name, company, phone, source from site_guests where site_id=$1 and email=$2", [site.id, desk]);
+    check(gb2.full_name === "Budi Santoso" && gb2.company === "CV Budi" && gb2.phone === "0822222222" && gb2.source === "desk", "existing email: blanks filled, nothing overwritten");
+
+    await fill("Bot", `bot-${RUN}@tamu.test`, { website: "http://spam" });
+    await anon.locator("[data-guest-form-sent]").waitFor({ timeout: 15000 });
+    check(!(await one("select 1 x from site_guests where site_id=$1 and email=$2", [site.id, `bot-${RUN}@tamu.test`])), "honeypot: looks sent, nothing saved");
+
+    // the desk's booking form picks the new guest up with Muat ulang
+    await p.goto("about:blank");
+    await p.goto(`${BASE}/site/${slug}/front-office#booking`);
+    await p.getByRole("button", { name: "Booking baru" }).click();
+    await p.selectOption('select[name="unit_id"]', room.id);
+    await p.locator("[data-reload-guests]").click();
+    await p.waitForTimeout(1500);
+    await p.locator('input[type="hidden"][name="guest_id"] + input[role="combobox"]').fill("Sari");
+    check(await p.getByRole("option", { name: /Sari Dewi/ }).count() > 0, "Muat ulang daftar tamu brings the QR guest into the picker");
+
+    await p.goto(`${BASE}/site/${slug}/tamu`);
+    check(await p.locator(`[data-guest="${self}"] [data-guest-source-form]`).count() === 1, "the list marks guests who filled in the form themselves");
+
+    const poster = await p.goto(`${BASE}/site/${slug}/tamu/qr`);
+    check(poster.status() === 200 && await p.getByText("Isi data tamu").count() > 0, "the A4 QR poster renders");
+    if (OUT) await p.screenshot({ path: `${OUT}/guest-qr-poster.png`, fullPage: true });
+
+    await p.goto(`${BASE}/site/${slug}/tamu#qr`);
+    await p.locator("[data-guest-form-close]").click();
+    await p.locator("[data-guest-form-open]").waitFor({ timeout: 15000 });
+    await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
+    check(await anon.locator("[data-guest-form-closed]").count() === 1 && await anon.locator("[data-guest-form]").count() === 0, "a closed form shows a notice, not the form");
+    const bad = await anon.goto(`${BASE}/daftar-tamu/bukan-token-yang-benar-xxxxx`);
+    check(bad.status() === 404, `an unknown token is 404 (${bad.status()})`);
   } catch (e) {
     check(false, `crashed: ${e.message}`);
   } finally {

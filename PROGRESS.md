@@ -58,6 +58,54 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 11 Des 2026 (tambah tamu, edit tamu, formulir tamu lewat QR) — PR #98
+
+Owner: "Buat tautan tambah tamu dari front office, buat tombol tambah dan
+edit tamu di halaman guest, buat juga supaya tamu bisa mengisi lewat form
+yang discan lewat QR."
+
+- Migration `20261227090000_site_guest_form.sql` — di produksi sebagai versi
+  `20261211081115`:
+  - `sites.guest_form_token` (unik, 20–64 karakter URL-safe, null sampai
+    dibuat);
+  - `sites.guest_form_open` (default false);
+  - `site_guests.source` (`desk`/`form`), plus indeks parsial untuk
+    rate limit.
+
+  `sites` dan `site_guests` RLS aktif tanpa policy, jadi token hanya
+  terbaca lewat service role.
+- **Halaman Guests (`/site/<slug>/tamu`):**
+  - tombol "Tambah tamu" (`createGuest`); email yang sudah ada ditolak
+    dengan pesan;
+  - `?tambah=1` membuka formnya langsung;
+  - panel "Formulir tamu lewat QR" (`#qr`): buat, salin, cetak poster,
+    tutup/buka, dan ganti tautan;
+  - tanda "Diisi sendiri lewat QR" pada tamu yang mengisi sendiri.
+- **Hak:** tambah, ubah, dan kelola formulir butuh `site.reservations` atau
+  `site.members`. Back office dan finance kini hanya bisa melihat;
+  `updateGuest` sebelumnya cukup dengan `.view`.
+- **Formulir publik `/daftar-tamu/<token>`:**
+  - tanpa login, noindex, dengan branding site lewat
+    `/api/daftar-tamu/<token>/brand`;
+  - wajib nama lengkap dan email;
+  - email yang sudah ada hanya melengkapi field yang kosong, dan jawabannya
+    sama di kedua kasus;
+  - honeypot `website`;
+  - batas 60 tamu baru lewat formulir per site per jam;
+  - token tak dikenal → 404; formulir yang ditutup menampilkan pemberitahuan.
+- **Poster A4 `/site/<slug>/tamu/qr`:** dibuat dari poster formulir member,
+  dengan unduhan PNG.
+- **Front office:** counter baru "Tamu" dengan tautan Tambah tamu, Kode QR
+  tamu, dan Daftar tamu.
+- **Form booking:** tautan ke QR dan tombol "Muat ulang daftar tamu", supaya
+  tamu yang baru mengisi lewat QR langsung bisa dipilih.
+- **Tes:**
+  - `scripts/test-guests.js` 38/38, termasuk bagian 9–11 yang baru;
+  - `test-front-office-membership-desk` 53/53;
+  - `test-bundles` 53/53.
+- **System Reference belum diubah.** Bagian yang terdampak: §2 (`sites`,
+  `site_guests.source`) dan §21 (*Guest list*, Front office).
+
 ### Sesi 11 Des 2026 (System Reference v65) — PR #97
 
 Owner: "Update reference", setelah PR #96 di-merge ("Merge"; merge commit
