@@ -104,6 +104,13 @@ jalur C daftar + membership + kontrak sewa. Sesi ini mengerjakan jalur B.
   `test-bundles` 53/0, `test-walk-in-sales` 29/0; `test-pricing` berhenti di
   bagian Payment Methods karena dialog diterima dua kali (`p.once("dialog")`
   di atas handler `p.on` dari `open`) — cacat lama di tes, bukan dari PR ini.
+  Tiga tes lama lain gagal di bagian yang tidak disentuh PR ini, semuanya
+  tes yang basi: `test-front-office-booking` (semua cek Front office lulus;
+  macet di checkbox "Lounge bersama" halaman Facilities sejak Facility
+  Types), `test-members-ui` (tombol "Tambah paket" kini di dalam tab Prices),
+  `test-member-forms-and-statements` (butuh `TELEGRAM_BOT_TOKEN`; cek poster
+  QR — yang memakai `publicOrigin` baru — lulus). Perlu diperbaiki di PR
+  terpisah.
 - **Yang masih kurang di sistem** (dilaporkan ke owner, belum dikerjakan):
   1. Day Pass: periode membership hanya bulanan/tahunan; membership 1 hari
      yang dijual sebagai paket bulanan tercatat 1/30 harganya
