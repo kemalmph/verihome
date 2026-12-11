@@ -8,7 +8,7 @@ import { listMemberships, listPlans } from "@/lib/actions/membership-actions";
 import { listSiteMembers } from "@/lib/actions/site-member-actions";
 import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { NewBookingForm } from "../calendar/BookingForm";
-import { NewMembershipForm } from "../members/MemberForms";
+import { MembershipDesk, type SignupFormQr } from "./MembershipDesk";
 import { pill } from "@/components/brand/styles";
 import { listItems } from "@/lib/actions/reservation-detail-actions";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
@@ -17,7 +17,10 @@ import { listBundles } from "@/lib/actions/bundle-actions";
 import { toBookingBundle } from "@/lib/coworking/bundle-cost";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { PendingApplicationsNotice } from "@/components/site/PendingApplicationsNotice";
-import { countPendingApplications } from "@/lib/actions/member-form-actions";
+import { countPendingApplications, listMemberForms, listPendingApplications } from "@/lib/actions/member-form-actions";
+import { getSitePaymentChannels } from "@/lib/actions/payment-channel-actions";
+import { publicOrigin } from "@/lib/server/public-origin";
+import QRCode from "qrcode";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
@@ -63,6 +66,25 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
     can("site.members.view") ? countPendingApplications(id) : Promise.resolve(0),
   ]);
   const bundles = canBook ? await listBundles(id, { activeOnly: true }) : [];
+
+  // The membership desk (owner, 11 Dec 2026): a walk-in without an account
+  // registers at the desk or scans the site's signup form; finance can take
+  // the payment on the spot.
+  const canViewApps = can("site.members.view");
+  const [openForms, pendingList, channels] = canSellMembership
+    ? await Promise.all([
+        canViewApps ? listMemberForms(id) : Promise.resolve([]),
+        canViewApps ? listPendingApplications(id) : Promise.resolve([]),
+        can("site.billing") ? getSitePaymentChannels(id) : Promise.resolve([]),
+      ])
+    : [[], [], []];
+  const origin = await publicOrigin();
+  const signupQrs: SignupFormQr[] = await Promise.all(
+    openForms.filter((f) => f.status === "open").map(async (f) => {
+      const url = `${origin}/daftar/${f.public_token}`;
+      return { id: f.id, title: f.title, url, svg: await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 0 }) };
+    }),
+  );
   const bookingBundles = bundles.filter((b) => b.units.length > 0).map(toBookingBundle);
   // Today's walk-in sales (Jakarta day), newest first.
   const jktDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(iso));
@@ -186,19 +208,25 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
         {/* ── the counter: transactions ───────────────────────────────── */}
         <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Transaksi</h2>
         <p className="text-sm text-ink-3 mb-4">
-          Penjualan dicatat di sini dan tersimpan belum lunas; pembayarannya dicatat bagian keuangan.
+          Penjualan dicatat di sini dan tersimpan belum lunas; pembayarannya dicatat bagian keuangan. Membership dari meja bisa langsung ditandai lunas oleh staf yang berizin keuangan.
         </p>
         <div className="space-y-4">
           {canSellMembership && (
-            <Counter icon="card_membership" title="Membership" text="Jual paket membership ke member yang sudah terdaftar.">
-              {activeMembers.length === 0 ? (
-                <p className="text-sm text-ink-3">
-                  Belum ada member aktif.{" "}
-                  <Link href={`/site/${site.slug}/members?tambah=1`} className="text-brand-ink hover:underline">Tambah member</Link> dulu.
-                </p>
-              ) : (
-                <NewMembershipForm siteId={site.id} members={activeMembers} plans={plans} label="Jual membership" canManualDiscount={can("site.billing")} />
-              )}
+            <Counter id="membership" icon="card_membership" title="Membership"
+              text="Jual paket membership — ke member terdaftar, atau ke calon member yang didaftarkan di meja atau lewat scan QR.">
+              <MembershipDesk
+                siteId={site.id}
+                siteSlug={site.slug}
+                today={today.ymd}
+                members={activeMembers}
+                plans={plans}
+                canManualDiscount={can("site.billing")}
+                canBilling={can("site.billing")}
+                canViewApplications={canViewApps}
+                channels={channels}
+                forms={signupQrs}
+                initialPending={pendingList}
+              />
             </Counter>
           )}
 

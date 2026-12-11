@@ -165,20 +165,5 @@ export function validPeriod(starts_on: string | null, ends_on: string | null): s
   return null;
 }
 
-/** The day after `ymd`, and the last day of a term of one period starting then. */
-export function nextTerm(prevEnd: string, period: string): { starts_on: string; ends_on: string } {
-  const start = new Date(`${prevEnd}T00:00:00Z`);
-  start.setUTCDate(start.getUTCDate() + 1);
-  // Anchor to the start, like membership_periods: 31 Jan + 1 month → 28 Feb,
-  // so the term ends the day before the same date a period later.
-  const end = new Date(start);
-  const months = period === "yearly" ? 12 : 1;
-  const day = start.getUTCDate();
-  end.setUTCDate(1);
-  end.setUTCMonth(end.getUTCMonth() + months);
-  const lastOfMonth = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
-  end.setUTCDate(Math.min(day, lastOfMonth));
-  end.setUTCDate(end.getUTCDate() - 1);
-  const f = (d: Date) => d.toISOString().slice(0, 10);
-  return { starts_on: f(start), ends_on: f(end) };
-}
+/** Moved to membership-term.ts so the sale form can use it in the browser. */
+export { nextTerm } from "@/lib/coworking/membership-term";

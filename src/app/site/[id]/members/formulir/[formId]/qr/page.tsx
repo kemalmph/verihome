@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { headers } from "next/headers";
+import { publicOrigin } from "@/lib/server/public-origin";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { requireSitePage } from "@/lib/auth/site-access";
@@ -60,10 +60,7 @@ export default async function SignupFormQrPage({ params }: {
   if (!form || !site) notFound();
 
   // The printed code must point at the public address, never localhost.
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  const origin = (process.env.NEXT_PUBLIC_SITE_URL || (host ? `${proto}://${host}` : "")).replace(/\/$/, "");
+  const origin = await publicOrigin();
   const url = `${origin}/daftar/${form.public_token}`;
 
   // Level M survives a scuffed or partly covered print; margin is the sheet's.
