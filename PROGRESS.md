@@ -58,6 +58,25 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 11 Des 2026 (Jabatan / Skill) — PR #96
+
+Lanjutan di PR yang sama (belum di-merge). Owner: field "profesi" di data
+member jadi **"Jabatan / Skill"**, dan field ini juga ada di data tamu.
+
+- Label saja untuk member — kolomnya tetap `users.profession`: form tambah
+  dan ubah member, formulir pendaftaran publik (`SignupForm`), daftar
+  pendaftar dan teks "Selalu ada di formulir" (`SignupForms`), profil
+  /account (`profile.profession`: "Jabatan / Skill" / "Job title / Skill").
+- **Migration `20261226090000_site_guests_profession.sql`** — lokal dan
+  **produksi** (versi `20261211070108`): `site_guests.profession` (opsional,
+  ≤ 200). Form tamu (booking dan halaman Guests) punya field "Jabatan /
+  Skill"; daftar tamu menampilkannya bersama perusahaan dan bisa dicari;
+  "Jadikan member" menyalinnya ke profil akun bila masih kosong.
+- **Tes**: `test-guests` 22/0 (field baru di form, daftar, dan akun hasil
+  Jadikan member); `tsc` dan `next build` bersih. `test-account-profile`
+  gagal di dua cek lama yang tak terkait (redirect login dan ganti password,
+  berubah sejak panel login PR #86).
+
 ### Sesi 11 Des 2026 (daftar tamu) — PR #96
 
 Lanjutan di PR yang sama (belum di-merge). Owner: tamu yang bukan member

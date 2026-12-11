@@ -85,12 +85,13 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       await p.fill('input[name="guest_email"]', email.toUpperCase());
       await p.fill('input[name="guest_nickname"]', "Rin");
       await p.fill('input[name="guest_company"]', "PT Rapat Jaya");
+      await p.fill('input[name="guest_profession"]', "Marketing manager");
       await p.fill('input[name="guest_social_media"]', "@rina.k");
       if (OUT) await p.screenshot({ path: `${OUT}/guest-booking-form.png`, fullPage: true });
     });
     await p.waitForURL(/\/site\/booking\//, { timeout: 15000 });
     const g = await one("select * from site_guests where site_id=$1", [site.id]);
-    check(g && g.full_name === "Rina Kartika" && g.email === email && g.nickname === "Rin" && g.company === "PT Rapat Jaya" && g.social_media === "@rina.k" && g.phone === null,
+    check(g && g.full_name === "Rina Kartika" && g.email === email && g.nickname === "Rin" && g.company === "PT Rapat Jaya" && g.profession === "Marketing manager" && g.social_media === "@rina.k" && g.phone === null,
       `guest added with the fields typed, email lower-cased (${g && g.email})`);
     const r1 = await one("select * from unit_reservations where unit_id=$1 order by created_at desc limit 1", [room.id]);
     check(r1.guest_id === g.id && r1.tenant_name === "Rina Kartika · PT Rapat Jaya" && r1.tenant_contact === email && r1.user_id === null,
@@ -135,6 +136,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const row = p.locator(`[data-guest="${email}"]`);
     check(await row.count() === 1, "guest listed");
     const txt = await row.textContent();
+    check(/Marketing manager, PT Rapat Jaya/.test(txt), "Jabatan / Skill shown with the company");
     check(/3\s*kunjungan/.test(txt) && /Rp400\.000/.test(txt), `visits and spend shown (${txt.replace(/\s+/g, " ").slice(0, 160)})`);
     if (OUT) await p.screenshot({ path: `${OUT}/guest-list.png`, fullPage: true });
 
@@ -155,10 +157,10 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.goto(`${BASE}/site/${slug}/tamu`);
     await p.locator(`[data-guest="${email}"] [data-guest-convert]`).click();
     await p.locator(`[data-guest="${email}"] [data-guest-member]`).waitFor({ timeout: 15000 });
-    const u = await one("select id, name, nickname, social_media, phone_whatsapp from users where lower(email)=$1", [email]);
+    const u = await one("select id, name, nickname, social_media, profession, phone_whatsapp from users where lower(email)=$1", [email]);
     const sm = u && await one("select id, status, company_name from site_members where site_id=$1 and user_id=$2", [site.id, u.id]);
     check(sm && sm.status === "active" && sm.company_name === "PT Rapat Jaya", "guest became an active member (company kept)");
-    check(u && u.nickname === "Rina" && u.social_media === "@rina.k", "nickname and social media on the new account");
+    check(u && u.nickname === "Rina" && u.social_media === "@rina.k" && u.profession === "Marketing manager", "nickname, social media and Jabatan / Skill on the new account");
     const g4 = await one("select site_member_id from site_guests where id=$1", [g.id]);
     check(g4.site_member_id === sm.id, "guest row points at the member");
     const owned = await one("select count(*) filter (where user_id=$2)::int mine, count(*)::int total from unit_reservations where guest_id=$1", [g.id, u.id]);

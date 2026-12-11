@@ -23,7 +23,7 @@ export function GuestTable({
     const k = q.trim().toLowerCase();
     if (!k) return guests;
     return guests.filter((g) =>
-      [g.full_name, g.nickname, g.company, g.email, g.phone, g.social_media]
+      [g.full_name, g.nickname, g.company, g.profession, g.email, g.phone, g.social_media]
         .some((v) => (v ?? "").toLowerCase().includes(k)));
   }, [q, guests]);
 
@@ -39,7 +39,7 @@ export function GuestTable({
   return (
     <section className="bg-white border border-line rounded-2xl shadow-card overflow-hidden">
       <div className="px-5 py-3 border-b border-line">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama, perusahaan, email, telepon…"
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama, perusahaan, jabatan, email, telepon…"
           className={`${flow.field} h-10 max-w-md`} aria-label="Cari tamu" />
       </div>
       <ul className="divide-y divide-line" data-guest-list>
@@ -96,7 +96,7 @@ function GuestRow({ siteId, siteSlug, g, canConvert }: { siteId: string; siteSlu
             )}
           </div>
           <div className="text-sm text-ink-2 break-words">
-            {[g.company, g.email, g.phone, g.social_media].filter(Boolean).join(" · ")}
+            {[g.profession && g.company ? `${g.profession}, ${g.company}` : (g.profession ?? g.company), g.email, g.phone, g.social_media].filter(Boolean).join(" · ")}
           </div>
           {g.notes && <div className="text-xs text-ink-3 mt-1">{g.notes}</div>}
         </div>

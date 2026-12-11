@@ -24,6 +24,8 @@ export interface SiteGuest {
   full_name: string;
   nickname: string | null;
   company: string | null;
+  /** Jabatan / Skill. */
+  profession: string | null;
   phone: string | null;
   email: string;
   social_media: string | null;
@@ -43,7 +45,7 @@ const COUNTED = new Set(["pending", "confirmed", "completed"]);
 export async function listSiteGuests(siteId: string): Promise<SiteGuest[]> {
   await requireSiteAccess(siteId, SEE);
   const { data } = await createAdminClient().from("site_guests")
-    .select("id, full_name, nickname, company, phone, email, social_media, notes, site_member_id, created_at, unit_reservations(starts_at, total_price, status)")
+    .select("id, full_name, nickname, company, profession, phone, email, social_media, notes, site_member_id, created_at, unit_reservations(starts_at, total_price, status)")
     .eq("site_id", siteId)
     .order("full_name");
   type R = Omit<SiteGuest, "visits" | "spent" | "last_visit"> & {
@@ -97,7 +99,7 @@ export async function updateGuest(siteId: string, guestId: string, fd: FormData)
  * A guest registers: the account behind their email is found or created
  * (as when adding a member), they become an active member of this site, and
  * their bookings without an account get it — so their history is theirs.
- * Nickname and social media fill the account's blanks while staff may still
+ * Nickname, social media and job title / skill fill the account's blanks while staff may still
  * edit it. An existing member of the site is simply linked.
  */
 export async function convertGuestToMember(siteId: string, guestId: string) {
@@ -106,7 +108,7 @@ export async function convertGuestToMember(siteId: string, guestId: string) {
     if (!looksLikeUuid(guestId)) return { error: "Tamu tidak ditemukan." };
     const admin = createAdminClient();
     const { data: g } = await admin.from("site_guests")
-      .select("id, full_name, email, phone, nickname, company, social_media, site_member_id")
+      .select("id, full_name, email, phone, nickname, company, profession, social_media, site_member_id")
       .eq("id", guestId).eq("site_id", siteId).maybeSingle();
     if (!g) return { error: "Tamu tidak ditemukan." };
     if (g.site_member_id) return { error: "Tamu ini sudah menjadi member." };
@@ -144,11 +146,12 @@ export async function convertGuestToMember(siteId: string, guestId: string) {
     const fill: Record<string, string> = {};
     if (g.nickname) fill.nickname = g.nickname as string;
     if (g.social_media) fill.social_media = g.social_media as string;
+    if (g.profession) fill.profession = g.profession as string;
     if (Object.keys(fill).length) {
       const lock = await profileLock(admin, who.userId);
       if (lock) notes.push(LOCK_NOTE[lock]);
       else {
-        const { data: u } = await admin.from("users").select("nickname, social_media").eq("id", who.userId).maybeSingle();
+        const { data: u } = await admin.from("users").select("nickname, social_media, profession").eq("id", who.userId).maybeSingle();
         for (const k of Object.keys(fill)) if ((u as Record<string, unknown> | null)?.[k]) delete fill[k];
         if (Object.keys(fill).length) await admin.from("users").update(fill).eq("id", who.userId);
       }

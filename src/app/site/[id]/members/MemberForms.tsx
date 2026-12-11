@@ -334,8 +334,8 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false, onCreated
             <option value="female">Perempuan</option>
           </select>
         </Field>
-        <Field label="Profesi">
-          <input name="profession" className={inputCls} placeholder="Desainer, developer, konsultan…" />
+        <Field label="Jabatan / Skill">
+          <input name="profession" className={inputCls} placeholder="Desainer, developer, marketing manager…" />
         </Field>
         <Field label="Catatan" className="sm:col-span-2">
           <textarea name="notes" rows={2} className={areaCls} />
@@ -477,7 +477,7 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
           <option value="female">Perempuan</option>
         </select>
       </Field>
-      <Field label="Profesi">
+      <Field label="Jabatan / Skill">
         <input name="profession" defaultValue={member.profession ?? ""} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Tahun lahir">

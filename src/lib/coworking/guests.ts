@@ -19,6 +19,7 @@ export interface GuestFields {
   email: string;
   nickname: string | null;
   company: string | null;
+  profession: string | null;
   phone: string | null;
   social_media: string | null;
 }
@@ -49,12 +50,13 @@ export function readGuestFields(fd: FormData, prefix = ""): GuestFields | { erro
     email,
     nickname: clean(get("nickname"), GUEST_LIMITS.nickname),
     company: clean(get("company"), GUEST_LIMITS.company),
+    profession: clean(get("profession"), GUEST_LIMITS.profession),
     phone: clean(get("phone"), GUEST_LIMITS.phone),
     social_media: clean(get("social_media"), GUEST_LIMITS.social_media),
   };
 }
 
-const GUEST_COLUMNS = "id, full_name, email, nickname, company, phone, social_media, site_member_id";
+const GUEST_COLUMNS = "id, full_name, email, nickname, company, profession, phone, social_media, site_member_id";
 
 /**
  * The guest a front-office booking is for: one picked from the list
@@ -82,7 +84,7 @@ export async function resolveBookingGuest(
   if (existing) {
     const g = existing as GuestRow;
     const fill: Partial<GuestFields> = {};
-    for (const k of ["nickname", "company", "phone", "social_media"] as const) {
+    for (const k of ["nickname", "company", "profession", "phone", "social_media"] as const) {
       if (!g[k] && f[k]) fill[k] = f[k];
     }
     if (Object.keys(fill).length) {
