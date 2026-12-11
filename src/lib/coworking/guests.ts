@@ -95,7 +95,7 @@ export async function resolveBookingGuest(
   }
 
   const { data: made, error } = await admin.from("site_guests")
-    .insert({ site_id: siteId, ...f, created_by: actorId })
+    .insert({ site_id: siteId, ...f, created_by: actorId, source: "desk" })
     .select(GUEST_COLUMNS).single();
   if (error) {
     // Two desks typing the same new guest at once: the other one won.
@@ -114,3 +114,26 @@ export const guestTenant = (g: GuestRow) => ({
   tenant_name: g.company ? `${g.full_name} · ${g.company}` : g.full_name,
   tenant_contact: g.phone ? `${g.phone} · ${g.email}` : g.email,
 });
+
+/**
+ * A guest the public form sent (20261227090000): a new email is added with
+ * source 'form'; an email already on the site's list only fills that guest's
+ * blank fields. The answer is the same either way, so the form does not tell
+ * a stranger who is on the list.
+ */
+export async function upsertGuestFromForm(admin: Admin, siteId: string, f: GuestFields): Promise<{ ok: true } | { error: string }> {
+  const { data: existing } = await admin.from("site_guests").select(GUEST_COLUMNS)
+    .eq("site_id", siteId).eq("email", f.email).maybeSingle();
+  if (existing) {
+    const g = existing as GuestRow;
+    const fill: Partial<GuestFields> = {};
+    for (const k of ["nickname", "company", "profession", "phone", "social_media"] as const) {
+      if (!g[k] && f[k]) fill[k] = f[k];
+    }
+    if (Object.keys(fill).length) await admin.from("site_guests").update(fill).eq("id", g.id);
+    return { ok: true };
+  }
+  const { error } = await admin.from("site_guests").insert({ site_id: siteId, ...f, source: "form" });
+  if (error && error.code !== "23505") return { error: "Data tidak tersimpan. Coba lagi." };
+  return { ok: true };
+}

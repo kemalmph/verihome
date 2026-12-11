@@ -9,6 +9,7 @@ import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
 import { DiscountFields } from "@/components/forms/DiscountFields";
 import type { BookingBundle } from "@/lib/coworking/bundle-cost";
 import { GuestFields } from "@/components/forms/GuestFields";
+import { guestOptions } from "@/lib/actions/guest-actions";
 
 const inputCls =
   "w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
@@ -104,6 +105,15 @@ export function NewBookingForm({
   const [seats, setSeats] = useState(1);
   const [memberId, setMemberId] = useState("");
   const [guestId, setGuestId] = useState("");
+  // The guest list as loaded with the page; "Muat ulang" fetches it again,
+  // for a guest who has just filled the QR form at the desk.
+  const [guestList, setGuestList] = useState(guests);
+  const [reloading, setReloading] = useState(false);
+  async function reloadGuests() {
+    setReloading(true);
+    try { setGuestList(await guestOptions(siteId)); } catch { /* keep what is shown */ }
+    setReloading(false);
+  }
   const [bundleId, setBundleId] = useState("");
   const [folio, setFolio] = useState<"" | "member" | "group">("");
   const chosen = members.find((m) => m.id === memberId) ?? null;
@@ -279,8 +289,14 @@ export function NewBookingForm({
         {!memberId && !requiresMembership && (
           <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border border-line p-4" data-booking-guest>
             <p className="sm:col-span-2 text-sm font-medium text-ink -mb-1">Tamu (bukan member)</p>
-            {guests.length > 0 && (
-              <Field label="Tamu terdaftar" hint="Pernah booking sebelumnya? Pilih dari daftar tamu." className="sm:col-span-2">
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3 -mt-2">
+              <span>Tamu bisa mengisi datanya sendiri lewat <Link href={`/site/${siteSlug}/tamu#qr`} className="underline">kode QR tamu</Link>, lalu dipilih di sini.</span>
+              <button type="button" onClick={reloadGuests} disabled={reloading} className="underline disabled:opacity-60" data-reload-guests>
+                {reloading ? "Memuat…" : "Muat ulang daftar tamu"}
+              </button>
+            </div>
+            {guestList.length > 0 && (
+              <Field label="Tamu terdaftar" hint="Sudah ada di daftar tamu? Pilih di sini." className="sm:col-span-2">
                 <SearchSelect
                   name="guest_id"
                   value={guestId}
@@ -288,7 +304,7 @@ export function NewBookingForm({
                   className={inputCls}
                   emptyLabel="— tamu baru —"
                   placeholder="Ketik nama atau email tamu…"
-                  options={guests.map((g) => ({ value: g.id, label: g.label }))}
+                  options={guestList.map((g) => ({ value: g.id, label: g.label }))}
                 />
               </Field>
             )}
