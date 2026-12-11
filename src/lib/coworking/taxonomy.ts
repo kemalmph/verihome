@@ -165,12 +165,13 @@ export const MEMBERSHIP_STATUS_LABEL: Record<string, string> = {
 export function membershipEndsSoon(period: string, daysLeft: number): boolean {
   // A Day Pass ends the day it is bought: nothing to chase.
   if (period === "daily") return false;
-  return daysLeft >= 0 && daysLeft <= (period === "yearly" ? 30 : 7);
+  return daysLeft >= 0 && daysLeft <= (period === "yearly" ? 30 : period === "weekly" ? 2 : 7);
 }
 
-/** Membership plan periods (membership_plans_period_check, 20261221090000). */
+/** Membership plan periods (membership_plans_period_check, 20261221090000, 20261222090000). */
 export const MEMBERSHIP_PERIODS = [
   { value: "daily",   label: "Harian (Day Pass)", per: "hari" },
+  { value: "weekly",  label: "Mingguan",          per: "minggu" },
   { value: "monthly", label: "Bulanan",           per: "bulan" },
   { value: "yearly",  label: "Tahunan",           per: "tahun" },
 ] as const;

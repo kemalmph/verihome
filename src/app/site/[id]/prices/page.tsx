@@ -382,7 +382,9 @@ function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
                         p.day_passes_per_month ? `${p.day_passes_per_month} day pass/bln` : null,
                         p.meeting_room_hours_per_month ? `${p.meeting_room_hours_per_month} jam rapat/bln` : null,
                         p.discount_pct ? `diskon ${p.discount_pct}%` : null,
-                        p.hot_desk_included ? "hot desk" : null,
+                        p.hot_desk_included
+                          ? (p.period === "daily" || p.period === "weekly" ? "hot desk tiap hari berlaku" : "hot desk")
+                          : null,
                         p.mail_handling ? "terima surat" : null,
                         p.address_use ? "alamat perusahaan" : null,
                       ].filter(Boolean).map((t) => (

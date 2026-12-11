@@ -826,7 +826,7 @@ function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: b
       <Field label="HPP per periode (Rp)" hint="Biaya per bulan/tahun, untuk margin">
         <input name="cost_price" type="number" min="0" defaultValue={plan?.cost_price ?? 0} className={inputCls} />
       </Field>
-      <Field label="Day pass / bulan (Flex)" hint="Hari hot desk gratis per bulan. Paket harian dengan “Hot desk termasuk”: otomatis 1 hari per hari berlaku">
+      <Field label="Day pass / bulan (Flex)" hint="Hari hot desk gratis per bulan keanggotaan. Paket harian/mingguan dengan “Hot desk termasuk”: otomatis 1 hari per hari berlaku">
         <input name="day_passes_per_month" type="number" min="0" defaultValue={plan?.day_passes_per_month ?? 0} className={inputCls} />
       </Field>
       <Field label="Jam ruang rapat / bulan" hint="Jam gratis per bulan">

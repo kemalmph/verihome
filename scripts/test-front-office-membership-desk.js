@@ -11,6 +11,9 @@
  * one. Phone viewport: no horizontal overflow. Day Pass: a daily plan ends
  * the day it starts, reaches the ledger at its full price per day, and its
  * hot desk is booked from the desk at no charge — for one day and for three.
+ * Weekly: ends six days on, one period at the weekly price, seven hot-desk
+ * days, the desk books today. Day Pass 10: ten days per MEMBERSHIP month — a
+ * pass bought on the 20th cannot take ten more on the 1st.
  *
  * Needs the local stack and a built app started with the local Supabase env:
  *   npx supabase start && npm run build && npm run start
@@ -63,6 +66,8 @@ function termEnd(s, period) {
   await db.query("insert into membership_plans(site_id, name, price, period) values ($1,'Tahunan Desk',5000000,'yearly')", [site.id]);
   // Day Pass (20261221090000): per day, hot desk included.
   const dayPass = await one("insert into membership_plans(site_id, name, price, period, hot_desk_included) values ($1,'Day Pass',50000,'daily',true) returning id", [site.id]);
+  // Weekly (20261222090000): per week, hot desk every day.
+  const weekly = await one("insert into membership_plans(site_id, name, price, period, hot_desk_included) values ($1,'Mingguan',400000,'weekly',true) returning id", [site.id]);
   const token = `desk${RUN}${"x".repeat(24)}`.slice(0, 32);
   const form = await one("insert into site_member_forms(site_id, title, public_token, status) values ($1,'Daftar member',$2,'open') returning id", [site.id, token]);
   // An existing member.
@@ -239,6 +244,48 @@ function termEnd(s, period) {
       // A second desk the same days is beyond the pass: charged, not free.
       const e = await db.query("update unit_reservations set pass_units = pass_units + 1 where membership_id=$1", [ms.id]).then(() => null, (x) => x.message);
       check(/pass_exceeds_booking|pass_quota_exceeded/.test(e ?? ""), `the pass cannot cover more than its days (${e})`);
+    }
+
+    // ── 8. weekly ────────────────────────────────────────────────────────
+    {
+      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.locator("[data-open-membership-desk]").click();
+      await pick(p, "site_member_id", `Member Lama ${RUN}`);
+      const opt = desk(p).locator('select[name="plan_id"] option', { hasText: "Mingguan" });
+      check(/Rp400\.000\/minggu/.test(await opt.textContent()), `weekly is offered per week (${(await opt.textContent()).trim()})`);
+      await desk(p).locator('select[name="plan_id"]').selectOption(weekly.id);
+      const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 6);
+      const last = d.toISOString().slice(0, 10);
+      check(await desk(p).locator('input[name="ends_on"]').inputValue() === last, `weekly ends six days on (${last})`);
+      await desk(p).getByRole("button", { name: "Simpan membership" }).click();
+      await p.locator("[data-desk-pay]").waitFor({ timeout: 15000 });
+      await p.locator("[data-desk-mark-paid]").click();
+      await p.locator('[data-desk-done="paid"]').waitFor({ timeout: 15000 });
+      const ms = await one("select id, day_passes_per_month from memberships where site_member_id=$1 and plan_id=$2 order by created_at desc limit 1", [exMember.id, weekly.id]);
+      const per = (await db.query("select amount from membership_periods where membership_id=$1", [ms.id])).rows;
+      check(per.length === 1 && Number(per[0].amount) === 400000, `weekly: one period of Rp400.000 (${per.map((x) => x.amount)})`);
+      check(Number(ms.day_passes_per_month) === 7, `weekly: seven hot-desk days (${ms.day_passes_per_month})`);
+      check(/hari ini/.test(await p.locator("[data-day-pass-desk]").textContent()), "weekly: the desk books today's hot desk");
+      await p.locator("[data-day-pass-book]").click();
+      await p.locator("[data-day-pass-booked]").waitFor({ timeout: 15000 });
+      const r = await one("select pass_units, total_price from unit_reservations where membership_id=$1", [ms.id]);
+      check(r && Number(r.pass_units) === 1 && Number(r.total_price) === 0, `weekly: today's desk is free, one day used (${r?.pass_units}, Rp${r?.total_price})`);
+    }
+
+    // ── 9. Day Pass 10: ten days per membership month ────────────────────
+    {
+      const unit = await one("select id from lettable_units where site_id=$1 and unit_type='hot_desk'", [site.id]);
+      const m10 = await one(`insert into memberships(membership_code, site_id, site_member_id, user_id, member_name, starts_on, ends_on, status, payment_status, period, price, day_passes_per_month)
+        values ($1,$2,$3,$4,'x','2031-03-20','2031-04-19','active','unpaid','monthly',700000,10) returning id`,
+        [`MB-D10-${RUN}`, site.id, exMember.id, ex.user.id]);
+      const res = (from, to, n) => db.query(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, membership_id, pass_units)
+        values ($1,$2,'x',$3,$4,'daily',75000,0,false,'confirmed',$5,$6)`, [`R-${RUN}-${from}`, unit.id, `${from} 00:00+07`, `${to} 00:00+07`, m10.id, n]).then(() => null, (e) => e.message);
+      check(await res("2031-03-24", "2031-03-30", 6) === null, "Day Pass 10: six days in March");
+      check(await res("2031-04-02", "2031-04-06", 4) === null, "…and four in April, the same membership month");
+      const e = await res("2031-04-08", "2031-04-09", 1);
+      check(/pass_quota_exceeded/.test(e ?? ""), `…an eleventh day is refused, though it is a new calendar month (${e})`);
+      const u = await one("select day_passes from membership_usage($1, '2031-04-10')", [m10.id]);
+      check(Number(u.day_passes) === 10, `usage counts the membership month (${u.day_passes} of 10)`);
     }
 
     // ── 5. no open form ──────────────────────────────────────────────────

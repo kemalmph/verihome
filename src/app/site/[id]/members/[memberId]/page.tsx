@@ -130,7 +130,7 @@ export default async function SiteMemberPage({ params, searchParams }: {
                 <thead className="text-left">
                   <tr className="border-b border-line">
                     <Th>Kode</Th><Th>Paket</Th><Th>Periode</Th><Th className="text-right">Harga</Th>
-                    <Th>Kuota bulan ini</Th><Th>Status</Th>
+                    <Th>Kuota periode ini</Th><Th>Status</Th>
                   </tr>
                 </thead>
                 <tbody>
