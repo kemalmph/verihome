@@ -13,7 +13,8 @@
  * hot desk is booked from the desk at no charge — for one day and for three.
  * Weekly: ends six days on, one period at the weekly price, seven hot-desk
  * days, the desk books today. Day Pass 10: ten days per MEMBERSHIP month — a
- * pass bought on the 20th cannot take ten more on the 1st.
+ * pass bought on the 20th cannot take ten more on the 1st. Hot desk included
+ * on a monthly plan: every day free; with a day-pass number, capped by it.
  *
  * Needs the local stack and a built app started with the local Supabase env:
  *   npx supabase start && npm run build && npm run start
@@ -67,6 +68,8 @@ function termEnd(s, period) {
   // Day Pass (20261221090000): per day, hot desk included.
   const dayPass = await one("insert into membership_plans(site_id, name, price, period, hot_desk_included) values ($1,'Day Pass',50000,'daily',true) returning id", [site.id]);
   // Weekly (20261222090000): per week, hot desk every day.
+  // Hot desk every day (20261223090000): a monthly plan with the hot desk and no day-pass number.
+  const cowork = await one("insert into membership_plans(site_id, name, price, period, hot_desk_included) values ($1,'Coworking Bulanan',1000000,'monthly',true) returning id", [site.id]);
   const weekly = await one("insert into membership_plans(site_id, name, price, period, hot_desk_included) values ($1,'Mingguan',400000,'weekly',true) returning id", [site.id]);
   const token = `desk${RUN}${"x".repeat(24)}`.slice(0, 32);
   const form = await one("insert into site_member_forms(site_id, title, public_token, status) values ($1,'Daftar member',$2,'open') returning id", [site.id, token]);
@@ -286,6 +289,30 @@ function termEnd(s, period) {
       check(/pass_quota_exceeded/.test(e ?? ""), `…an eleventh day is refused, though it is a new calendar month (${e})`);
       const u = await one("select day_passes from membership_usage($1, '2031-04-10')", [m10.id]);
       check(Number(u.day_passes) === 10, `usage counts the membership month (${u.day_passes} of 10)`);
+    }
+
+    // ── 10. monthly with the hot desk: every day ─────────────────────────
+    {
+      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.locator("[data-open-membership-desk]").click();
+      await pick(p, "site_member_id", `Scan QR ${RUN}`);
+      await desk(p).locator('select[name="plan_id"]').selectOption(cowork.id);
+      await desk(p).getByRole("button", { name: "Simpan membership" }).click();
+      await p.locator("[data-desk-pay]").waitFor({ timeout: 15000 });
+      await p.getByRole("button", { name: "Bayar nanti" }).click();
+      await p.locator('[data-desk-done="unpaid"]').waitFor({ timeout: 15000 });
+      const ms = await one("select id, day_passes_per_month from memberships where plan_id=$1 order by created_at desc limit 1", [cowork.id]);
+      check(Number(ms.day_passes_per_month) === 31, `monthly hot-desk plan: every day of the membership month (${ms.day_passes_per_month})`);
+      check(/hari ini/.test(await p.locator("[data-day-pass-desk]").textContent()), "monthly hot-desk plan: the desk books today's hot desk");
+      await p.locator("[data-day-pass-book]").click();
+      await p.locator("[data-day-pass-booked]").waitFor({ timeout: 15000 });
+      const r = await one("select pass_units, total_price from unit_reservations where membership_id=$1", [ms.id]);
+      check(r && Number(r.pass_units) === 1 && Number(r.total_price) === 0, `monthly hot-desk plan: today's desk free (${r?.pass_units}, Rp${r?.total_price})`);
+      // A plan with the hot desk AND a day-pass number keeps the number (Virtual Office).
+      const vo = await one(`insert into memberships(membership_code, site_id, site_member_id, user_id, member_name, starts_on, ends_on, status, payment_status, period, price, hot_desk_included, day_passes_per_month)
+        values ($1,$2,$3,$4,'x','2031-05-01','2032-04-30','active','unpaid','yearly',4800000,true,1) returning day_passes_per_month`,
+        [`MB-VO-${RUN}`, site.id, exMember.id, ex.user.id]);
+      check(Number(vo.day_passes_per_month) === 1, `hot desk with a day-pass number keeps the cap (${vo.day_passes_per_month})`);
     }
 
     // ── 5. no open form ──────────────────────────────────────────────────

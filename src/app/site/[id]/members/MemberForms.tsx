@@ -826,7 +826,7 @@ function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: b
       <Field label="HPP per periode (Rp)" hint="Biaya per bulan/tahun, untuk margin">
         <input name="cost_price" type="number" min="0" defaultValue={plan?.cost_price ?? 0} className={inputCls} />
       </Field>
-      <Field label="Day pass / bulan (Flex)" hint="Hari hot desk gratis per bulan keanggotaan. Paket harian/mingguan dengan “Hot desk termasuk”: otomatis 1 hari per hari berlaku">
+      <Field label="Day pass / bulan (Flex)" hint="Hari hot desk gratis per bulan keanggotaan. Dengan “Hot desk termasuk”, kosongkan (0) untuk hot desk setiap hari; angka di sini jadi batasnya">
         <input name="day_passes_per_month" type="number" min="0" defaultValue={plan?.day_passes_per_month ?? 0} className={inputCls} />
       </Field>
       <Field label="Jam ruang rapat / bulan" hint="Jam gratis per bulan">
@@ -836,7 +836,7 @@ function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: b
         <input name="discount_pct" type="number" min="0" max="100" defaultValue={plan?.discount_pct ?? 0} className={inputCls} />
       </Field>
       <div className="sm:col-span-2 grid grid-cols-2 gap-2 pt-7">
-        <Check name="hot_desk_included" label="Hot desk termasuk" defaultChecked={plan?.hot_desk_included} />
+        <Check name="hot_desk_included" label="Hot desk termasuk (setiap hari berlaku)" defaultChecked={plan?.hot_desk_included} />
         <Check name="mail_handling" label="Terima surat" defaultChecked={plan?.mail_handling} />
         <Check name="address_use" label="Alamat perusahaan" defaultChecked={plan?.address_use} />
         {allowAllSites && <Check name="all_sites" label="Berlaku di semua site" />}

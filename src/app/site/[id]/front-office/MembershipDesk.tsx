@@ -84,16 +84,17 @@ export function MembershipDesk({
 
   const soldOf = (m: { id: string; planId: string; starts_on: string; ends_on: string; status: string }): Sold =>
     ({ membershipId: m.id, planId: m.planId, starts_on: m.starts_on, ends_on: m.ends_on, status: m.status });
-  // A Day Pass or weekly plan that carries the hot desk: book the desk in
-  // the same visit. A Day Pass books all its days; a week books today, and
-  // the member's other days are booked when they come in.
+  // A plan that gives the hot desk (every day, or a number of days —
+  // 20261223090000): book today's desk in the same visit. A Day Pass books
+  // all its days; any other plan books today, and the member's other days
+  // are booked when they come in.
   const dayPass = (s: Sold) => {
     const plan = plans.find((p) => p.id === s.planId);
-    return !!plan && (plan.period === "daily" || plan.period === "weekly") && plan.hot_desk_included;
+    return !!plan && (plan.hot_desk_included || plan.day_passes_per_month > 0);
   };
   const deskRange = (s: Sold) => {
-    const weekly = plans.find((p) => p.id === s.planId)?.period === "weekly";
-    if (!weekly) return { from: s.starts_on, to: s.ends_on };
+    const daily = plans.find((p) => p.id === s.planId)?.period === "daily";
+    if (daily) return { from: s.starts_on, to: s.ends_on };
     const day = today >= s.starts_on && today <= s.ends_on ? today : s.starts_on;
     return { from: day, to: day };
   };
