@@ -58,7 +58,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 11 Des 2026 (tambah tamu, edit tamu, formulir tamu lewat QR) — PR belum dibuat
+### Sesi 11 Des 2026 (tambah tamu, edit tamu, formulir tamu lewat QR) — PR #98
 
 Owner: "Buat tautan tambah tamu dari front office, buat tombol tambah dan
 edit tamu di halaman guest, buat juga supaya tamu bisa mengisi lewat form
