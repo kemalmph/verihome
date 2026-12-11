@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AddMemberForm, NewMembershipForm } from "../members/MemberForms";
 import type { PlanRow } from "@/lib/actions/membership-actions";
 import { setMembershipPayment } from "@/lib/actions/membership-actions";
+import { createSiteReservation } from "@/lib/actions/site-booking-actions";
 import {
   approveApplication, listPendingApplications, type PendingApplication,
 } from "@/lib/actions/member-form-actions";
@@ -30,11 +31,16 @@ import { pill } from "@/components/brand/styles";
 export interface SignupFormQr { id: string; title: string; url: string; svg: string }
 
 type Who = { id: string; name: string; group: string | null; note: string | null };
+/** What was sold, for the Day Pass's hot-desk booking. */
+type Sold = { membershipId: string; planId: string; starts_on: string; ends_on: string; status: string };
 type Step =
   | { at: "who" }
   | { at: "plan"; who: Who }
-  | { at: "pay"; who: Who; membershipId: string; folio: boolean; warning: string | null }
-  | { at: "done"; who: Who; paid: boolean; note: string | null };
+  | { at: "pay"; who: Who; sold: Sold; folio: boolean; warning: string | null }
+  | { at: "done"; who: Who; sold: Sold; paid: boolean; note: string | null };
+
+/** A hot desk the desk can book a Day Pass onto. */
+export interface DeskUnit { id: string; name: string }
 
 const tab = (on: boolean) =>
   `inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold border transition-colors ${
@@ -47,8 +53,12 @@ const jam = (iso: string) =>
 
 export function MembershipDesk({
   siteId, siteSlug, today, members, plans, canManualDiscount, canBilling, canViewApplications,
-  channels, forms, initialPending,
+  channels, forms, initialPending, hotDesks, canBook,
 }: {
+  /** Hot desks let by the day: where a Day Pass sits. */
+  hotDesks: DeskUnit[];
+  /** site.reservations: may book the desk. */
+  canBook: boolean;
   siteId: string; siteSlug: string;
   /** Jakarta, YYYY-MM-DD. */
   today: string;
@@ -64,7 +74,7 @@ export function MembershipDesk({
   forms: SignupFormQr[];
   initialPending: PendingApplication[];
 }) {
-  // Closed until the desk presses "Jual membership" (owner's flow), so the
+  // Closed until the desk presses "Jual paket membership" (owner's flow), so the
   // other counters' forms are not crowded by a second set of fields.
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>({ at: "who" });
@@ -72,13 +82,30 @@ export function MembershipDesk({
   const reset = () => setStep({ at: "who" });
   const close = () => { setOpen(false); setStep({ at: "who" }); };
 
+  const soldOf = (m: { id: string; planId: string; starts_on: string; ends_on: string; status: string }): Sold =>
+    ({ membershipId: m.id, planId: m.planId, starts_on: m.starts_on, ends_on: m.ends_on, status: m.status });
+  // A plan that gives the hot desk (every day, or a number of days —
+  // 20261223090000): book today's desk in the same visit. A Day Pass books
+  // all its days; any other plan books today, and the member's other days
+  // are booked when they come in.
+  const dayPass = (s: Sold) => {
+    const plan = plans.find((p) => p.id === s.planId);
+    return !!plan && (plan.hot_desk_included || plan.day_passes_per_month > 0);
+  };
+  const deskRange = (s: Sold) => {
+    const daily = plans.find((p) => p.id === s.planId)?.period === "daily";
+    if (daily) return { from: s.starts_on, to: s.ends_on };
+    const day = today >= s.starts_on && today <= s.ends_on ? today : s.starts_on;
+    return { from: day, to: day };
+  };
+
   const steps = ["Member", "Paket", "Pembayaran"];
   const stepNo = step.at === "who" ? 0 : step.at === "plan" ? 1 : 2;
 
   if (!open) {
     return (
       <button type="button" className={pill.primarySm} onClick={() => setOpen(true)} data-open-membership-desk>
-        Jual membership
+        Jual paket membership
       </button>
     );
   }
@@ -122,13 +149,13 @@ export function MembershipDesk({
             members.length === 0 ? (
               <p className="text-sm text-ink-3">Belum ada member aktif. Pakai &ldquo;Daftar di meja&rdquo; atau &ldquo;Scan QR&rdquo;.</p>
             ) : (
-              <NewMembershipForm siteId={siteId} members={members} plans={plans} label="Jual membership"
+              <NewMembershipForm siteId={siteId} members={members} plans={plans} label="Jual paket membership"
                 canManualDiscount={canManualDiscount} today={today} defaultOpen defaultStatus="active"
                 onCancel={close}
                 onCreated={(m) => {
                   const picked = members.find((x) => x.id === m.memberId);
                   setStep({ at: "pay", who: { id: m.memberId, name: picked?.label ?? "Member", group: picked?.group_name ?? null, note: null },
-                    membershipId: m.id, folio: m.folio, warning: m.warning });
+                    sold: soldOf(m), folio: m.folio, warning: m.warning });
                 }} />
             )
           )}
@@ -172,7 +199,7 @@ export function MembershipDesk({
             groupName={step.who.group} plans={plans} canManualDiscount={canManualDiscount}
             today={today} defaultOpen defaultStatus="active"
             onCancel={reset}
-            onCreated={(m) => setStep({ at: "pay", who: step.who, membershipId: m.id, folio: m.folio, warning: m.warning })} />
+            onCreated={(m) => setStep({ at: "pay", who: step.who, sold: soldOf(m), folio: m.folio, warning: m.warning })} />
           <p className="text-xs text-ink-3 mt-3">
             Batal di sini tidak menghapus member yang baru dibuat; ia tetap ada di daftar member.
           </p>
@@ -181,7 +208,7 @@ export function MembershipDesk({
 
       {step.at === "pay" && (
         <PayStep siteId={siteId} step={step} canBilling={canBilling} channels={channels}
-          onDone={(paid, note) => setStep({ at: "done", who: step.who, paid, note })} />
+          onDone={(paid, note) => setStep({ at: "done", who: step.who, sold: step.sold, paid, note })} />
       )}
 
       {step.at === "done" && (
@@ -189,7 +216,10 @@ export function MembershipDesk({
           <p className="text-sm text-success-ink bg-success-soft rounded-xl px-3 py-2">
             Membership tersimpan{step.paid ? " dan lunas" : ""}.{step.note ? ` ${step.note}` : ""}
           </p>
-          <NextSteps onReset={reset} onClose={close} />
+          {dayPass(step.sold) && canBook && (
+            <DayPassDesk siteId={siteId} sold={step.sold} hotDesks={hotDesks} range={deskRange(step.sold)} today={today} />
+          )}
+          <NextSteps onReset={reset} onClose={close} deskDone={dayPass(step.sold) && canBook && hotDesks.length > 0} />
         </div>
       )}
     </div>
@@ -211,7 +241,7 @@ function PayStep({ siteId, step, canBilling, channels, onDone }: {
 
   async function pay() {
     setBusy(true); setError("");
-    const res = await setMembershipPayment(siteId, step.membershipId, "paid", channelId);
+    const res = await setMembershipPayment(siteId, step.sold.membershipId, "paid", channelId);
     setBusy(false);
     if (res?.error) { setError(res.error); return; }
     onDone(true, null);
@@ -251,15 +281,102 @@ function PayStep({ siteId, step, canBilling, channels, onDone }: {
   );
 }
 
-function NextSteps({ onReset, onClose }: { onReset: () => void; onClose: () => void }) {
+function NextSteps({ onReset, onClose, deskDone = false }: {
+  onReset: () => void; onClose: () => void;
+  /** A Day Pass: its hot desk has its own button above, so this is only for other rooms. */
+  deskDone?: boolean;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
-      <a href="#booking" className={pill.primarySm}>
-        <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">desk</span>
-        Lanjut: booking hot desk / ruangan
-      </a>
-      <button type="button" className={smallBtn} onClick={onReset}>Jual membership lain</button>
+      {deskDone ? (
+        <a href="#booking" className={smallBtn}>Booking ruangan lain</a>
+      ) : (
+        <a href="#booking" className={pill.primarySm}>
+          <span aria-hidden className="material-symbols-outlined text-lg mr-1.5">desk</span>
+          Lanjut: booking hot desk / ruangan
+        </a>
+      )}
+      <button type="button" className={smallBtn} onClick={onReset}>Jual paket membership lain</button>
       <button type="button" className={smallBtn} onClick={onClose}>Tutup</button>
+    </div>
+  );
+}
+
+// ─── Day Pass: the hot desk ─────────────────────────────────────────────────
+
+/**
+ * One press books the hot desk for the Day Pass's days, on the membership:
+ * the database counts it against the pass's own quota (one day per day,
+ * 20261221090000), so it costs nothing and needs no second payment.
+ */
+function DayPassDesk({ siteId, sold, hotDesks, range, today }: {
+  siteId: string; sold: Sold; hotDesks: DeskUnit[];
+  /** The days to book: the whole Day Pass, or one day of a week. */
+  range: { from: string; to: string };
+  today: string;
+}) {
+  const [unitId, setUnitId] = useState(hotDesks[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [booked, setBooked] = useState<{ code: string | null; total: number; pricing: string | null } | null>(null);
+  const tgl = (ymd: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${ymd}T00:00:00Z`));
+  const days = range.from === range.to
+    ? (range.from === today ? "hari ini" : tgl(range.from))
+    : `${tgl(range.from)} – ${tgl(range.to)}`;
+  const partOfTerm = range.from !== sold.starts_on || range.to !== sold.ends_on;
+
+  if (hotDesks.length === 0) {
+    return <p className="text-sm text-ink-3">Site ini belum punya hot desk harian untuk paket ini.</p>;
+  }
+  if (booked) {
+    return (
+      <p className="text-sm text-success-ink bg-success-soft rounded-xl px-3 py-2" data-day-pass-booked={booked.total}>
+        Hot desk dibooking untuk {days}
+        {booked.total > 0 ? ` — sisa tagihan Rp${booked.total.toLocaleString("id-ID")}` : " — gratis dari paket"}.{" "}
+        {booked.code && <Link href={`/site/booking/${booked.code}`} className="font-semibold hover:underline">Lihat booking {booked.code}</Link>}
+      </p>
+    );
+  }
+
+  async function book() {
+    setBusy(true); setError("");
+    const fd = new FormData();
+    fd.set("unit_id", unitId);
+    fd.set("membership_id", sold.membershipId);
+    fd.set("start_date", range.from);
+    fd.set("end_date", range.to);
+    fd.set("seats", "1");
+    const res = await createSiteReservation(siteId, fd);
+    setBusy(false);
+    if (!("success" in res) || !res.success) { setError(("error" in res && res.error) || "Booking gagal."); return; }
+    setBooked({ code: res.code ?? null, total: Number(res.total ?? 0), pricing: res.pricing ?? null });
+  }
+
+  return (
+    <div className="rounded-2xl border border-line p-4" data-day-pass-desk>
+      <p className="text-sm font-semibold text-ink mb-1">Hot desk {days}</p>
+      <p className="text-xs text-ink-3 mb-3">
+        Termasuk di paket — tidak ada tagihan tambahan.
+        {partOfTerm && " Hari lain dalam masa berlaku dibooking saat member datang (Sewa ruangan → hot desk, pilih membership-nya)."}
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        {hotDesks.length > 1 && (
+          <label className="block">
+            <span className="block text-xs font-medium text-ink mb-1">Hot desk</span>
+            <select value={unitId} onChange={(e) => setUnitId(e.target.value)}
+              className="border border-line-strong rounded-lg px-3 py-2 text-sm bg-white">
+              {hotDesks.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </label>
+        )}
+        <button type="button" className={pill.primarySm} disabled={busy || !unitId} onClick={book} data-day-pass-book>
+          {busy ? "Membooking…" : `Booking hot desk ${days}`}
+        </button>
+      </div>
+      {sold.status !== "active" && (
+        <p className="mt-2 text-xs text-amber-900">Membership ini berstatus Menunggu; hot desk hanya bisa dibooking dengan membership aktif.</p>
+      )}
+      {error && <p role="alert" className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
     </div>
   );
 }

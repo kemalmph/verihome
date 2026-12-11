@@ -5,6 +5,7 @@ import { requireRecordAccess, requireSiteAccess } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { loadHolders, membershipRow, planSnapshot, validPeriod } from "@/lib/coworking/membership-rows";
+import { isMembershipPeriod } from "@/lib/coworking/taxonomy";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/lib/coworking/discounts";
 import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
@@ -183,7 +184,7 @@ export async function createPlan(siteId: string, fd: FormData) {
   if (!name) return { error: "Nama paket harus diisi." };
 
   const period = (fd.get("period") as string) ?? "monthly";
-  if (!["monthly", "yearly"].includes(period)) return { error: "Periode tidak dikenal." };
+  if (!isMembershipPeriod(period)) return { error: "Periode tidak dikenal." };
 
   const discount = num(fd, "discount_pct");
   if (discount < 0 || discount > 100) return { error: "Diskon harus antara 0 dan 100." };

@@ -1,5 +1,6 @@
 "use server";
 
+import { isMembershipPeriod } from "@/lib/coworking/taxonomy";
 import { revalidatePath } from "next/cache";
 import { requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -481,7 +482,7 @@ export async function updatePlan(siteId: string, planId: string, fd: FormData) {
     const name = txt(fd, "name");
     if (!name) return { error: "Nama paket harus diisi." };
     const period = (fd.get("period") as string) ?? "monthly";
-    if (!["monthly", "yearly"].includes(period)) return { error: "Periode tidak dikenal." };
+    if (!isMembershipPeriod(period)) return { error: "Periode tidak dikenal." };
     const price = num(fd, "price", -1);
     if (price < 0) return { error: "Harga harus diisi dan tidak boleh negatif." };
     const discount = num(fd, "discount_pct");

@@ -8,7 +8,7 @@ import { listVouchers, type VoucherRow } from "@/lib/actions/voucher-actions";
 import { NewVoucherForm, VoucherStatusButton } from "./VoucherForms";
 import { listPlans, type PlanRow } from "@/lib/actions/membership-actions";
 import { listItems } from "@/lib/actions/reservation-detail-actions";
-import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
+import { unitTypeLabel, pricePeriodLabel, membershipPer } from "@/lib/coworking/taxonomy";
 import { NewPlanForm, PlanCard } from "../members/MemberForms";
 import { NewItemForm } from "./CatalogForm";
 import { listBundles, type BundleRow } from "@/lib/actions/bundle-actions";
@@ -370,7 +370,7 @@ function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
                     </div>
                     <div className="mt-1 text-xl font-extrabold tracking-[-0.03em] tabular-nums text-ink whitespace-nowrap">
                       {rupiah(p.price)}
-                      <span className="text-sm font-semibold text-ink-3"> / {p.period === "yearly" ? "tahun" : "bulan"}</span>
+                      <span className="text-sm font-semibold text-ink-3"> / {membershipPer(p.period)}</span>
                     </div>
                     {canEdit && (
                       <div className="mt-0.5 text-xs text-ink-3" data-plan-margin>
@@ -382,7 +382,10 @@ function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
                         p.day_passes_per_month ? `${p.day_passes_per_month} day pass/bln` : null,
                         p.meeting_room_hours_per_month ? `${p.meeting_room_hours_per_month} jam rapat/bln` : null,
                         p.discount_pct ? `diskon ${p.discount_pct}%` : null,
-                        p.hot_desk_included ? "hot desk" : null,
+                        // 20261223090000: hot desk included = every day, unless a day-pass number caps it.
+                        p.hot_desk_included
+                          ? (p.period === "daily" || p.period === "weekly" || !p.day_passes_per_month ? "hot desk tiap hari berlaku" : "hot desk")
+                          : null,
                         p.mail_handling ? "terima surat" : null,
                         p.address_use ? "alamat perusahaan" : null,
                       ].filter(Boolean).map((t) => (

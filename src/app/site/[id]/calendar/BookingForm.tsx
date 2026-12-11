@@ -8,6 +8,7 @@ import { createSiteReservation } from "@/lib/actions/site-booking-actions";
 import { unitTypeLabel, pricePeriodLabel } from "@/lib/coworking/taxonomy";
 import { DiscountFields } from "@/components/forms/DiscountFields";
 import type { BookingBundle } from "@/lib/coworking/bundle-cost";
+import { GuestFields } from "@/components/forms/GuestFields";
 
 const inputCls =
   "w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
@@ -72,7 +73,10 @@ const daysInclusive = (a: string, b: string) =>
  */
 export function NewBookingForm({
   siteId, siteSlug, units, members, defaultDay, openingTime, closingTime, bundles: allBundles = [], canManualDiscount = false,
+  guests = [],
 }: {
+  /** The site's guest list (site_guests), for a booker who is not a member. */
+  guests?: { id: string; label: string }[];
   /** site.billing: may give a manual discount; a voucher anyone may use. */
   canManualDiscount?: boolean;
   /** Active bundles with a unit; picking one fixes unit, length and price. */
@@ -99,6 +103,7 @@ export function NewBookingForm({
   const [lastDay, setLastDay] = useState(defaultDay);
   const [seats, setSeats] = useState(1);
   const [memberId, setMemberId] = useState("");
+  const [guestId, setGuestId] = useState("");
   const [bundleId, setBundleId] = useState("");
   const [folio, setFolio] = useState<"" | "member" | "group">("");
   const chosen = members.find((m) => m.id === memberId) ?? null;
@@ -268,15 +273,29 @@ export function NewBookingForm({
           </Field>
         )}
 
+        {/* Not a member: a guest (owner, 11 Dec 2026) — picked from the
+            guest list, or typed and added to it. Full name and email
+            required; the same email is found again next time. */}
         {!memberId && !requiresMembership && (
-          <>
-            <Field label="Nama pemesan">
-              <input name="tenant_name" required className={inputCls} placeholder="Nama orang atau perusahaan" />
-            </Field>
-            <Field label="Kontak" hint="Nomor WhatsApp atau email">
-              <input name="tenant_contact" className={inputCls} />
-            </Field>
-          </>
+          <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border border-line p-4" data-booking-guest>
+            <p className="sm:col-span-2 text-sm font-medium text-ink -mb-1">Tamu (bukan member)</p>
+            {guests.length > 0 && (
+              <Field label="Tamu terdaftar" hint="Pernah booking sebelumnya? Pilih dari daftar tamu." className="sm:col-span-2">
+                <SearchSelect
+                  name="guest_id"
+                  value={guestId}
+                  onChange={setGuestId}
+                  className={inputCls}
+                  emptyLabel="— tamu baru —"
+                  placeholder="Ketik nama atau email tamu…"
+                  options={guests.map((g) => ({ value: g.id, label: g.label }))}
+                />
+              </Field>
+            )}
+            {!guestId && (
+              <GuestFields prefix="guest_" inputCls={inputCls} labelCls="block text-sm font-medium text-ink mb-1" />
+            )}
+          </div>
         )}
 
         {bundle ? (

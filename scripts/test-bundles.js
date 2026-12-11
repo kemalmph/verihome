@@ -179,7 +179,8 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
     await p.getByRole("button", { name: "Booking baru" }).click();
     await p.selectOption('select[name="bundle_id"]', meeting.id);
-    await p.fill('input[name="tenant_name"]', "PT Rapat");
+    await p.fill('input[name="guest_full_name"]', "PT Rapat");
+    await p.fill('input[name="guest_email"]', `${String("PT Rapat").toLowerCase().replace(/[^a-z0-9]+/g, "-")}@tamu.test`);
     await p.fill(`input[name="slot_date_${room.id}"]`, "2031-07-01");
     await p.fill(`input[name="slot_time_${room.id}"]`, "09:00");
     check((await p.getByLabel("Selesai Ruang Rapat").inputValue()) === "12:00", "end time follows the bundle: 12:00");
@@ -204,7 +205,8 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const fill = async (roomDay, roomTime, hallDay, who) => {
       await p.getByRole("button", { name: "Booking baru" }).click();
       await p.selectOption('select[name="bundle_id"]', kombo.id);
-      await p.fill('input[name="tenant_name"]', who);
+      await p.fill('input[name="guest_full_name"]', who);
+      await p.fill('input[name="guest_email"]', `${String(who).toLowerCase().replace(/[^a-z0-9]+/g, "-")}@tamu.test`);
       await p.fill(`input[name="slot_date_${room.id}"]`, roomDay);
       await p.fill(`input[name="slot_time_${room.id}"]`, roomTime);
       await p.fill(`input[name="slot_date_${hall.id}"]`, hallDay);

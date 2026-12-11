@@ -9,7 +9,7 @@ import {
   chargeGroupMembershipsToFolio, type MemberGroupRow,
 } from "@/lib/actions/member-group-actions";
 import type { PlanRow } from "@/lib/actions/membership-actions";
-import { MEMBERSHIP_STATUS_LABEL, PAYMENT_STATUSES } from "@/lib/coworking/taxonomy";
+import { MEMBERSHIP_STATUS_LABEL, PAYMENT_STATUSES, membershipPer } from "@/lib/coworking/taxonomy";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 import { PaymentChannelSelect } from "@/components/forms/PaymentChannelSelect";
@@ -234,7 +234,7 @@ export function GroupMembersPanel({ siteId, siteSlug, groupId, archived, canEdit
                 <option value="">— tanpa paket —</option>
                 {sellable.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · {rupiah(p.price)}/{p.period === "yearly" ? "tahun" : "bulan"}
+                    {p.name} · {rupiah(p.price)}/{membershipPer(p.period)}
                   </option>
                 ))}
               </select>

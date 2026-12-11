@@ -114,7 +114,7 @@ function FormBuilder({ siteId, siteName, groups, telegramBot, form, onDone, rule
       <div className="mt-6">
         <p className="text-sm font-semibold text-ink">Data standar</p>
         <p className="text-xs text-ink-3">
-          Selalu ada di formulir: nama lengkap, nama panggilan, email, tahun lahir, username dan password untuk masuk (wajib), telepon, jenis kelamin, perusahaan, profesi, team (pilihan dari team aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, akun Telegram, foto profil. Masuk ke data member saat diterima.
+          Selalu ada di formulir: nama lengkap, nama panggilan, email, tahun lahir, username dan password untuk masuk (wajib), telepon, jenis kelamin, perusahaan, jabatan / skill, team (pilihan dari team aktif site ini — namanya terlihat oleh siapa pun yang membuka formulir), akun media sosial, akun Telegram, foto profil. Masuk ke data member saat diterima.
         </p>
       </div>
 
@@ -301,7 +301,7 @@ export function ApplicationsPanel({ siteId, siteSlug, rows, canEdit }: {
                       ["Tahun lahir", r.birth_year ? String(r.birth_year) : null],
                       ["Username", r.username ? `@${r.username}` : null],
                       ["Team", r.group_name],
-                      ["Perusahaan", r.company_name], ["Profesi", r.profession],
+                      ["Perusahaan", r.company_name], ["Jabatan / Skill", r.profession],
                       ["Jenis kelamin", r.gender ? GENDER[r.gender] : null],
                       ["Media sosial", r.social_media],
                       ["Telegram", r.telegram_verified

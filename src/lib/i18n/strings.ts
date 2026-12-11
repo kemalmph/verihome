@@ -767,7 +767,7 @@ export const STRINGS = {
   "profile.gender.none":       { id: "— tidak diisi —",           en: "— not given —" },
   "profile.gender.male":       { id: "Laki-laki",                 en: "Male" },
   "profile.gender.female":     { id: "Perempuan",                 en: "Female" },
-  "profile.profession":        { id: "Profesi",                   en: "Profession" },
+  "profile.profession":        { id: "Jabatan / Skill",           en: "Job title / Skill" },
   "profile.birthYear":         { id: "Tahun lahir",               en: "Year of birth" },
   "profile.socialMedia":       { id: "Akun media sosial",         en: "Social media" },
   "profile.socialMediaPh":     { id: "mis. @nama di Instagram",   en: "e.g. @name on Instagram" },

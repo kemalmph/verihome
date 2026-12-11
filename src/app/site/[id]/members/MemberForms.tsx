@@ -12,7 +12,7 @@ import {
   addSiteMember, updateSiteMember, updatePlan, setPlanStatus,
   type SiteMemberRow,
 } from "@/lib/actions/site-member-actions";
-import { PAYMENT_STATUSES, MEMBERSHIP_STATUS_LABEL, membershipEndsSoon } from "@/lib/coworking/taxonomy";
+import { PAYMENT_STATUSES, MEMBERSHIP_STATUS_LABEL, MEMBERSHIP_PERIODS, membershipEndsSoon, membershipPer } from "@/lib/coworking/taxonomy";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 import { DiscountFields } from "@/components/forms/DiscountFields";
@@ -334,8 +334,8 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false, onCreated
             <option value="female">Perempuan</option>
           </select>
         </Field>
-        <Field label="Profesi">
-          <input name="profession" className={inputCls} placeholder="Desainer, developer, konsultan…" />
+        <Field label="Jabatan / Skill">
+          <input name="profession" className={inputCls} placeholder="Desainer, developer, marketing manager…" />
         </Field>
         <Field label="Catatan" className="sm:col-span-2">
           <textarea name="notes" rows={2} className={areaCls} />
@@ -477,7 +477,7 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
           <option value="female">Perempuan</option>
         </select>
       </Field>
-      <Field label="Profesi">
+      <Field label="Jabatan / Skill">
         <input name="profession" defaultValue={member.profession ?? ""} disabled={pro} className={inputCls} />
       </Field>
       <Field label="Tahun lahir">
@@ -562,12 +562,15 @@ export function NewMembershipForm({
   memberName?: string;
   /** Today in Jakarta (YYYY-MM-DD): the start date is filled with it and the end follows the plan. */
   today?: string;
-  /** Open at once, without the "Jual membership" button (front office). */
+  /** Open at once, without the "Jual paket membership" button (front office). */
   defaultOpen?: boolean;
   /** The status the form starts on: "active" at the desk, where the member is standing there. */
   defaultStatus?: "pending" | "active";
   /** Called with the new membership instead of closing the form. */
-  onCreated?: (m: { id: string; memberId: string; folio: boolean; warning: string | null }) => void;
+  onCreated?: (m: {
+    id: string; memberId: string; folio: boolean; warning: string | null;
+    planId: string; starts_on: string; ends_on: string; status: string;
+  }) => void;
   /** What "Batal" does when the form was opened for someone (front office). */
   onCancel?: () => void;
   /** site.billing: may give a manual discount on the fee. */
@@ -611,7 +614,11 @@ export function NewMembershipForm({
     setBusy(false);
     if (res?.error) { setError(res.error); return; }
     if (onCreated && res?.id) {
-      onCreated({ id: res.id, memberId: String(fd.get("site_member_id") ?? ""), folio: !!fd.get("folio"), warning: res.warning ?? null });
+      onCreated({
+        id: res.id, memberId: String(fd.get("site_member_id") ?? ""), folio: !!fd.get("folio"), warning: res.warning ?? null,
+        planId: String(fd.get("plan_id") ?? ""), starts_on: String(fd.get("starts_on") ?? ""),
+        ends_on: String(fd.get("ends_on") ?? ""), status: String(fd.get("status") ?? ""),
+      });
       startTransition(() => router.refresh());
       return;
     }
@@ -659,7 +666,7 @@ export function NewMembershipForm({
             <option value="">— tanpa paket —</option>
             {sellable.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} · Rp{p.price.toLocaleString("id-ID")}/{p.period === "yearly" ? "tahun" : "bulan"}
+                {p.name} · Rp{p.price.toLocaleString("id-ID")}/{membershipPer(p.period)}
               </option>
             ))}
           </select>
@@ -810,8 +817,7 @@ function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: b
       </Field>
       <Field label="Periode">
         <select name="period" defaultValue={plan?.period ?? "monthly"} className={inputCls}>
-          <option value="monthly">Bulanan</option>
-          <option value="yearly">Tahunan</option>
+          {MEMBERSHIP_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select>
       </Field>
       <Field label="Harga (Rp)">
@@ -820,7 +826,7 @@ function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: b
       <Field label="HPP per periode (Rp)" hint="Biaya per bulan/tahun, untuk margin">
         <input name="cost_price" type="number" min="0" defaultValue={plan?.cost_price ?? 0} className={inputCls} />
       </Field>
-      <Field label="Day pass / bulan (Flex)" hint="Hari hot desk gratis per bulan">
+      <Field label="Day pass / bulan (Flex)" hint="Hari hot desk gratis per bulan keanggotaan. Dengan “Hot desk termasuk”, kosongkan (0) untuk hot desk setiap hari; angka di sini jadi batasnya">
         <input name="day_passes_per_month" type="number" min="0" defaultValue={plan?.day_passes_per_month ?? 0} className={inputCls} />
       </Field>
       <Field label="Jam ruang rapat / bulan" hint="Jam gratis per bulan">
@@ -830,7 +836,7 @@ function PlanFields({ plan, allowAllSites }: { plan?: PlanRow; allowAllSites?: b
         <input name="discount_pct" type="number" min="0" max="100" defaultValue={plan?.discount_pct ?? 0} className={inputCls} />
       </Field>
       <div className="sm:col-span-2 grid grid-cols-2 gap-2 pt-7">
-        <Check name="hot_desk_included" label="Hot desk termasuk" defaultChecked={plan?.hot_desk_included} />
+        <Check name="hot_desk_included" label="Hot desk termasuk (setiap hari berlaku)" defaultChecked={plan?.hot_desk_included} />
         <Check name="mail_handling" label="Terima surat" defaultChecked={plan?.mail_handling} />
         <Check name="address_use" label="Alamat perusahaan" defaultChecked={plan?.address_use} />
         {allowAllSites && <Check name="all_sites" label="Berlaku di semua site" />}

@@ -163,8 +163,22 @@ export const MEMBERSHIP_STATUS_LABEL: Record<string, string> = {
  * a week. A yearly one gets a month.
  */
 export function membershipEndsSoon(period: string, daysLeft: number): boolean {
-  return daysLeft >= 0 && daysLeft <= (period === "yearly" ? 30 : 7);
+  // A Day Pass ends the day it is bought: nothing to chase.
+  if (period === "daily") return false;
+  return daysLeft >= 0 && daysLeft <= (period === "yearly" ? 30 : period === "weekly" ? 2 : 7);
 }
+
+/** Membership plan periods (membership_plans_period_check, 20261221090000, 20261222090000). */
+export const MEMBERSHIP_PERIODS = [
+  { value: "daily",   label: "Harian (Day Pass)", per: "hari" },
+  { value: "weekly",  label: "Mingguan",          per: "minggu" },
+  { value: "monthly", label: "Bulanan",           per: "bulan" },
+  { value: "yearly",  label: "Tahunan",           per: "tahun" },
+] as const;
+export const isMembershipPeriod = (v: string) => MEMBERSHIP_PERIODS.some((p) => p.value === v);
+/** "hari" / "bulan" / "tahun": what a plan's price is per. */
+export const membershipPer = (period: string) =>
+  MEMBERSHIP_PERIODS.find((p) => p.value === period)?.per ?? "bulan";
 
 /** Facility (amenity) categories; mirrors amenities_category_check. */
 export const AMENITY_CATEGORIES = ["comfort", "tech", "service", "safety", "other"] as const;

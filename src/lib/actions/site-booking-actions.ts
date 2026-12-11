@@ -9,6 +9,7 @@ import { explainDiscountError, readManualDiscount, resolveDiscounts } from "@/li
 import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { splitByWeight } from "@/lib/coworking/bundle-cost";
+import { guestTenant, resolveBookingGuest, type GuestRow } from "@/lib/coworking/guests";
 
 /**
  * Front-office booking: a meeting room, a studio or a day at a hot desk,
@@ -164,8 +165,6 @@ async function createBundleBooking(siteId: string, bundleId: string, fd: FormDat
   if (membersOnly && !membershipId) {
     return { error: `${membersOnly.unit.name} khusus member. Pilih member, atau daftarkan dulu di halaman Member.` };
   }
-  const tenantName = txt(fd, "tenant_name");
-  if (!tenantName && !membershipId) return { error: "Nama pemesan harus diisi." };
   const folio = txt(fd, "folio");
   const fol = await resolveFolio(admin, folio, membershipId, access.siteId);
   if ("error" in fol) return { error: fol.error };
@@ -230,14 +229,24 @@ async function createBundleBooking(siteId: string, bundleId: string, fd: FormDat
     return { item_id: it.id, name: it.name, qty: Number(c.qty) * n, cost_price: Number(it.cost_price), notes: `Paket: ${bundle.name}` };
   });
 
+  // Not a member: the guest list (20261225090000) — picked, or typed and
+  // found by email, or added. Last, so a refused bundle adds no one.
+  let guest: GuestRow | null = null;
+  if (!membershipId) {
+    const g = await resolveBookingGuest(admin, access.siteId, fd, access.actor.userId);
+    if ("error" in g) return { error: g.error };
+    guest = g.guest;
+  }
+  const who = guest ? guestTenant(guest) : { tenant_name: null, tenant_contact: null };
+
   const { data, error } = await admin.rpc("create_bundle_bookings", {
     p_bundle_id: bundle.id,
     p_slots: slots.map((s, i) => ({
       unit_id: s.unit_id, starts_at: s.starts_at, ends_at: s.ends_at, seats: s.seats,
       total_price: prices[i], discount_amount: discounts[i], extra_cost: extras[i],
     })),
-    p_tenant_name: tenantName,
-    p_tenant_contact: txt(fd, "tenant_contact"),
+    p_tenant_name: who.tenant_name,
+    p_tenant_contact: who.tenant_contact,
     p_notes: txt(fd, "notes"),
     p_membership_id: membershipId,
     p_voucher_id: disc.voucherId,
@@ -255,6 +264,11 @@ async function createBundleBooking(siteId: string, bundleId: string, fd: FormDat
   }
 
   const rows = (data ?? []) as { reservation_code: string }[];
+  if (guest && rows.length) {
+    await admin.from("unit_reservations").update({ guest_id: guest.id })
+      .in("reservation_code", rows.map((r) => r.reservation_code));
+    revalidatePath(`/site/${site.slug}/tamu`);
+  }
   revalidatePath(`/site/${site.slug}/calendar`);
   revalidatePath(`/site/${site.slug}/dashboard`);
   return {
@@ -304,8 +318,6 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     if (unit.requires_membership && !membershipId) {
       return { error: `${unit.name} khusus member. Pilih member, atau daftarkan dulu di halaman Member.` };
     }
-    const tenantName = txt(fd, "tenant_name");
-    if (!tenantName && !membershipId) return { error: "Nama pemesan harus diisi." };
 
     // Pay later on a member folio (20261202090000): the member's own, or
     // their group's. Needs a member; refused at a site run for someone else.
@@ -404,6 +416,16 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     if ("error" in disc) return { error: disc.error };
     const priced = passUnits > 0 || disc.discount > 0;
 
+    // Not a member: the guest list (20261225090000) — picked, or typed and
+    // found by email, or added.
+    let guest: GuestRow | null = null;
+    if (!membershipId) {
+      const g = await resolveBookingGuest(admin, access.siteId, fd, access.actor.userId);
+      if ("error" in g) return { error: g.error };
+      guest = g.guest;
+    }
+    const who = guest ? guestTenant(guest) : { tenant_name: null, tenant_contact: null };
+
     const { data, error } = await admin.rpc("create_unit_reservation_if_available", {
       p_unit_id: unit.id,
       p_user_id: null,
@@ -415,14 +437,18 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
       // Held until someone cancels it: nothing expires front-desk bookings,
       // and a timer the operator cannot see would free a room behind them.
       p_expires_hours: null,
-      p_tenant_name: tenantName,
-      p_tenant_contact: txt(fd, "tenant_contact"),
+      p_tenant_name: who.tenant_name,
+      p_tenant_contact: who.tenant_contact,
       p_notes: txt(fd, "notes"),
       p_membership_id: membershipId,
     });
     if (error) return { error: explain(error.message, unit.name) };
 
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; reservation_code: string; cost_total?: number } | null;
+    if (guest && row?.reservation_code) {
+      await admin.from("unit_reservations").update({ guest_id: guest.id }).eq("reservation_code", row.reservation_code);
+      revalidatePath(`/site/${site.slug}/tamu`);
+    }
 
     // Record what the price was made of. The quota and the voucher are
     // checked again by the database here, under locks (membership_pass_guard,

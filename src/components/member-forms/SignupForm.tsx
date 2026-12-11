@@ -160,7 +160,7 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="Perusahaan"><input name="company_name" maxLength={200} autoComplete="organization" className={flow.field} /></Field>
-        <Field label="Profesi"><input name="profession" maxLength={200} className={flow.field} /></Field>
+        <Field label="Jabatan / Skill"><input name="profession" maxLength={200} placeholder="Desainer, developer, marketing manager…" className={flow.field} /></Field>
       </div>
       {groups.length > 0 && (
         <Field label="Team" hint={`Team atau perusahaan yang sudah terdaftar di ${siteName}.`}>

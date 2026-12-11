@@ -4,7 +4,7 @@ Posisi terakhir pekerjaan, untuk disambung session berikutnya.
 Dokumen pendamping: `AGENTS.md` (aturan), `HANDOFF.md` (catatan teknis yang
 lebih dalam), `ROADMAP.md` (fitur yang belum ada).
 
-Terakhir diperbarui: 2026-12-11 (Front office: meja "Jual membership" tiga jalur — member terdaftar, daftar di meja, scan QR — lalu bayar di tempat; branch `claude/charming-cori-2d66vl`, tanpa migration, **PR #95**; lihat "Sesi 11 Des 2026 (meja membership)") · sebelumnya 2026-12-10 ("Tentang Kami" jadi tautan paling kiri di footer; branch `claude/inspiring-cannon-i674to`, tanpa migration, **PR #94**; lihat "Sesi 10 Des 2026 (About di kiri footer)") · sebelumnya 2026-12-10 (halaman **About us** di `/about`, ditautkan dari footer sebagai "Tentang Kami"; System Reference **versi 64** (`1796875773-65d4`); branch `claude/inspiring-cannon-i674to`, tanpa migration, **PR #93**; lihat "Sesi 10 Des 2026 (About us)") · sebelumnya 2026-12-10 (System Reference **versi 63** (`1796870593-9a70`) untuk semua perubahan PR #76–#91, atas permintaan owner; branch `claude/inspiring-feynman-40uyvk`, tanpa kode/migration, **PR #92**; lihat "Sesi 10 Des 2026 (System Reference v63)") · sebelumnya 2026-12-10 (tagline "An ecosystem of spaces and communities" dihapus dari footer; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #91**; lihat "Sesi 10 Des 2026 (footer tanpa tagline)") · sebelumnya 2026-12-10 (navbar: "Listings" dihapus dari bar, Pricing dan Marketplace (alpha) masuk dropdown Product; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #90**; lihat "Sesi 10 Des 2026 (navbar)") · sebelumnya 2026-12-10 (homepage disederhanakan jadi satu hero layar penuh dengan navbar transparan, logo footer dihapus, lima foto tak terpakai dihapus; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #89**; lihat "Sesi 10 Des 2026 (homepage satu hero)") · sebelumnya 2026-12-10 (bagian "space models" di `/for-operators` memakai empat kategori homepage — Coworking, Creative Hub, Co-living, Hunian Terkelola — dengan deskripsi sudut pandang operator; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #88**; lihat "Sesi 10 Des 2026 (space models)") · sebelumnya 2026-12-09 (tombol "Jelajahi listing" dan "Jelajahi komunitas" di homepage dinonaktifkan, link footer tetap; branch `claude/pensive-mendel-7vrjjd`, tanpa migration, **PR #87**; lihat "Sesi 9 Des 2026 (tombol jelajahi nonaktif)") · sebelumnya 2026-12-09 (panel login langsung di `/account` dan `/site` untuk pengunjung yang belum masuk; branch `claude/pensive-mendel-7vrjjd`, tanpa migration, **PR #86**; juga tombol hero ke `/account`/`/site`, info login setelah pendaftaran member, dan tanda "member menunggu konfirmasi" di Dashboard/Front office; lihat "Sesi 9 Des 2026 (panel login /account dan /site)") · sebelumnya 2026-12-08 (biaya layanan Cosystem Pay 2%/min Rp2.000/maks Rp25.000, bisa diubah di `/admin/settings`; gateway tetap Xendit; biaya Xendit ditanggung site — migration `20261219090000` di produksi sebagai `20261208044959`, **PR #75**, System Reference v62 (`1796705461-6101`), branch `claude/eager-pasteur-unau57`; lihat "Sesi 8 Des 2026 (biaya layanan Cosystem Pay)") · sebelumnya 2026-12-07 (tarif Xendit dicek dan usulan fee Cosystem Pay ditulis di `docs/rencana-pembayaran-site.md`, subbagian "Tarif Xendit dan usulan fee", termasuk tabel total potongan ke owner — dokumen saja, tanpa migration, branch `claude/eager-pasteur-unau57`, **PR #74**; System Reference tidak diubah) · sebelumnya 2026-12-08 (fase 4 rencana panel member — Tagihan & Membership per site, tagihan per site di beranda; tanpa migration; branch `claude/fase-4-panel-member`, **PR #73**, System Reference v60; lihat "Sesi 8 Des 2026 (fase 4 panel member)") · sebelumnya 2026-12-07 (fase 3 rencana panel member — beranda `/account` baru, subhalaman site member `/account/site/[id]` (Dashboard, Event, Peraturan), sidebar "Tempat saya", `requireSiteMember`, `MEMBER_FEATURES`; tanpa migration; branch `claude/fase-3-panel-member-b0u19z`, **PR #72**, System Reference v59; lihat "Sesi 7 Des 2026 (fase 3 panel member)") · sebelumnya 2026-12-07 (subpanel **Kontrak** di panel site + "Tautkan akun" + fungsi `create_unit_contract`, dan fase 2 rencana panel member — penyewa hunian otomatis jadi member; migration `20261217090000` dan `20261218090000` di produksi sebagai `20261207150125` dan `20261207150202`; System Reference v58; branch `claude/nifty-lamport-7gkk9j`, **PR #71**; lihat "Sesi 7 Des 2026 (subpanel Kontrak)" dan "Sesi 7 Des 2026 (penyewa jadi member)") · sebelumnya 2026-12-07 (fase 1 rencana panel member — profil member jadi data akun, `/account/profil`; migration `20261216090000` di produksi sebagai `20261207141644`; branch `claude/elegant-volta-9huphj`, **PR #69**; lihat "Sesi 7 Des 2026 (profil jadi akun)") · sebelumnya 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
+Terakhir diperbarui: 2026-12-11 ("Hot desk termasuk" = hot desk **setiap hari** tanpa biaya, kecuali Day pass/bulan diisi sebagai batas — migration `20261223090000` di produksi sebagai `20261211054952`; PR #96 belum di-merge; lihat "Sesi 11 Des 2026 (hot desk setiap hari)") · sebelumnya 2026-12-11 (paket **Mingguan** (periode `weekly`) dan kuota day pass/jam rapat dihitung per **bulan keanggotaan**, bukan bulan kalender — migration `20261222090000` di produksi sebagai `20261211054140`; paket produksi Co&Co Lokalima: Day Pass Rp100.000, Mingguan Rp400.000, Day Pass 10 Rp700.000, Hot Desk Flex dipensiunkan; **PR #96 belum di-merge** (owner: "nanti dulu"); lihat "Sesi 11 Des 2026 (Mingguan dan Day Pass 10)") · sebelumnya 2026-12-11 (**Day Pass** — periode membership `daily`, satu periode per hari harga penuh, jatah hot desk 1 hari per hari berlaku, tombol booking hot desk di meja Front office; migration `20261221090000` di produksi sebagai `20261211051005`; paket "Day Pass" Rp75.000/hari dibuat di Co&Co Lokalima; branch `claude/charming-cori-2d66vl`, **PR #96**; lihat "Sesi 11 Des 2026 (Day Pass)") · sebelumnya 2026-12-11 (Front office: meja "Jual membership" tiga jalur — member terdaftar, daftar di meja, scan QR — lalu bayar di tempat; branch `claude/charming-cori-2d66vl`, tanpa migration, **PR #95**; lihat "Sesi 11 Des 2026 (meja membership)") · sebelumnya 2026-12-10 ("Tentang Kami" jadi tautan paling kiri di footer; branch `claude/inspiring-cannon-i674to`, tanpa migration, **PR #94**; lihat "Sesi 10 Des 2026 (About di kiri footer)") · sebelumnya 2026-12-10 (halaman **About us** di `/about`, ditautkan dari footer sebagai "Tentang Kami"; System Reference **versi 64** (`1796875773-65d4`); branch `claude/inspiring-cannon-i674to`, tanpa migration, **PR #93**; lihat "Sesi 10 Des 2026 (About us)") · sebelumnya 2026-12-10 (System Reference **versi 63** (`1796870593-9a70`) untuk semua perubahan PR #76–#91, atas permintaan owner; branch `claude/inspiring-feynman-40uyvk`, tanpa kode/migration, **PR #92**; lihat "Sesi 10 Des 2026 (System Reference v63)") · sebelumnya 2026-12-10 (tagline "An ecosystem of spaces and communities" dihapus dari footer; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #91**; lihat "Sesi 10 Des 2026 (footer tanpa tagline)") · sebelumnya 2026-12-10 (navbar: "Listings" dihapus dari bar, Pricing dan Marketplace (alpha) masuk dropdown Product; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #90**; lihat "Sesi 10 Des 2026 (navbar)") · sebelumnya 2026-12-10 (homepage disederhanakan jadi satu hero layar penuh dengan navbar transparan, logo footer dihapus, lima foto tak terpakai dihapus; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #89**; lihat "Sesi 10 Des 2026 (homepage satu hero)") · sebelumnya 2026-12-10 (bagian "space models" di `/for-operators` memakai empat kategori homepage — Coworking, Creative Hub, Co-living, Hunian Terkelola — dengan deskripsi sudut pandang operator; branch `claude/inspiring-feynman-40uyvk`, tanpa migration, **PR #88**; lihat "Sesi 10 Des 2026 (space models)") · sebelumnya 2026-12-09 (tombol "Jelajahi listing" dan "Jelajahi komunitas" di homepage dinonaktifkan, link footer tetap; branch `claude/pensive-mendel-7vrjjd`, tanpa migration, **PR #87**; lihat "Sesi 9 Des 2026 (tombol jelajahi nonaktif)") · sebelumnya 2026-12-09 (panel login langsung di `/account` dan `/site` untuk pengunjung yang belum masuk; branch `claude/pensive-mendel-7vrjjd`, tanpa migration, **PR #86**; juga tombol hero ke `/account`/`/site`, info login setelah pendaftaran member, dan tanda "member menunggu konfirmasi" di Dashboard/Front office; lihat "Sesi 9 Des 2026 (panel login /account dan /site)") · sebelumnya 2026-12-08 (biaya layanan Cosystem Pay 2%/min Rp2.000/maks Rp25.000, bisa diubah di `/admin/settings`; gateway tetap Xendit; biaya Xendit ditanggung site — migration `20261219090000` di produksi sebagai `20261208044959`, **PR #75**, System Reference v62 (`1796705461-6101`), branch `claude/eager-pasteur-unau57`; lihat "Sesi 8 Des 2026 (biaya layanan Cosystem Pay)") · sebelumnya 2026-12-07 (tarif Xendit dicek dan usulan fee Cosystem Pay ditulis di `docs/rencana-pembayaran-site.md`, subbagian "Tarif Xendit dan usulan fee", termasuk tabel total potongan ke owner — dokumen saja, tanpa migration, branch `claude/eager-pasteur-unau57`, **PR #74**; System Reference tidak diubah) · sebelumnya 2026-12-08 (fase 4 rencana panel member — Tagihan & Membership per site, tagihan per site di beranda; tanpa migration; branch `claude/fase-4-panel-member`, **PR #73**, System Reference v60; lihat "Sesi 8 Des 2026 (fase 4 panel member)") · sebelumnya 2026-12-07 (fase 3 rencana panel member — beranda `/account` baru, subhalaman site member `/account/site/[id]` (Dashboard, Event, Peraturan), sidebar "Tempat saya", `requireSiteMember`, `MEMBER_FEATURES`; tanpa migration; branch `claude/fase-3-panel-member-b0u19z`, **PR #72**, System Reference v59; lihat "Sesi 7 Des 2026 (fase 3 panel member)") · sebelumnya 2026-12-07 (subpanel **Kontrak** di panel site + "Tautkan akun" + fungsi `create_unit_contract`, dan fase 2 rencana panel member — penyewa hunian otomatis jadi member; migration `20261217090000` dan `20261218090000` di produksi sebagai `20261207150125` dan `20261207150202`; System Reference v58; branch `claude/nifty-lamport-7gkk9j`, **PR #71**; lihat "Sesi 7 Des 2026 (subpanel Kontrak)" dan "Sesi 7 Des 2026 (penyewa jadi member)") · sebelumnya 2026-12-07 (fase 1 rencana panel member — profil member jadi data akun, `/account/profil`; migration `20261216090000` di produksi sebagai `20261207141644`; branch `claude/elegant-volta-9huphj`, **PR #69**; lihat "Sesi 7 Des 2026 (profil jadi akun)") · sebelumnya 2026-12-07 (rencana akun & panel member site di `/account` — `docs/rencana-panel-member.md`; branch `claude/festive-knuth-mh32z4`, tanpa kode/migration, **PR #68**; lihat "Sesi 7 Des 2026 (rencana panel member)") · sebelumnya 2026-12-07 (judul bagian daftar ruang di homepage jadi "Find a place to work, live, and connect."; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #67**) · sebelumnya 2026-12-07 (foto tak terpakai `eco-hero-community.jpg` dihapus; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #66**) · sebelumnya 2026-12-07 (hero `/for-operators` sekarang `eco-hero-people.webp`, bekas hero homepage; foto kotak "Great spaces bring people together" di homepage diganti `eco-community-table.webp`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #65**) · sebelumnya 2026-12-07 (tagline situs — judul tab dan footer — jadi "An ecosystem of spaces and communities"; headline hero `/for-operators` tetap "Run Your Space."; judul hero homepage lebih besar dan lebih sempit (max 560px, 40px ponsel / s.d. 88px desktop); branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #64**) · sebelumnya 2026-12-07 (hero homepage memakai foto hero `/for-operators` — `hero-coworking.jpg`; branch `claude/upbeat-knuth-8jvqe5`, tanpa migration, **PR #63**) · sebelumnya 2026-12-07 (kanal pembayaran manual per site — fase 1 rencana pembayaran; migration `20261215090000` di produksi sebagai `20261207122745`, **PR #62**, System Reference v56, branch `claude/eager-pasteur-unau57`; lihat "Sesi 7 Des 2026 (kanal pembayaran manual)") · sebelumnya 2026-12-07 (rencana pembayaran member ke site — `docs/rencana-pembayaran-site.md`) · sebelumnya 2026-12-07 (homepage baru "An ecosystem for spaces and communities"; homepage lama pindah ke `/for-operators` — branch `claude/gallant-fermat-ygolf8`, **PR #59**, tanpa migration; lihat "Sesi 7 Des 2026 (homepage ekosistem)") · sebelumnya 2026-12-07 (Resend aktif di production, tinggal tes kirim — **PR #58**) · sebelumnya 2026-12-07 (Resend tersambung: domain `cosystem.co` + DMARC, semua email keluar dari `team@cosystem.co` lewat `EMAIL_FROM` — **PR #57**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-07 (semua email kontak sistem jadi `team@cosystem.co` — **PR #56**, tanpa migration; lihat "Sesi 7 Des 2026") · sebelumnya 2026-12-06 (direktori publik pindah dari `/tempat` ke
 `/search-site`, `/tempat` dialihkan — branch `claude/funny-hamilton-u1nq2q`,
 **PR #55**, tanpa migration; lihat "Sesi 6 Des 2026 (lanjutan 17)"; System Reference versi 53) ·
 sebelumnya ("Aturan rumah" jadi "Peraturan"; peraturan
@@ -57,6 +57,228 @@ harga, Flex, diskon/voucher, metode bayar, HPP — **PR #39**; System
 Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
+
+### Sesi 11 Des 2026 (Jabatan / Skill) — PR #96
+
+Lanjutan di PR yang sama (belum di-merge). Owner: field "profesi" di data
+member jadi **"Jabatan / Skill"**, dan field ini juga ada di data tamu.
+
+- Label saja untuk member — kolomnya tetap `users.profession`: form tambah
+  dan ubah member, formulir pendaftaran publik (`SignupForm`), daftar
+  pendaftar dan teks "Selalu ada di formulir" (`SignupForms`), profil
+  /account (`profile.profession`: "Jabatan / Skill" / "Job title / Skill").
+- **Migration `20261226090000_site_guests_profession.sql`** — lokal dan
+  **produksi** (versi `20261211070108`): `site_guests.profession` (opsional,
+  ≤ 200). Form tamu (booking dan halaman Guests) punya field "Jabatan /
+  Skill"; daftar tamu menampilkannya bersama perusahaan dan bisa dicari;
+  "Jadikan member" menyalinnya ke profil akun bila masih kosong.
+- **Tes**: `test-guests` 22/0 (field baru di form, daftar, dan akun hasil
+  Jadikan member); `tsc` dan `next build` bersih. `test-account-profile`
+  gagal di dua cek lama yang tak terkait (redirect login dan ganti password,
+  berubah sejak panel login PR #86).
+
+### Sesi 11 Des 2026 (daftar tamu) — PR #96
+
+Lanjutan di PR yang sama (belum di-merge). Owner: tamu yang bukan member
+(mis. booking ruang rapat) perlu guest list — "Nama lengkap, nama panggilan,
+perusahaan, telepon, email, sosmed. Yang wajib hanya email dan Nama lengkap".
+
+- **Migration `20261225090000_site_guests.sql`** — lokal dan **produksi**
+  (versi `20261211063135`): tabel `site_guests` (per site; nama lengkap dan
+  email wajib, email huruf kecil dan unik per site; nickname, company, phone,
+  social_media, notes opsional; `site_member_id` bila sudah jadi member).
+  Service-role only (RLS on, grant anon/authenticated dicabut — dicek di
+  produksi). `unit_reservations.guest_id` (ON DELETE SET NULL). Tidak ada
+  backfill: produksi tidak punya booking per jam/hari tanpa akun.
+- **Booking (Front office dan Kalender)**: bila pemesan bukan member dan unit
+  tidak khusus member, form meminta **tamu** — pilih dari daftar tamu, atau
+  isi tamu baru (`src/components/forms/GuestFields.tsx`). Field ketik
+  "Nama pemesan"/"Kontak" diganti. Server (`src/lib/coworking/guests.ts`,
+  `resolveBookingGuest`): email yang sama = tamu yang sama (field kosong
+  diisi, yang ada tidak ditimpa), dibuat terakhir supaya booking yang ditolak
+  tidak menambah tamu. `tenant_name`/`tenant_contact` tetap ditulis
+  ("Nama · Perusahaan", "telepon · email") agar halaman lama tetap jalan.
+  Paket (bundle) juga.
+- **Halaman Guests** `/site/[id]/tamu` (menu setelah Member; perlu
+  `site.members.view` atau `site.reservations`): kunjungan, total, terakhir
+  datang, cari, ubah, dan **Jadikan member** (`site.members`): akun dicari/
+  dibuat dari email, jadi member aktif (perusahaan ikut), booking tamu itu
+  pindah ke akunnya, nickname/sosmed mengisi profil yang masih kosong.
+  `src/lib/actions/guest-actions.ts`.
+- **Tes**: `scripts/test-guests.js` baru 21/0 (termasuk kontrak coworking →
+  member dari migration sebelumnya). `test-bundles` 53/0 dan
+  `test-front-office-booking` (31 cek lulus, berhenti di tempat lama "Lounge
+  bersama") diubah ke field tamu. `test-front-office-membership-desk` 53/0,
+  `test-walk-in-sales` 29/0, `test-folio` 42/0. `test-site-isolation`:
+  daftar halaman ditambah `/tamu` dan `/kontrak`, tapi tes ini sudah basi
+  sebelumnya (berhenti di "action retireUnit not in manifest").
+- System Reference: tabel baru `site_guests` dan halaman Guests belum ada di
+  sana — disebut di chat, artifact tidak diubah.
+
+### Sesi 11 Des 2026 (penyewa jadi member di semua site) — PR #96
+
+Lanjutan di PR yang sama (belum di-merge). Owner: "Kalau membership saja
+tidak bayar, jadi yang dia bayar adalah paketnya atau sewa ruangan. … yang
+sudah punya ruangan seperti sewa tapi belum jadi member bisa kita daftarkan
+dan tautkan ke paket sewa ruangan tadi." Istilah: **member** = pendaftaran
+gratis (`site_members`); **paket membership** = yang dibayar (`memberships`).
+
+- **Migration `20261224090000_tenants_become_members_everywhere.sql`** — lokal
+  dan **produksi** (versi `20261211060956`): `reservation_makes_member` tidak
+  lagi membatasi ke site hunian. Kontrak bulanan/lease ber-akun (pending atau
+  confirmed) di site apa pun → penyewa jadi member aktif, termasuk lewat
+  "Tautkan akun" di Kontrak. Booking per jam/hari (meeting room, hot desk
+  sehari) tetap tidak membuat member. Backfill produksi: 0 baris (dua kontrak
+  lease berjalan, RO6 dan RO10, belum punya akun — mereka jadi member begitu
+  staf menekan "Tautkan akun").
+- **Aplikasi**: tombol Front office "Jual membership" → **"Jual paket
+  membership"** (juga "… lain"); catatan form Tautkan akun kini "otomatis jadi
+  member site ini (gratis)"; `linkContractAccount` ikut me-revalidate halaman
+  Member.
+- **Tes**: cek SQL lokal (kontrak coworking tanpa akun → ditautkan → member
+  aktif "Otomatis dari kontrak …"; hourly tidak); `test-front-office-membership-desk`
+  53/0; `tsc` dan `next build` bersih.
+- Belum diputuskan owner: kontrak sewa ruangan **tidak** memberi hot desk
+  (hot desk hanya dari paket). Usulan **guest list** untuk tamu non-member
+  (pemesan meeting room) masih dibahas — lihat jawaban di chat sesi ini.
+- System Reference: §-bagian penyewa jadi member (fase 2 panel member) kini
+  berlaku untuk semua jenis site — disebut di chat, artifact tidak diubah.
+
+### Sesi 11 Des 2026 (hot desk setiap hari) — PR #96
+
+Lanjutan di PR yang sama (belum di-merge). Owner: "Coworking Bulanan memang
+menggunakan hotdesk … dia boleh pakai hotdesk. Semua membership yang di atas
+otomatis pakai hotdesk karena tidak ada sewa ruangan." Paket private desk
+menyusul setelah private desk tersedia.
+
+- **Migration `20261223090000_hot_desk_every_day.sql`** — lokal dan
+  **produksi** (versi `20261211054952`): `membership_day_pass_entitlement`
+  kini juga untuk bulanan/tahunan — `hot_desk_included` dan Day pass/bulan 0
+  → `day_passes_per_month` = 31 (setiap hari bulan keanggotaan); angka yang
+  diisi tetap jadi batas (paket Virtual Office: 1/2/5, catatannya "daily pass
+  1×/bulan", "Flex 2/5"). Harian/mingguan tetap = jumlah hari. Backfill: 13
+  membership berjalan (semuanya dummy: Dedicated Member, Hot Desk Flex) → 31.
+- **Aplikasi**: centang jadi "Hot desk termasuk (setiap hari berlaku)";
+  petunjuk Day pass/bulan: kosongkan untuk setiap hari, angka = batas; kartu
+  paket di Prices "hot desk tiap hari berlaku" bila tanpa angka; meja Front
+  office menawarkan booking hot desk hari ini untuk setiap paket yang memberi
+  hot desk (setiap hari atau berjatah), Day Pass tetap semua harinya.
+- **Tes**: `test-front-office-membership-desk` 53/0 (baru: Coworking Bulanan →
+  31, hot desk hari ini Rp0; hot desk + angka 1 tetap 1).
+  `test-memberships-and-events` 47/0, `test-membership-ledger` 38/0,
+  `test-folio` 42/0, `test-pricing` 34 cek lulus (berhenti di tempat lama).
+- Temuan "Coworking Bulanan memberi 0 hari" di sesi sebelumnya **selesai**
+  dengan ini.
+- Owner: paket "Day Pass 10" diganti nama jadi **"Flex 10 days"** (produksi,
+  data saja; isi tetap Rp700.000, 10 hari per bulan keanggotaan).
+
+### Sesi 11 Des 2026 (Mingguan dan Day Pass 10) — PR #96
+
+Lanjutan di branch dan PR yang sama. Owner: Day Pass Rp100.000; "hapus saja
+paket yang hotdesk"; paket Mingguan Rp400.000; "Day Pass 10" bukan dummy
+lagi, Rp700.000, 10 hari dalam satu bulan sebelum expired. **Merge ditunda
+owner** ("nanti dulu") — kode belum di produksi; database sudah.
+
+- **Migration `20261222090000_weekly_plans_quota_by_membership_month.sql`** —
+  lokal dan **produksi** (versi `20261211054140`):
+  - periode `weekly` (CHECK di plans dan memberships);
+    `generate_membership_periods` melangkah 7 hari (pakai `interval * n`;
+    term yang berakhir di tengah minggu diprorata per hari);
+  - `membership_day_pass_entitlement` juga untuk `weekly` (+ hot desk → jatah
+    = jumlah hari);
+  - **kuota per bulan keanggotaan**: fungsi baru `membership_quota_window
+    (membership, hari)` — bulan keanggotaan yang memuat hari itu (anchor
+    `starts_on`, seperti periode tagihan), atau seluruh masa berlaku untuk
+    harian/mingguan. `membership_pass_guard` dan `membership_usage` memakai
+    jendela itu (tanda tangan `membership_usage` sama; `p_month` kini berarti
+    "hari mana pun"). Sebelumnya per bulan kalender: Day Pass 10 yang dibeli
+    tanggal 20 bisa memakai 10 hari di bulan itu dan 10 lagi di bulan
+    berikutnya;
+  - grant: `membership_quota_window` dan `membership_day_pass_entitlement`
+    hanya `service_role` (yang terakhir terlewat di `20261221090000`).
+- **Aplikasi**: "Mingguan" / "/minggu" (`MEMBERSHIP_PERIODS`), `termEnd
+  ('weekly')` = mulai + 6 hari, `membershipEndsSoon` mingguan = 2 hari;
+  meja Front office: paket mingguan + hot desk membooking hot desk **hari
+  ini** saja (hari lain saat member datang), Day Pass membooking semua
+  harinya; kartu paket di Prices menulis "hot desk tiap hari berlaku" untuk
+  harian/mingguan; kolom "Kuota bulan ini" di halaman member jadi "Kuota
+  periode ini".
+- **Data produksi** (Co&Co Lokalima):
+  - Day Pass → Rp100.000 (catatan dirapikan);
+  - "Hot Desk Flex · dummy" → `retired` (paket tidak pernah dihapus; 8
+    membership dummy merujuknya, 6 masih berjalan);
+  - "Day Pass 10 · dummy" → **Day Pass 10**, Rp700.000, 10 day pass/bulan,
+    hot desk tidak dicentang (jatah lewat kuota), catatan baru. 6 membership
+    dummy lama menyimpan salinan paketnya sendiri dan tidak berubah;
+  - paket baru **Mingguan**, weekly, Rp400.000, hot desk termasuk.
+- **Temuan untuk owner (diselesaikan di sesi "hot desk setiap hari"):** "Coworking Bulanan" (Rp1.000.000,
+  "akses hot desk setiap hari") memberi 0 hari hot desk gratis — centang
+  "Hot desk termasuk" di paket bulanan tidak memengaruhi harga booking, dan
+  paket Virtual Office memakai centang yang sama untuk "hot-seat area
+  publik". Usul: isi "Day pass / bulan" = 31 pada Coworking Bulanan, atau
+  putuskan arti centang itu untuk paket bulanan.
+- **Tes**: `test-front-office-membership-desk` 49/0 (baru: mingguan — /minggu,
+  selesai +6, 1 periode Rp400.000, jatah 7, hot desk hari ini Rp0; Day Pass
+  10 — 6 hari Maret + 4 hari April dalam satu bulan keanggotaan, hari ke-11
+  ditolak walau bulan kalender baru, `membership_usage` 10/10).
+  `test-memberships-and-events` 47/0, `test-membership-ledger` 38/0,
+  `test-folio` 42/0, `test-bundles` 53/0, `test-walk-in-sales` 29/0,
+  `test-pricing` 34 cek lulus termasuk kuota Flex (berhenti di tempat lama).
+
+### Sesi 11 Des 2026 (Day Pass) — PR #96
+
+Branch `claude/charming-cori-2d66vl`, dibuat ulang dari `main` setelah
+PR #95. Owner: "selesaikan masalah day pass, karena sangat mungkin banyak
+yang mengambil paket ini." Masalahnya: periode membership hanya
+bulanan/tahunan, dan membership 1 hari di paket bulanan diprorata
+`generate_membership_periods` jadi 1/30 harga (Rp50.000 → Rp1.667 di buku
+besar).
+
+- **Migration `20261221090000_daily_membership_day_pass.sql`** — lokal sudah
+  (`npx supabase migration up --local`) dan **produksi** (`apply_migration`,
+  versi tercatat `20261211051005`; diverifikasi: CHECK baru dan trigger
+  ada):
+  - `daily` di `membership_plans_period_check` dan `memberships_period_check`;
+  - `generate_membership_periods`: langkah per hari untuk `daily` — satu
+    periode per hari, harga penuh, tidak pernah diprorata; bulanan/tahunan
+    tidak berubah;
+  - trigger `memberships_day_pass_entitlement` (fungsi
+    `membership_day_pass_entitlement`): membership `daily` dengan
+    `hot_desk_included` mendapat `day_passes_per_month` = jumlah hari
+    berlakunya, saat insert dan saat periode/tanggal/hot desk berubah. Kuota
+    yang ada (`membership_pass_guard`) yang menegakkannya, dan booking harus
+    di dalam masa berlaku, jadi N hari tidak bisa memakai lebih dari N.
+- **Aplikasi**: `MEMBERSHIP_PERIODS`, `isMembershipPeriod`, `membershipPer`
+  (taxonomy) — pilihan "Harian (Day Pass)" di form paket, label "/hari" di
+  Prices, form membership, dan form team; validasi `createPlan`/`updatePlan`
+  menerima `daily`; `termEnd('daily')` = hari mulai (tanggal selesai
+  otomatis sama dengan mulai; bisa diubah untuk Day Pass beberapa hari);
+  `membershipEndsSoon` tidak menandai Day Pass. Petunjuk kolom "Day pass /
+  bulan" menyebut jatah otomatis untuk paket harian.
+- **Meja Front office**: setelah Day Pass (paket harian + hot desk) tersimpan,
+  kotak "Day Pass: hot desk hari ini" dengan satu tombol booking
+  (`createSiteReservation` dengan membership; pilihan meja bila hot desk
+  lebih dari satu). Booking memakai jatah Day Pass → Rp0. Tombol "Lanjut:
+  booking" jadi "Booking ruangan lain".
+- Day Pass (harga termurah) kini jadi paket terpilih pertama di form.
+- **Tes**: `test-front-office-membership-desk` 39/0 (baru: Day Pass 1 hari —
+  `/hari`, selesai = mulai, 1 periode Rp50.000, `unearned_revenue`
+  Rp50.000, hot desk Rp0 dengan `pass_units` 1; Day Pass 3 hari — 3 periode,
+  jatah 3, booking 3 hari Rp0, jatah tidak bisa melebihi hari).
+  `test-membership-ledger` 38/0, `test-memberships-and-events` 47/0,
+  `test-folio` 42/0; `test-pricing` sama dengan sebelumnya (berhenti di
+  Payment Methods, cacat lama). `test-member-groups` berhenti sebelum cek
+  pertama di tombol "Tambah team" — tidak ditelusuri; bagian Team tidak
+  diubah kecuali label harga paket.
+- **Paket dibuat di produksi** atas permintaan owner ("buatkan paket
+  tersebut, nanti saya tinggal update"): **Day Pass** di Co&Co Lokalima
+  (`1e24279d-…`), harian, Rp75.000 (disamakan dengan hot desk harian),
+  hot desk termasuk, aktif. Owner akan menyesuaikan harga/isi di Prices.
+  Jangan tertukar dengan paket dummy lama "Day Pass 10 · dummy" (bulanan,
+  Flex 10 hari).
+- System Reference **tidak diubah**. Bila owner meminta: tabel membership
+  (§ skema, kolom `period`), ledger membership (periode harian), dan front
+  office (Day Pass + booking hot desk).
 
 ### Sesi 11 Des 2026 (meja membership) — PR #95
 
