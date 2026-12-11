@@ -19,6 +19,7 @@ import { DiscountFields } from "@/components/forms/DiscountFields";
 import { PaymentChannelSelect } from "@/components/forms/PaymentChannelSelect";
 import type { PaymentChannelOption } from "@/lib/coworking/payment-channels";
 import { compressPhoto } from "@/lib/client/compress-photo";
+import { termEnd } from "@/lib/coworking/membership-term";
 
 const inputCls = flow.field;
 const areaCls = flow.textarea;
@@ -227,13 +228,21 @@ function Th({ children, className = "" }: { children: React.ReactNode; className
 
 // ─── Add / edit a member ────────────────────────────────────────────────────
 
-export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
+export function AddMemberForm({ siteId, siteSlug, defaultOpen = false, onCreated, onCancel }: {
   siteId: string; siteSlug: string;
   /** Open at once: the front office's "Tambah member" link lands here (?tambah=1). */
   defaultOpen?: boolean;
+  /**
+   * Embedded (the front office's membership desk): called with the new
+   * member instead of going to their page, and the form is always open.
+   */
+  onCreated?: (m: { id: string; name: string; created: boolean; note: string | null }) => void;
+  /** Embedded: what "Batal" does. */
+  onCancel?: () => void;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(defaultOpen);
+  const embedded = !!onCreated;
+  const [open, setOpen] = useState(defaultOpen || embedded);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -257,6 +266,10 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
     const res = await addSiteMember(siteId, fd);
     setBusy(false);
     if ("error" in res) { setError(res.error ?? "Gagal menyimpan."); return; }
+    if (onCreated) {
+      onCreated({ id: res.id, name: String(fd.get("name") ?? ""), created: res.created, note: res.note });
+      return;
+    }
     if (res.note) alert(res.note);
     router.push(`/site/${siteSlug}/members/${res.id}${res.created ? "?baru=akun" : "?baru=1"}`);
   }
@@ -270,7 +283,7 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
   }
 
   return (
-    <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
+    <form onSubmit={onSubmit} className={embedded ? "" : "bg-white border border-line rounded-3xl p-6 shadow-card"} data-add-member-form>
       <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Member baru</h2>
       <p className="text-sm text-ink-3 mb-5 max-w-2xl">
         Setiap member adalah akun Cosystem. Kalau email ini sudah punya akun, akun itu
@@ -335,7 +348,7 @@ export function AddMemberForm({ siteId, siteSlug, defaultOpen = false }: {
         <button type="submit" disabled={busy} className={pill.primarySm}>
           {busy ? "Menyimpan…" : "Simpan member"}
         </button>
-        <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>
+        <button type="button" onClick={() => { setError(""); if (onCancel) onCancel(); else setOpen(false); }} className={smallBtn}>
           Batal
         </button>
       </div>
@@ -540,8 +553,23 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
 
 // ─── Memberships ────────────────────────────────────────────────────────────
 
-export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership", groupName = null, canManualDiscount = false }: {
+export function NewMembershipForm({
+  siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership", groupName = null, canManualDiscount = false,
+  memberName, today, defaultOpen = false, defaultStatus = "pending", onCreated, onCancel,
+}: {
   siteId: string;
+  /** The fixed member's name, shown when the form is for one member chosen elsewhere (front office). */
+  memberName?: string;
+  /** Today in Jakarta (YYYY-MM-DD): the start date is filled with it and the end follows the plan. */
+  today?: string;
+  /** Open at once, without the "Jual membership" button (front office). */
+  defaultOpen?: boolean;
+  /** The status the form starts on: "active" at the desk, where the member is standing there. */
+  defaultStatus?: "pending" | "active";
+  /** Called with the new membership instead of closing the form. */
+  onCreated?: (m: { id: string; memberId: string; folio: boolean; warning: string | null }) => void;
+  /** What "Batal" does when the form was opened for someone (front office). */
+  onCancel?: () => void;
   /** site.billing: may give a manual discount on the fee. */
   canManualDiscount?: boolean;
   /** The member it is for (the member's page). */
@@ -554,12 +582,22 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
   label?: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
   const sellable = plans.filter((p) => p.status === "active");
+  // Dates: with `today`, start today and end one period of the chosen plan
+  // later; the end keeps following the plan and the start until it is typed in.
+  const [planId, setPlanId] = useState(sellable[0]?.id ?? "");
+  const periodOf = (id: string) => sellable.find((p) => p.id === id)?.period ?? "monthly";
+  const [startsOn, setStartsOn] = useState(today ?? "");
+  const [endsOn, setEndsOn] = useState(today ? termEnd(today, periodOf(sellable[0]?.id ?? "")) : "");
+  const [endTouched, setEndTouched] = useState(false);
+  const follow = (start: string, plan: string) => {
+    if (!endTouched && /^\d{4}-\d{2}-\d{2}$/.test(start)) setEndsOn(termEnd(start, periodOf(plan)));
+  };
   const [pickedMember, setPickedMember] = useState("");
   const [folio, setFolio] = useState<"" | "member" | "group">("");
   const memberGroup = siteMemberId ? groupName : (members ?? []).find((m) => m.id === pickedMember)?.group_name ?? null;
@@ -568,9 +606,15 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(""); setWarning(""); setBusy(true);
-    const res = await createMembership(siteId, new FormData(e.currentTarget));
+    const fd = new FormData(e.currentTarget);
+    const res = await createMembership(siteId, fd);
     setBusy(false);
     if (res?.error) { setError(res.error); return; }
+    if (onCreated && res?.id) {
+      onCreated({ id: res.id, memberId: String(fd.get("site_member_id") ?? ""), folio: !!fd.get("folio"), warning: res.warning ?? null });
+      startTransition(() => router.refresh());
+      return;
+    }
     if (res?.warning) setWarning(res.warning);
     setOpen(false);
     startTransition(() => router.refresh());
@@ -590,15 +634,19 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
   return (
     <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
       {siteMemberId && <input type="hidden" name="site_member_id" value={siteMemberId} />}
-      <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Membership baru</h3>
+      <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">
+        Membership baru{memberName ? <span className="text-ink-3 font-bold"> · {memberName}</span> : null}
+      </h3>
       <p className="text-sm text-ink-3 mb-5">
         Hak member disalin dari paket saat disimpan, dan tidak ikut berubah kalau paketnya nanti diubah.
-        Membership baru selalu belum lunas; pelunasan dicatat terpisah oleh bagian keuangan.
+        {onCreated
+          ? " Membership tersimpan belum lunas; pembayarannya di langkah berikutnya."
+          : " Membership baru selalu belum lunas; pelunasan dicatat terpisah oleh bagian keuangan."}
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {!siteMemberId && (
-          <Field label="Member" className="sm:col-span-2" hint="Belum terdaftar? Tambahkan dulu sebagai member">
+          <Field label="Member" className="sm:col-span-2" hint={onCreated ? "Belum terdaftar? Pakai “Daftar di meja” atau “Scan QR” di atas." : "Belum terdaftar? Tambahkan dulu sebagai member"}>
             <SearchSelect name="site_member_id" required value={pickedMember}
               onChange={(v) => { setPickedMember(v); setFolio(""); }} className={inputCls}
               placeholder="Ketik nama member…"
@@ -606,7 +654,8 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
           </Field>
         )}
         <Field label="Paket" className="sm:col-span-2">
-          <select name="plan_id" defaultValue={sellable[0]?.id ?? ""} className={inputCls}>
+          <select name="plan_id" value={planId} className={inputCls}
+            onChange={(e) => { setPlanId(e.target.value); follow(startsOn, e.target.value); }}>
             <option value="">— tanpa paket —</option>
             {sellable.map((p) => (
               <option key={p.id} value={p.id}>
@@ -616,10 +665,12 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
           </select>
         </Field>
         <Field label="Mulai">
-          <input type="date" name="starts_on" required className={inputCls} />
+          <input type="date" name="starts_on" required className={inputCls} value={startsOn}
+            onChange={(e) => { setStartsOn(e.target.value); follow(e.target.value, planId); }} />
         </Field>
-        <Field label="Selesai">
-          <input type="date" name="ends_on" required className={inputCls} />
+        <Field label="Selesai" hint={today && !endTouched ? "Otomatis satu periode paket; bisa diubah" : undefined}>
+          <input type="date" name="ends_on" required className={inputCls} value={endsOn}
+            onChange={(e) => { setEndsOn(e.target.value); setEndTouched(true); }} />
         </Field>
         <Field label="Harga" hint="Kosongkan untuk memakai harga paket">
           <input name="price" type="number" min="0" className={inputCls} />
@@ -635,7 +686,7 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
           </Field>
         )}
         <Field label="Status">
-          <select name="status" defaultValue="pending" className={inputCls}>
+          <select name="status" defaultValue={defaultStatus} className={inputCls}>
             <option value="pending">Menunggu</option>
             <option value="active">Aktif</option>
           </select>
@@ -659,7 +710,7 @@ export function NewMembershipForm({ siteId, siteMemberId, members, plans, defaul
         <button type="submit" disabled={busy} className={pill.primarySm}>
           {busy ? "Menyimpan…" : "Simpan membership"}
         </button>
-        <button type="button" onClick={() => { setOpen(false); setError(""); }} className={smallBtn}>
+        <button type="button" onClick={() => { setError(""); if (onCancel) onCancel(); else setOpen(false); }} className={smallBtn}>
           Batal
         </button>
       </div>

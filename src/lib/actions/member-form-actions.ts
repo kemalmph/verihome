@@ -140,6 +140,30 @@ export async function listApplications(siteId: string): Promise<ApplicationRow[]
   return [...(pending ?? []), ...(decided ?? [])].map(appRow);
 }
 
+/**
+ * The applications waiting for a decision, oldest first — what the front
+ * office's QR desk polls while a walk-in fills the form on their phone.
+ * Only what the desk shows; the full row stays on Member → Formulir.
+ */
+export async function listPendingApplications(siteId: string): Promise<PendingApplication[]> {
+  await requireSiteAccess(siteId, "site.members.view");
+  const { data } = await createAdminClient().from("site_member_applications")
+    .select("id, name, email, phone, created_at, group_id, site_member_forms(title), site_member_groups(name)")
+    .eq("site_id", siteId).eq("status", "pending").order("created_at").limit(50);
+  const one = <T,>(v: unknown) => (Array.isArray(v) ? v[0] : v) as T | null;
+  return (data ?? []).map((a) => ({
+    id: a.id as string, name: a.name as string, email: a.email as string, phone: (a.phone as string | null) ?? null,
+    created_at: a.created_at as string,
+    form_title: one<{ title: string }>(a.site_member_forms)?.title ?? "Formulir",
+    group_name: one<{ name: string }>(a.site_member_groups)?.name ?? null,
+  }));
+}
+
+export interface PendingApplication {
+  id: string; name: string; email: string; phone: string | null; created_at: string;
+  form_title: string; group_name: string | null;
+}
+
 /** What a member sent through the site's forms (their accepted applications). */
 export async function memberApplications(siteId: string, memberId: string): Promise<ApplicationRow[]> {
   await requireSiteAccess(siteId, "site.members.view");
