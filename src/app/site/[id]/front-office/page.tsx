@@ -7,6 +7,7 @@ import { getSiteCalendar } from "@/lib/actions/coworking-calendar";
 import { listMemberships, listPlans } from "@/lib/actions/membership-actions";
 import { listSiteMembers } from "@/lib/actions/site-member-actions";
 import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
+import { guestOptions } from "@/lib/actions/guest-actions";
 import { NewBookingForm } from "../calendar/BookingForm";
 import { MembershipDesk, type SignupFormQr } from "./MembershipDesk";
 import { pill } from "@/components/brand/styles";
@@ -235,7 +236,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
           )}
 
           {canBook && (
-            <Counter id="booking" icon="meeting_room" title="Sewa ruangan" text="Ruang rapat atau studio per jam, hot desk per hari.">
+            <Counter id="booking" icon="meeting_room" title="Sewa ruangan" text="Ruang rapat atau studio per jam, hot desk per hari. Pemesan yang bukan member masuk daftar tamu.">
               <NewBookingForm
                 siteId={site.id}
                 siteSlug={site.slug}
@@ -246,6 +247,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
                 closingTime={site.closing_time}
                 bundles={bookingBundles}
                 canManualDiscount={can("site.billing")}
+                guests={canBook ? await guestOptions(id) : []}
               />
             </Counter>
           )}

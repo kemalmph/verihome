@@ -6,6 +6,7 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSiteCalendar, type CalBooking } from "@/lib/actions/coworking-calendar";
 import { unitTypeLabel } from "@/lib/coworking/taxonomy";
 import { NewEventForm, EventControls } from "./EventForm";
+import { guestOptions } from "@/lib/actions/guest-actions";
 import { NewBookingForm } from "./BookingForm";
 import { listMemberships } from "@/lib/actions/membership-actions";
 import { listBundles } from "@/lib/actions/bundle-actions";
@@ -116,6 +117,7 @@ export default async function SiteCalendarPage({
                 closingTime={site.closing_time}
                 bundles={bookingBundles}
                 canManualDiscount={hasSitePermission(access.perms, "site.billing")}
+                guests={canBook ? await guestOptions(site.id) : []}
               />
             )}
             {canEvents && (

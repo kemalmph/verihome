@@ -941,7 +941,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // as A's dashboard.
   const SITE_PAGES = [
     ["", ["site.view"]], ["/front-office", ["site.reservations", "site.members"]],
-    ["/members", ["site.members.view"]], ["/facilities", ["site.view"]],
+    ["/members", ["site.members.view"]], ["/tamu", ["site.members.view", "site.reservations"]],
+    ["/kontrak", ["site.reservations.view"]], ["/facilities", ["site.view"]],
     ["/calendar", ["site.reservations.view"]], ["/finance", ["site.billing"]],
     ["/staff", ["site.staff"]], ["/prices", ["site.units", "site.catalog"]],
     ["/photos", ["site.settings"]], ["/payment-channels", ["site.settings"]],

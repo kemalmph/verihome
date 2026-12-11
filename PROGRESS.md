@@ -58,6 +58,44 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 11 Des 2026 (daftar tamu) — PR #96
+
+Lanjutan di PR yang sama (belum di-merge). Owner: tamu yang bukan member
+(mis. booking ruang rapat) perlu guest list — "Nama lengkap, nama panggilan,
+perusahaan, telepon, email, sosmed. Yang wajib hanya email dan Nama lengkap".
+
+- **Migration `20261225090000_site_guests.sql`** — lokal dan **produksi**
+  (versi `20261211063135`): tabel `site_guests` (per site; nama lengkap dan
+  email wajib, email huruf kecil dan unik per site; nickname, company, phone,
+  social_media, notes opsional; `site_member_id` bila sudah jadi member).
+  Service-role only (RLS on, grant anon/authenticated dicabut — dicek di
+  produksi). `unit_reservations.guest_id` (ON DELETE SET NULL). Tidak ada
+  backfill: produksi tidak punya booking per jam/hari tanpa akun.
+- **Booking (Front office dan Kalender)**: bila pemesan bukan member dan unit
+  tidak khusus member, form meminta **tamu** — pilih dari daftar tamu, atau
+  isi tamu baru (`src/components/forms/GuestFields.tsx`). Field ketik
+  "Nama pemesan"/"Kontak" diganti. Server (`src/lib/coworking/guests.ts`,
+  `resolveBookingGuest`): email yang sama = tamu yang sama (field kosong
+  diisi, yang ada tidak ditimpa), dibuat terakhir supaya booking yang ditolak
+  tidak menambah tamu. `tenant_name`/`tenant_contact` tetap ditulis
+  ("Nama · Perusahaan", "telepon · email") agar halaman lama tetap jalan.
+  Paket (bundle) juga.
+- **Halaman Guests** `/site/[id]/tamu` (menu setelah Member; perlu
+  `site.members.view` atau `site.reservations`): kunjungan, total, terakhir
+  datang, cari, ubah, dan **Jadikan member** (`site.members`): akun dicari/
+  dibuat dari email, jadi member aktif (perusahaan ikut), booking tamu itu
+  pindah ke akunnya, nickname/sosmed mengisi profil yang masih kosong.
+  `src/lib/actions/guest-actions.ts`.
+- **Tes**: `scripts/test-guests.js` baru 21/0 (termasuk kontrak coworking →
+  member dari migration sebelumnya). `test-bundles` 53/0 dan
+  `test-front-office-booking` (31 cek lulus, berhenti di tempat lama "Lounge
+  bersama") diubah ke field tamu. `test-front-office-membership-desk` 53/0,
+  `test-walk-in-sales` 29/0, `test-folio` 42/0. `test-site-isolation`:
+  daftar halaman ditambah `/tamu` dan `/kontrak`, tapi tes ini sudah basi
+  sebelumnya (berhenti di "action retireUnit not in manifest").
+- System Reference: tabel baru `site_guests` dan halaman Guests belum ada di
+  sana — disebut di chat, artifact tidak diubah.
+
 ### Sesi 11 Des 2026 (penyewa jadi member di semua site) — PR #96
 
 Lanjutan di PR yang sama (belum di-merge). Owner: "Kalau membership saja

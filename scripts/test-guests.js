@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+/**
+ * Guest list (site_guests, 20261225090000; owner, 11 Dec 2026), end to end.
+ *
+ * A meeting room booked at the front office for someone who is not a member
+ * asks for a guest: full name and email required, nickname, company, phone
+ * and social media optional. The guest is added to the site's list and the
+ * booking points at them. The same email again is the same guest (blanks
+ * filled, nothing overwritten); next time the desk picks them from the list.
+ * Missing email is refused. The Guests page lists visits and spend, edits a
+ * guest, and "Jadikan member" registers them: an active site member, their
+ * bookings now on the account, nickname and social media on the profile.
+ * Another site's staff cannot see the list. Also: a coworking contract linked
+ * to an account makes the tenant a member (20261224090000).
+ *
+ * Needs the local stack and a built app started with the local Supabase env:
+ *   npx supabase start && npm run build && npm run start
+ *   ANON=… SERVICE=… NODE_PATH=<dir with pg, @supabase/*> node scripts/test-guests.js
+ * ANON / SERVICE are the local keys from `npx supabase status` (never written
+ * to a file). OUT=<dir> also saves screenshots there.
+ */
+const { chromium } = require("playwright");
+const { Client } = require("pg");
+const { createClient } = require("@supabase/supabase-js");
+const { createServerClient } = require("@supabase/ssr");
+const OUT = process.env.OUT, SUPA = "http://127.0.0.1:54321", BASE = "http://127.0.0.1:3000";
+const RUN = Date.now().toString(36);
+const res = [];
+const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : "  FAIL", what); };
+
+(async () => {
+  const db = new Client({ host: "127.0.0.1", port: 54322, user: "postgres", password: "postgres", database: "postgres" });
+  await db.connect();
+  const one = async (sql, a = []) => (await db.query(sql, a)).rows[0];
+  const all = async (sql, a = []) => (await db.query(sql, a)).rows;
+  const svc = createClient(SUPA, process.env.SERVICE, { auth: { persistSession: false } });
+
+  async function staff(tag) {
+    const email = `guest-${tag}-${RUN}@test.invalid`, pw = "GuestList!2468";
+    const { data: u } = await svc.auth.admin.createUser({ email, password: pw, email_confirm: true });
+    await svc.from("users").upsert({ id: u.user.id, name: `Guest ${tag}`, email }, { onConflict: "id" });
+    const jar = new Map();
+    const sb = createServerClient(SUPA, process.env.ANON, { cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: (c) => c.forEach(({ name, value }) => jar.set(name, value)) } });
+    await sb.auth.signInWithPassword({ email, password: pw });
+    return { id: u.user.id, jar };
+  }
+
+  const slug = `tamu-${RUN}`;
+  const site = await one("insert into sites(name, slug, status, site_type, opening_time, closing_time) values ($1,$2,'active','coworking','08:00','21:00') returning id", [`Tamu ${RUN}`, slug]);
+  const other = await one("insert into sites(name, slug, status) values ($1,$2,'active') returning id", [`Lain ${RUN}`, `lain-${RUN}`]);
+  const fo = await staff("fo"), stranger = await staff("other");
+  await db.query("insert into site_staff(site_id, user_id, role) values ($1,$2,'front_office'), ($3,$4,'front_office')", [site.id, fo.id, other.id, stranger.id]);
+  const room = await one("insert into lettable_units(site_id, name, unit_type, letting_mode, capacity, price) values ($1,'Ruang Rapat','meeting_room','hourly',8,100000) returning id", [site.id]);
+  const office = await one("insert into lettable_units(site_id, name, unit_type, letting_mode, capacity, price) values ($1,'RO1','private_room','lease',4,3000000) returning id", [site.id]);
+
+  const browser = await chromium.launch();
+  const pageFor = async (who) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addCookies([...who.jar].map(([name, value]) => ({ name, value, url: BASE })));
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => d.accept());
+    return p;
+  };
+  const email = `rina-${RUN}@tamu.test`;
+
+  try {
+    const p = await pageFor(fo);
+    const book = async (day, from, to, fill) => {
+      await p.goto("about:blank");
+      await p.goto(`${BASE}/site/${slug}/front-office#booking`);
+      await p.getByRole("button", { name: "Booking baru" }).click();
+      await p.selectOption('select[name="unit_id"]', room.id);
+      await fill();
+      await p.fill('input[name="date"]', day);
+      await p.fill('input[name="start_time"]', from);
+      await p.fill('input[name="end_time"]', to);
+      await p.getByRole("button", { name: "Simpan booking" }).click();
+    };
+
+    // ── 1. a new guest, all fields ──────────────────────────────────────────
+    await book("2031-08-01", "10:00", "12:00", async () => {
+      check(await p.locator("[data-booking-guest]").count() === 1, "meeting room without a member asks for a guest");
+      check(await p.locator('input[name="tenant_name"]').count() === 0, "no free-typed booker name any more");
+      await p.fill('input[name="guest_full_name"]', "Rina Kartika");
+      await p.fill('input[name="guest_email"]', email.toUpperCase());
+      await p.fill('input[name="guest_nickname"]', "Rin");
+      await p.fill('input[name="guest_company"]', "PT Rapat Jaya");
+      await p.fill('input[name="guest_social_media"]', "@rina.k");
+      if (OUT) await p.screenshot({ path: `${OUT}/guest-booking-form.png`, fullPage: true });
+    });
+    await p.waitForURL(/\/site\/booking\//, { timeout: 15000 });
+    const g = await one("select * from site_guests where site_id=$1", [site.id]);
+    check(g && g.full_name === "Rina Kartika" && g.email === email && g.nickname === "Rin" && g.company === "PT Rapat Jaya" && g.social_media === "@rina.k" && g.phone === null,
+      `guest added with the fields typed, email lower-cased (${g && g.email})`);
+    const r1 = await one("select * from unit_reservations where unit_id=$1 order by created_at desc limit 1", [room.id]);
+    check(r1.guest_id === g.id && r1.tenant_name === "Rina Kartika · PT Rapat Jaya" && r1.tenant_contact === email && r1.user_id === null,
+      `booking points at the guest, name kept as text (${r1.tenant_name} / ${r1.tenant_contact})`);
+
+    // ── 2. same email typed again: same guest, blanks filled only ───────────
+    await book("2031-08-02", "10:00", "11:00", async () => {
+      await p.fill('input[name="guest_full_name"]', "Rina K. (salah ketik)");
+      await p.fill('input[name="guest_email"]', email);
+      await p.fill('input[name="guest_phone"]', "0812-3456-7890");
+      await p.fill('input[name="guest_company"]', "PT Lain");
+    });
+    await p.waitForURL(/\/site\/booking\//, { timeout: 15000 });
+    const g2 = await one("select * from site_guests where id=$1", [g.id]);
+    const n = await one("select count(*)::int n from site_guests where site_id=$1", [site.id]);
+    check(n.n === 1 && g2.full_name === "Rina Kartika" && g2.company === "PT Rapat Jaya" && g2.phone === "0812-3456-7890",
+      "same email: same guest; phone filled, name and company not overwritten");
+
+    // ── 3. missing email refused ────────────────────────────────────────────
+    await book("2031-08-03", "10:00", "11:00", async () => {
+      await p.fill('input[name="guest_full_name"]', "Tanpa Email");
+      await p.locator('input[name="guest_email"]').evaluate((el) => { el.removeAttribute("required"); el.type = "text"; });
+    });
+    await p.getByText("Email tamu harus diisi").waitFor({ timeout: 10000 });
+    check(true, "a guest without email is refused with a readable message");
+    check((await one("select count(*)::int n from site_guests where site_id=$1", [site.id])).n === 1, "…and nobody was added");
+
+    // ── 4. next time: picked from the list ──────────────────────────────────
+    await book("2031-08-04", "14:00", "15:00", async () => {
+      await p.locator('input[type="hidden"][name="guest_id"] + input[role="combobox"]').fill("Rina");
+      await p.getByRole("option", { name: /Rina Kartika/ }).first().click();
+      check(await p.locator('input[name="guest_full_name"]').count() === 0, "picking a guest hides the new-guest fields");
+    });
+    await p.waitForURL(/\/site\/booking\//, { timeout: 15000 });
+    const visits = await all("select id, total_price from unit_reservations where guest_id=$1", [g.id]);
+    check(visits.length === 3, `three bookings on the guest (${visits.length})`);
+
+    // ── 5. the Guests page ─────────────────────────────────────────────────
+    await p.goto(`${BASE}/site/${slug}`);
+    check(await p.locator(`aside a[href="/site/${slug}/tamu"]`).count() > 0, "Guests is in the site menu");
+    await p.goto(`${BASE}/site/${slug}/tamu`);
+    const row = p.locator(`[data-guest="${email}"]`);
+    check(await row.count() === 1, "guest listed");
+    const txt = await row.textContent();
+    check(/3\s*kunjungan/.test(txt) && /Rp400\.000/.test(txt), `visits and spend shown (${txt.replace(/\s+/g, " ").slice(0, 160)})`);
+    if (OUT) await p.screenshot({ path: `${OUT}/guest-list.png`, fullPage: true });
+
+    await row.getByRole("button", { name: "Ubah" }).click();
+    await row.locator('input[name="nickname"]').fill("Rina");
+    await row.locator('textarea[name="notes"]').fill("Suka ruang rapat pagi");
+    await row.getByRole("button", { name: "Simpan" }).click();
+    await p.waitForTimeout(1500);
+    const g3 = await one("select nickname, notes from site_guests where id=$1", [g.id]);
+    check(g3.nickname === "Rina" && g3.notes === "Suka ruang rapat pagi", "guest edited from the list");
+
+    // ── 6. another site's staff cannot see it ───────────────────────────────
+    const q = await pageFor(stranger);
+    const resp = await q.goto(`${BASE}/site/${slug}/tamu`);
+    check(resp.status() === 404, `another site's front office gets 404 (${resp.status()})`);
+
+    // ── 7. Jadikan member ──────────────────────────────────────────────────
+    await p.goto(`${BASE}/site/${slug}/tamu`);
+    await p.locator(`[data-guest="${email}"] [data-guest-convert]`).click();
+    await p.locator(`[data-guest="${email}"] [data-guest-member]`).waitFor({ timeout: 15000 });
+    const u = await one("select id, name, nickname, social_media, phone_whatsapp from users where lower(email)=$1", [email]);
+    const sm = u && await one("select id, status, company_name from site_members where site_id=$1 and user_id=$2", [site.id, u.id]);
+    check(sm && sm.status === "active" && sm.company_name === "PT Rapat Jaya", "guest became an active member (company kept)");
+    check(u && u.nickname === "Rina" && u.social_media === "@rina.k", "nickname and social media on the new account");
+    const g4 = await one("select site_member_id from site_guests where id=$1", [g.id]);
+    check(g4.site_member_id === sm.id, "guest row points at the member");
+    const owned = await one("select count(*) filter (where user_id=$2)::int mine, count(*)::int total from unit_reservations where guest_id=$1", [g.id, u.id]);
+    check(owned.mine === 3 && owned.total === 3, "their three bookings now carry the account");
+    check(await p.locator(`[data-guest="${email}"] [data-guest-convert]`).count() === 0, "no second Jadikan member");
+
+    // ── 8. coworking contract linked to an account → member (20261224090000)
+    const t = await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status, contract_ref)
+      values ($1,$2,'Penyewa RO1', now() - interval '10 days', now() + interval '300 days', 'lease', 3000000, 30000000, true, 'confirmed', 'unpaid', $3) returning id`,
+      [`CT-${RUN}`, office.id, `K-${RUN}`]).catch((e) => ({ err: e.message }));
+    if (t.err) check(false, `contract insert: ${t.err}`);
+    else {
+      const { data: tu } = await svc.auth.admin.createUser({ email: `ro1-${RUN}@test.invalid`, email_confirm: true });
+      await svc.from("users").upsert({ id: tu.user.id, name: "Penyewa RO1", email: `ro1-${RUN}@test.invalid` }, { onConflict: "id" });
+      check(!(await one("select 1 x from site_members where site_id=$1 and user_id=$2", [site.id, tu.user.id])), "tenant is not a member before linking");
+      await db.query("update unit_reservations set user_id=$2 where id=$1", [t.id, tu.user.id]);
+      const tm = await one("select status, notes from site_members where site_id=$1 and user_id=$2", [site.id, tu.user.id]);
+      check(tm && tm.status === "active" && /Otomatis dari kontrak/.test(tm.notes), "coworking contract linked to an account: tenant is now a member");
+    }
+  } catch (e) {
+    check(false, `crashed: ${e.message}`);
+  } finally {
+    await browser.close();
+    await db.end();
+  }
+  const failed = res.filter(([ok]) => !ok).length;
+  console.log(`\n${res.length - failed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

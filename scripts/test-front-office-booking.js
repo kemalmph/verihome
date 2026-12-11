@@ -67,8 +67,9 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
     // Studio 10:00–11:30
     await p.selectOption('select[name="unit_id"]', await p.locator('select[name="unit_id"] option', { hasText: "Studio" }).getAttribute("value"));
-    await p.fill('input[name="tenant_name"]', `Podcast ${label}`);
-    await p.fill('input[name="tenant_contact"]', "0812-1111-2222");
+    await p.fill('input[name="guest_full_name"]', `Podcast ${label}`);
+    await p.fill('input[name="guest_email"]', `${String(`Podcast ${label}`).toLowerCase().replace(/[^a-z0-9]+/g, "-")}@tamu.test`);
+    await p.fill('input[name="guest_phone"]', "0812-1111-2222");
     const day = label === "desktop" ? "2031-05-05" : "2031-05-06";
     await p.fill('input[name="date"]', day);
     await p.fill('input[name="start_time"]', "10:00");
@@ -86,7 +87,8 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.goto(`${BASE}/site/${slug}/calendar`);
     await p.getByRole("button", { name: "Booking baru" }).click();
     await p.selectOption('select[name="unit_id"]', await p.locator('select[name="unit_id"] option', { hasText: "Studio" }).getAttribute("value"));
-    await p.fill('input[name="tenant_name"]', "Band Lain");
+    await p.fill('input[name="guest_full_name"]', "Band Lain");
+    await p.fill('input[name="guest_email"]', `${String("Band Lain").toLowerCase().replace(/[^a-z0-9]+/g, "-")}@tamu.test`);
     await p.fill('input[name="date"]', day);
     await p.fill('input[name="start_time"]', "11:00");
     await p.fill('input[name="end_time"]', "12:00");
@@ -104,7 +106,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     // hot desk, 2 seats, 2 days — members only (20261201200000)
     await p.selectOption('select[name="unit_id"]', await p.locator('select[name="unit_id"] option', { hasText: "Coworking Desk" }).getAttribute("value"));
     if (label === "desktop") {
-      check(await p.locator('input[name="tenant_name"]').count() === 0, "desktop: a hot desk asks for a member, not a typed name");
+      check(await p.locator('input[name="guest_full_name"]').count() === 0, "desktop: a hot desk asks for a member, not a guest");
       check(/belum ada member aktif/.test(await p.locator("form", { hasText: "Booking baru" }).textContent()), "desktop: with no active member, the form says to register one first");
       await p.locator('input[type="date"]').first().fill(day);
       await p.fill('input[name="end_date"]', "2031-05-06");
