@@ -219,7 +219,15 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     // ── 11. the QR form ────────────────────────────────────────────────────
     await p.goto("about:blank");
     await p.goto(`${BASE}/site/${slug}/formulir`);
+    // "Buat formulir" opens the builder, like a member form (20261228090000):
+    // a title, an optional extra question, a live preview; saved, it is open.
     await p.locator("[data-guest-form-create]").click();
+    const gb = p.locator("[data-guest-form-builder]");
+    await gb.locator('input[name="title"]').fill("Data tamu kantor");
+    await gb.getByRole("button", { name: "+ Tambah pertanyaan" }).click();
+    await gb.getByLabel("Pertanyaan 1", { exact: true }).fill("Keperluan kunjungan");
+    check(await p.locator("[data-guest-form-preview]").getByText("Keperluan kunjungan").count() > 0, "builder: the preview shows the new question");
+    await gb.getByRole("button", { name: "Simpan formulir" }).click();
     await p.locator("[data-guest-form-row]").waitFor({ timeout: 15000 });
     const sf = await one("select guest_form_token t, guest_form_open o from sites where id=$1", [site.id]);
     check(sf.t && sf.t.length >= 20 && sf.o === true, "Buat formulir creates a token and opens the form");
@@ -247,16 +255,22 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       await anon.fill('[data-guest-form] input[name="email"]', mail);
       for (const [k, v] of Object.entries(extra)) {
         if (k === "website") await anon.locator('input[name="website"]').evaluate((el, v) => { el.value = v; }, v);
+        else if (/\s/.test(k)) await anon.locator("[data-guest-form]").getByLabel(k).fill(v);
         else await anon.fill(`[data-guest-form] input[name="${k}"]`, v);
       }
       await anon.getByRole("button", { name: "Kirim" }).click();
     };
     const self = `self-${RUN}@tamu.test`;
-    await fill("Sari Dewi", self, { phone: "0811111111", profession: "Desainer" });
+    await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
+    check(await anon.getByRole("heading", { name: "Data tamu kantor" }).count() === 1, "the public form shows the edited title");
+    await fill("Sari Dewi", self, { phone: "0811111111", profession: "Desainer", "Keperluan kunjungan": "Rapat klien" });
     await anon.locator("[data-guest-form-sent]").waitFor({ timeout: 15000 });
     if (OUT) await anon.screenshot({ path: `${OUT}/guest-self-form.png`, fullPage: true });
     const gs = await one("select full_name, phone, profession, source from site_guests where site_id=$1 and email=$2", [site.id, self]);
     check(gs && gs.full_name === "Sari Dewi" && gs.phone === "0811111111" && gs.profession === "Desainer" && gs.source === "form", "a guest fills the form without logging in (source form)");
+    const ga = await one("select form_answers from site_guests where site_id=$1 and email=$2", [site.id, self]);
+    check(ga && ga.form_answers.length === 1 && ga.form_answers[0].label === "Keperluan kunjungan" && ga.form_answers[0].value === "Rapat klien",
+      "the extra question's answer is kept with its label");
 
     await fill("Budi Ganti Nama", desk, { phone: "0822222222", company: "PT Lain" });
     await anon.locator("[data-guest-form-sent]").waitFor({ timeout: 15000 });
@@ -279,14 +293,19 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
     await p.goto(`${BASE}/site/${slug}/tamu`);
     check(await p.locator(`[data-guest="${self}"] [data-guest-source-form]`).count() === 1, "the list marks guests who filled in the form themselves");
+    check(/Keperluan kunjungan: Rapat klien/.test(await p.locator(`[data-guest="${self}"] [data-guest-answers]`).textContent().catch(() => "")),
+      "the guest list shows the answer to the extra question");
 
     const poster = await p.goto(`${BASE}/site/${slug}/tamu/qr`);
     check(poster.status() === 200 && await p.getByText("Isi data tamu").count() > 0, "the A4 QR poster renders");
     if (OUT) await p.screenshot({ path: `${OUT}/guest-qr-poster.png`, fullPage: true });
 
     await p.goto(`${BASE}/site/${slug}/formulir`);
-    await p.locator("[data-guest-form-close]").click();
-    await p.locator("[data-guest-form-open]").waitFor({ timeout: 15000 });
+    // Closed from the builder's Status, like a member form.
+    await p.locator("[data-guest-form-edit]").click();
+    await p.locator("[data-guest-form-status]").selectOption("closed");
+    await p.locator("[data-guest-form-builder]").getByRole("button", { name: "Simpan formulir" }).click();
+    await p.locator("[data-guest-form-state]", { hasText: "Ditutup" }).waitFor({ timeout: 15000 });
     await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
     check(await anon.locator("[data-guest-form-closed]").count() === 1 && await anon.locator("[data-guest-form]").count() === 0, "a closed form shows a notice, not the form");
     const bad = await anon.goto(`${BASE}/daftar-tamu/bukan-token-yang-benar-xxxxx`);

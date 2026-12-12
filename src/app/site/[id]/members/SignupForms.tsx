@@ -41,13 +41,17 @@ function useOrigin() {
 
 // ─── Builder ────────────────────────────────────────────────────────────────
 
-type Draft = FormField & { optionsText: string };
-const toDraft = (f: FormField): Draft => ({ ...f, optionsText: (f.options ?? []).join("\n") });
+export type Draft = FormField & { optionsText: string };
+export const toDraft = (f: FormField): Draft => ({ ...f, optionsText: (f.options ?? []).join("\n") });
 let seq = 0;
+/** The drafts as the "fields" form value the actions parse (parseFields). */
+export const draftsToJson = (fields: Draft[]) => JSON.stringify(fields.map(({ optionsText, ...f }) => ({
+  ...f, options: f.type === "select" ? optionsText.split("\n") : undefined,
+})));
 const blank = (): Draft => ({ id: `n${Date.now().toString(36)}${seq++}`, label: "", type: "text", required: false, optionsText: "" });
 
 /** The draft as a visitor would see it: unsaved labels and options included. */
-const previewFields = (fields: Draft[]): FormField[] => fields.map((f, i) => ({
+export const previewFields = (fields: Draft[]): FormField[] => fields.map((f, i) => ({
   id: f.id, type: f.type, required: f.required,
   label: f.label.trim() || `Pertanyaan ${i + 1} (belum diberi judul)`,
   options: f.type === "select" ? [...new Set(f.optionsText.split("\n").map((o) => o.trim()).filter(Boolean))] : undefined,
@@ -65,20 +69,11 @@ function FormBuilder({ siteId, siteName, groups, telegramBot, form, onDone, rule
   const [status, setStatus] = useState(form?.status ?? "open");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (i: number, patch: Partial<Draft>) => setFields((fs) => fs.map((f, j) => (j === i ? { ...f, ...patch } : f)));
-  const move = (i: number, d: -1 | 1) => setFields((fs) => {
-    const n = [...fs]; const j = i + d;
-    if (j < 0 || j >= n.length) return fs;
-    [n[i], n[j]] = [n[j], n[i]];
-    return n;
-  });
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    fd.set("fields", JSON.stringify(fields.map(({ optionsText, ...f }) => ({
-      ...f, options: f.type === "select" ? optionsText.split("\n") : undefined,
-    }))));
+    fd.set("fields", draftsToJson(fields));
     setError(""); setBusy(true);
     const res = form ? await updateMemberForm(siteId, form.id, fd) : await createMemberForm(siteId, fd);
     setBusy(false);
@@ -118,6 +113,46 @@ function FormBuilder({ siteId, siteName, groups, telegramBot, form, onDone, rule
         </p>
       </div>
 
+      <QuestionsEditor fields={fields} setFields={setFields} />
+
+      <Note kind="error" text={error} />
+      <div className="flex gap-3 mt-6">
+        <button type="submit" disabled={busy} className={pill.primarySm}>{busy ? "Menyimpan…" : "Simpan formulir"}</button>
+        <button type="button" onClick={() => onDone("")} className={smallBtn}>Batal</button>
+      </div>
+    </form>
+
+    {/* Outside the builder's <form>: a form may not contain another. */}
+    <aside className="xl:sticky xl:top-6 rounded-3xl border border-line bg-cream-2 p-4" aria-label="Pratinjau formulir" data-form-preview>
+      <div className="flex items-center justify-between gap-2 mb-3 px-1">
+        <p className="text-sm font-semibold text-ink">Pratinjau</p>
+        <span className="text-xs rounded-full bg-brand-soft text-brand-ink px-2.5 py-0.5 font-semibold">Belum disimpan</span>
+      </div>
+      <p className="text-xs text-ink-3 mb-3 px-1">Begini formulir ini terlihat oleh calon member. Bisa dicoba diisi; tidak ada yang terkirim.</p>
+      <SignupCard token="" siteName={siteName} title={title.trim() || "(tanpa judul)"} intro={intro.trim() || null}
+        fields={previewFields(fields)} groups={groups} telegramBot={telegramBot} open={status === "open"} preview rules={rules} />
+    </aside>
+    </div>
+  );
+}
+
+
+/**
+ * A form's extra questions, edited: label, type, options, required, order.
+ * Shared by the member form builder and the guest form's (GuestFormBuilder,
+ * 20261228090000).
+ */
+export function QuestionsEditor({ fields, setFields }: {
+  fields: Draft[]; setFields: React.Dispatch<React.SetStateAction<Draft[]>>;
+}) {
+  const set = (i: number, patch: Partial<Draft>) => setFields((fs) => fs.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  const move = (i: number, d: -1 | 1) => setFields((fs) => {
+    const n = [...fs]; const j = i + d;
+    if (j < 0 || j >= n.length) return fs;
+    [n[i], n[j]] = [n[j], n[i]];
+    return n;
+  });
+  return (
       <div className="mt-5">
         <p className="text-sm font-semibold text-ink">Pertanyaan tambahan ({fields.length})</p>
         <ul className="mt-2 space-y-3">
@@ -151,25 +186,6 @@ function FormBuilder({ siteId, siteName, groups, telegramBot, form, onDone, rule
           + Tambah pertanyaan
         </button>
       </div>
-
-      <Note kind="error" text={error} />
-      <div className="flex gap-3 mt-6">
-        <button type="submit" disabled={busy} className={pill.primarySm}>{busy ? "Menyimpan…" : "Simpan formulir"}</button>
-        <button type="button" onClick={() => onDone("")} className={smallBtn}>Batal</button>
-      </div>
-    </form>
-
-    {/* Outside the builder's <form>: a form may not contain another. */}
-    <aside className="xl:sticky xl:top-6 rounded-3xl border border-line bg-cream-2 p-4" aria-label="Pratinjau formulir" data-form-preview>
-      <div className="flex items-center justify-between gap-2 mb-3 px-1">
-        <p className="text-sm font-semibold text-ink">Pratinjau</p>
-        <span className="text-xs rounded-full bg-brand-soft text-brand-ink px-2.5 py-0.5 font-semibold">Belum disimpan</span>
-      </div>
-      <p className="text-xs text-ink-3 mb-3 px-1">Begini formulir ini terlihat oleh calon member. Bisa dicoba diisi; tidak ada yang terkirim.</p>
-      <SignupCard token="" siteName={siteName} title={title.trim() || "(tanpa judul)"} intro={intro.trim() || null}
-        fields={previewFields(fields)} groups={groups} telegramBot={telegramBot} open={status === "open"} preview rules={rules} />
-    </aside>
-    </div>
   );
 }
 

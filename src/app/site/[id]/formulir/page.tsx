@@ -13,6 +13,7 @@ import { publicOrigin } from "@/lib/server/public-origin";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { ApplicationsPanel, FormsPanel } from "../members/SignupForms";
 import { GuestFormPanel } from "../tamu/GuestTable";
+import type { FormField } from "@/lib/coworking/member-forms";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export default async function RegistrationFormsPage({ params }: { params: Promis
   const { id: param } = await params;
   const access = await requireSitePage(param, ["site.members.view", "site.reservations"]);
   const { data: site } = await createAdminClient().from("sites")
-    .select("id, name, slug, guest_form_token, guest_form_open").eq("id", access.siteId).maybeSingle();
+    .select("id, name, slug, guest_form_token, guest_form_open, guest_form_title, guest_form_intro, guest_form_fields").eq("id", access.siteId).maybeSingle();
   if (!site) notFound();
 
   const canSeeMemberForms = hasSitePermission(access.perms, "site.members.view");
@@ -87,7 +88,9 @@ export default async function RegistrationFormsPage({ params }: { params: Promis
         <section data-registration-guest>
           <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-3">Formulir tamu</h2>
           <GuestFormPanel siteId={site.id} siteSlug={site.slug} siteName={site.name} url={url}
-            open={!!site.guest_form_open} canEdit={canEditGuestForm} total={guestsByForm ?? 0} />
+            open={!!site.guest_form_open} canEdit={canEditGuestForm} total={guestsByForm ?? 0}
+            title={site.guest_form_title} intro={site.guest_form_intro}
+            fields={(Array.isArray(site.guest_form_fields) ? site.guest_form_fields : []) as FormField[]} />
         </section>
       </main>
     </div>
