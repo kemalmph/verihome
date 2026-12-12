@@ -314,7 +314,7 @@ export function NewBookingForm({
           <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border border-line p-4" data-booking-guest>
             <p className="sm:col-span-2 text-sm font-medium text-ink -mb-1">Tamu (bukan member)</p>
             <div className="sm:col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3 -mt-2">
-              <span>Tamu bisa mengisi datanya sendiri lewat <Link href={`/site/${siteSlug}/tamu#qr`} className="underline">kode QR tamu</Link>, lalu dipilih di sini.</span>
+              <span>Tamu bisa mengisi datanya sendiri lewat <Link href={`/site/${siteSlug}/formulir`} className="underline">kode QR tamu</Link>, lalu dipilih di sini.</span>
               <button type="button" onClick={reloadGuests} disabled={reloading} className="underline disabled:opacity-60" data-reload-guests>
                 {reloading ? "Memuat…" : "Muat ulang daftar tamu"}
               </button>

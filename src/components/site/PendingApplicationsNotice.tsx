@@ -3,14 +3,14 @@ import Link from "next/link";
 /**
  * "N members waiting for confirmation" — on the site dashboard and on Front
  * office (owner, 9 Dec 2026). Applications from the public signup form wait
- * on Member → Formulir until someone accepts them, and nothing else told the
+ * on Registration form until someone accepts them, and nothing else told the
  * desk they were there. Draws nothing when none wait.
  */
 export function PendingApplicationsNotice({ siteSlug, count }: { siteSlug: string; count: number }) {
   if (count <= 0) return null;
   return (
     <Link
-      href={`/site/${siteSlug}/members?tab=formulir`}
+      href={`/site/${siteSlug}/formulir`}
       className="mb-6 flex items-center gap-3 rounded-2xl border border-brand-light bg-brand-soft px-5 py-4 text-sm text-ink hover:border-brand transition-colors"
       data-pending-applications={count}
     >

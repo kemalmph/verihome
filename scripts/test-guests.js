@@ -132,6 +132,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     // ── 5. the Guests page ─────────────────────────────────────────────────
     await p.goto(`${BASE}/site/${slug}`);
     check(await p.locator(`aside a[href="/site/${slug}/tamu"]`).count() > 0, "Guests is in the site menu");
+    check(await p.locator(`aside a[href="/site/${slug}/formulir"]`).count() > 0, "Registration form is in the site menu");
     await p.goto(`${BASE}/site/${slug}/tamu`);
     const row = p.locator(`[data-guest="${email}"]`);
     check(await row.count() === 1, "guest listed");
@@ -209,18 +210,28 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const b = await pageFor(bo);
     await b.goto(`${BASE}/site/${slug}/tamu`);
     check(await b.locator("[data-guest-list]").count() === 1, "back office sees the guest list");
-    check(await b.locator("[data-add-guest]").count() === 0 && await b.locator("[data-guest-edit-toggle]").count() === 0 && await b.locator("[data-guest-form-create]").count() === 0,
+    await b.goto(`${BASE}/site/${slug}/formulir`);
+    check(await b.locator("[data-guest-form-create]").count() === 0, "back office: no create-form button on Registration form");
+    await b.goto(`${BASE}/site/${slug}/tamu`);
+    check(await b.locator("[data-add-guest]").count() === 0 && await b.locator("[data-guest-edit-toggle]").count() === 0,
       "…but no add, edit or create-form buttons");
 
     // ── 11. the QR form ────────────────────────────────────────────────────
     await p.goto("about:blank");
-    await p.goto(`${BASE}/site/${slug}/tamu#qr`);
+    await p.goto(`${BASE}/site/${slug}/formulir`);
     await p.locator("[data-guest-form-create]").click();
     await p.locator("[data-guest-qr] svg").waitFor({ timeout: 15000 });
     const sf = await one("select guest_form_token t, guest_form_open o from sites where id=$1", [site.id]);
     check(sf.t && sf.t.length >= 20 && sf.o === true, "Buat formulir creates a token and opens the form");
     const formUrl = (await p.locator("[data-guest-form-url]").textContent()).trim();
     check(formUrl.endsWith(`/daftar-tamu/${sf.t}`), `QR panel shows the public link (${formUrl})`);
+    check((await p.locator("[data-guest-form-view]").getAttribute("href")) === formUrl, "Registration form: Lihat formulir opens the public page");
+    check(await p.locator("[data-registration-member]").count() === 1, "Registration form also holds the member forms (site.members.view)");
+    const oldTab = await p.goto(`${BASE}/site/${slug}/members?tab=formulir`);
+    check(oldTab.url().endsWith(`/site/${slug}/formulir`), "Member › Formulir redirects to Registration form");
+    await p.goto(`${BASE}/site/${slug}/tamu`);
+    check(await p.locator("[data-guest-form-moved]").count() === 1, "Guests links to Registration form for the QR form");
+    await p.goto(`${BASE}/site/${slug}/formulir`);
     if (OUT) await p.screenshot({ path: `${OUT}/guest-qr-panel.png`, fullPage: true });
 
     const anon = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
@@ -268,7 +279,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(poster.status() === 200 && await p.getByText("Isi data tamu").count() > 0, "the A4 QR poster renders");
     if (OUT) await p.screenshot({ path: `${OUT}/guest-qr-poster.png`, fullPage: true });
 
-    await p.goto(`${BASE}/site/${slug}/tamu#qr`);
+    await p.goto(`${BASE}/site/${slug}/formulir`);
     await p.locator("[data-guest-form-close]").click();
     await p.locator("[data-guest-form-open]").waitFor({ timeout: 15000 });
     await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);

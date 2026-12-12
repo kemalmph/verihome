@@ -425,10 +425,10 @@ function QrSignup({ siteId, siteSlug, forms, initialPending, canView, onAccepted
     return (
       <p className="text-sm text-ink-2 bg-canvas rounded-xl px-4 py-3" data-desk-no-form>
         Site ini belum punya formulir pendaftaran yang terbuka.{" "}
-        <Link href={`/site/${siteSlug}/members?tab=formulir`} className="text-brand-ink font-semibold hover:underline">
+        <Link href={`/site/${siteSlug}/formulir`} className="text-brand-ink font-semibold hover:underline">
           Buat atau buka formulir
         </Link>{" "}
-        di Member → Formulir, lalu kembali ke sini.
+        di Registration form, lalu kembali ke sini.
       </p>
     );
   }
@@ -491,7 +491,7 @@ function QrSignup({ siteId, siteSlug, forms, initialPending, canView, onAccepted
         {error && <p role="alert" className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
         <p className="mt-3 text-xs text-ink-3">
           Pendaftaran yang tidak dikenal bisa ditolak di{" "}
-          <Link href={`/site/${siteSlug}/members?tab=formulir`} className="text-brand-ink hover:underline">Member → Formulir</Link>.
+          <Link href={`/site/${siteSlug}/formulir`} className="text-brand-ink hover:underline">Registration form</Link>.
         </p>
       </div>
     </div>

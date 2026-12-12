@@ -131,6 +131,7 @@ export function GuestFormPanel({
                 <button type="button" className={smallBtn} data-guest-form-copy onClick={async () => {
                   try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* the link is shown */ }
                 }}>{copied ? "Tersalin" : "Salin tautan"}</button>
+                <a href={url} target="_blank" rel="noopener noreferrer" className={smallBtn} data-guest-form-view>Lihat formulir</a>
                 <Link href={`/site/${siteSlug}/tamu/qr`} className={smallBtn} data-guest-form-poster>Cetak poster QR</Link>
                 {canEdit && (open
                   ? <button type="button" className={smallBtn} onClick={() => act("close")} disabled={pending} data-guest-form-close>Tutup formulir</button>

@@ -59,8 +59,8 @@ export default async function GuestFormQrPage({ params }: { params: Promise<{ id
     <main className="min-h-screen bg-canvas print:bg-white py-8 px-4">
       <style dangerouslySetInnerHTML={{ __html: PRINT_CSS + POSTER_CSS }} />
       <div className="no-print max-w-[210mm] mx-auto mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/site/${site.slug}/tamu#qr`} className="text-sm text-brand-ink hover:underline">
-          ← Kembali ke daftar tamu
+        <Link href={`/site/${site.slug}/formulir`} className="text-sm text-brand-ink hover:underline">
+          ← Kembali ke formulir pendaftaran
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <a href={png} download={`qr-tamu-${site.slug}.png`} data-qr-png
