@@ -108,8 +108,10 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     await pickMember(form, p, `mbr ${RUN}`);
     await form.locator('input[type="date"]').first().fill(day(0));
     await form.locator('input[name="end_date"]').fill(day(2));
-    await form.getByRole("button", { name: /Voucher/ }).click();
-    check(await form.locator('input[name="discount_value"]').count() === 0, "front office: voucher field but no manual discount");
+    // Discount and voucher are always on the form (owner, 12 Dec 2026); the
+    // manual discount is disabled without site.billing.
+    check(await form.locator('input[name="voucher_code"]').count() === 1, "front office: voucher field shown without a click");
+    check(await form.locator('input[name="discount_value"]').isDisabled(), "front office: discount field shown but disabled (no site.billing)");
     await form.getByRole("button", { name: "Simpan booking" }).click();
     await p.waitForURL(/\/site\/booking\//, { timeout: 15000 }).catch(() => {});
     flexRes = await one("select * from unit_reservations where unit_id=$1 and membership_id=$2 order by created_at limit 1", [desk.id, ms.id]);
@@ -194,7 +196,6 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     await p.fill('input[name="buyer_name"]', `Tamu ${RUN}`);
     await p.locator("[data-sale-line]").first().getByLabel("Item").selectOption(kopi.id);
     await p.locator("[data-sale-line]").first().getByLabel("Jumlah").fill("4");
-    await p.getByRole("button", { name: /\+ Voucher/ }).click();
     await p.fill('input[name="voucher_code"]', voucher.code.toLowerCase());
     await p.getByRole("button", { name: "Simpan penjualan" }).click();
     await p.waitForTimeout(2000);
@@ -206,7 +207,6 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     await p.fill('input[name="buyer_name"]', `Tamu2 ${RUN}`);
     await p.locator("[data-sale-line]").first().getByLabel("Item").selectOption(kopi.id);
-    await p.getByRole("button", { name: /\+ Voucher/ }).click();
     await p.fill('input[name="voucher_code"]', voucher.code);
     await p.getByRole("button", { name: "Simpan penjualan" }).click();
     await p.waitForTimeout(2000);
@@ -230,15 +230,13 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     // Finance sees the manual discount field on the counter.
     const { ctx, p } = await open(sup, `/site/${slug}/front-office`);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
-    await p.getByRole("button", { name: /\+ Voucher \/ diskon/ }).click();
-    check(await p.locator('input[name="discount_value"]').count() === 1, "superstaff (site.billing): manual discount field present");
+    check(await p.locator('input[name="discount_value"]').isEnabled(), "superstaff (site.billing): manual discount field enabled");
     // A manual discount needs a reason.
     await p.locator("[data-sale-line]").first().getByLabel("Item").selectOption(kopi.id);
     await p.fill('input[name="buyer_name"]', `Manual ${RUN}`);
     await p.fill('input[name="discount_value"]', "25000");
-    await p.getByRole("button", { name: "Simpan penjualan" }).click();
-    await p.waitForTimeout(1500);
-    check(/alasan diskon manual/i.test(await p.locator("form", { hasText: "Simpan penjualan" }).locator("p.text-red-700").textContent().catch(() => "")), "manual discount without a reason refused");
+    // The reason appears once a discount is typed, and is required.
+    check(await p.locator('input[name="discount_reason"][required]').count() === 1, "a typed discount asks for a required reason");
     await p.fill('input[name="discount_reason"]', "Kompensasi keluhan");
     await p.getByRole("button", { name: "Simpan penjualan" }).click();
     await p.waitForTimeout(2000);
@@ -311,7 +309,6 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     await f.locator('select[name="plan_id"]').selectOption(plan.id);
     await f.locator('input[name="starts_on"]').fill(day(0));
     await f.locator('input[name="ends_on"]').fill(day(30));
-    await f.getByRole("button", { name: /\+ Voucher/ }).click();
     await f.locator('input[name="voucher_code"]').fill(mv.code);
     await f.getByRole("button", { name: "Simpan membership" }).click();
     await p.waitForTimeout(2500);
