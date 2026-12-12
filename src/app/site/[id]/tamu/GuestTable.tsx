@@ -7,10 +7,12 @@ import { flow } from "@/components/checkout/styles";
 import { GuestFields } from "@/components/forms/GuestFields";
 import { convertGuestToMember, createGuest, updateGuest, type SiteGuest } from "@/lib/actions/guest-actions";
 import { setGuestForm } from "@/lib/actions/guest-form-actions";
+import { telegramShareUrl } from "@/lib/telegram/share";
+import { pill } from "@/components/brand/styles";
 
 const smallBtn =
   "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 " +
-  "text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50";
+  "text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50 disabled:pointer-events-none";
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const tgl = (iso: string) =>
   new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })
@@ -76,12 +78,20 @@ export function AddGuestForm({ siteId, defaultOpen = false }: { siteId: string; 
 }
 
 /**
- * The site's QR guest form (20261227090000): the code, the link, open/close,
- * a new link, and the printable poster. Rendered on the server's QR SVG.
+ * The site's QR guest form (20261227090000), on Registration form. Laid out
+ * like a member form's row (owner, 12 Dec 2026: "samakan tombol-tombol"):
+ * a header with "Buat formulir", then title, status and count, and the link
+ * with Salin tautan · Buka · Kode QR · Bagikan ke Telegram. The guest form
+ * has no questions to edit, so where a member form has "Ubah" this has
+ * Tutup/Buka formulir and Ganti tautan.
  */
 export function GuestFormPanel({
-  siteId, siteSlug, url, svg, open, canEdit,
-}: { siteId: string; siteSlug: string; url: string | null; svg: string | null; open: boolean; canEdit: boolean }) {
+  siteId, siteSlug, siteName, url, open, canEdit, total = 0,
+}: {
+  siteId: string; siteSlug: string; siteName: string; url: string | null; open: boolean; canEdit: boolean;
+  /** Guests who came in through this form (site_guests.source = 'form'). */
+  total?: number;
+}) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -97,52 +107,54 @@ export function GuestFormPanel({
   };
 
   return (
-    <section id="qr" className="bg-white border border-line rounded-2xl shadow-card p-5 md:p-6 scroll-mt-24" data-guest-form-panel>
-      <div className="flex flex-col md:flex-row gap-5">
-        {url && svg && (
-          <div className="w-40 h-40 shrink-0 rounded-2xl border-2 border-ink p-2 bg-white self-center md:self-start" data-guest-qr
-            role="img" aria-label={`Kode QR ke ${url}`}
-            dangerouslySetInnerHTML={{ __html: svg.replace("<svg", '<svg width="100%" height="100%"') }} />
+    <section id="qr" className="bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-6 scroll-mt-24" data-guest-form-panel>
+      <div className="px-5 py-3 bg-canvas flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-ink">Formulir tamu ({url ? 1 : 0})</h2>
+        {canEdit && !url && (
+          <button type="button" className={pill.primarySm} onClick={() => act("open")} disabled={pending} data-guest-form-create>
+            Buat formulir
+          </button>
         )}
-        <div className="flex-1 min-w-0">
-          <h2 className="text-lg font-bold text-ink">
-            Formulir tamu lewat QR{" "}
-            {url && (
-              <span className={`ml-1 align-middle inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${open ? "bg-brand-soft text-brand-ink" : "bg-canvas text-ink-3"}`} data-guest-form-state>
-                {open ? "Dibuka" : "Ditutup"}
-              </span>
-            )}
-          </h2>
-          <p className="text-sm text-ink-2 mt-1">
-            Tamu memindai kode ini dengan ponselnya dan mengisi datanya sendiri: nama lengkap dan email wajib, sisanya opsional.
-            Datanya langsung masuk ke daftar di bawah; email yang sudah ada hanya melengkapi yang masih kosong.
-          </p>
-          {url ? (
-            <p className="mt-3 text-sm font-semibold text-ink break-all" data-guest-form-url>{url}</p>
-          ) : (
-            <p className="mt-3 text-sm text-ink-3">Belum dibuat.</p>
-          )}
-          <div className="flex flex-wrap gap-2 mt-3">
-            {canEdit && !url && (
-              <button type="button" className={smallBtn} onClick={() => act("open")} disabled={pending} data-guest-form-create>Buat formulir & kode QR</button>
-            )}
-            {url && (
-              <>
-                <button type="button" className={smallBtn} data-guest-form-copy onClick={async () => {
-                  try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* the link is shown */ }
-                }}>{copied ? "Tersalin" : "Salin tautan"}</button>
-                <a href={url} target="_blank" rel="noopener noreferrer" className={smallBtn} data-guest-form-view>Lihat formulir</a>
-                <Link href={`/site/${siteSlug}/tamu/qr`} className={smallBtn} data-guest-form-poster>Cetak poster QR</Link>
-                {canEdit && (open
-                  ? <button type="button" className={smallBtn} onClick={() => act("close")} disabled={pending} data-guest-form-close>Tutup formulir</button>
-                  : <button type="button" className={smallBtn} onClick={() => act("open")} disabled={pending} data-guest-form-open>Buka formulir</button>)}
-                {canEdit && <button type="button" className={smallBtn} onClick={() => act("rotate")} disabled={pending}>Ganti tautan</button>}
-              </>
-            )}
-          </div>
-          {error && <p className={`${flow.error} mt-3`}>{error}</p>}
-        </div>
       </div>
+      {error && <p className={`${flow.error} mx-5 mt-3`}>{error}</p>}
+      {!url ? (
+        <p className="px-5 py-8 text-center text-sm text-ink-3 max-w-lg mx-auto">
+          Belum ada formulir tamu. Buat satu, lalu pasang kode QR-nya di meja depan: tamu memindai dan mengisi datanya
+          sendiri (nama lengkap dan email wajib), dan datanya langsung masuk ke daftar tamu.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line">
+          <li className="px-5 py-4" data-guest-form-row>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-ink">Data tamu</span>
+              {open
+                ? <span className="text-xs rounded-full bg-success-soft text-success-ink px-2.5 py-0.5 font-semibold" data-guest-form-state>Dibuka</span>
+                : <span className="text-xs rounded-full bg-canvas text-ink-3 px-2.5 py-0.5 font-semibold border border-line" data-guest-form-state>Ditutup</span>}
+              <span className="text-xs text-ink-3">Nama lengkap dan email wajib · {total} tamu mengisi lewat formulir</span>
+              {canEdit && (
+                <span className="ml-auto flex flex-wrap gap-2">
+                  {open
+                    ? <button type="button" className={smallBtn} onClick={() => act("close")} disabled={pending} data-guest-form-close>Tutup formulir</button>
+                    : <button type="button" className={smallBtn} onClick={() => act("open")} disabled={pending} data-guest-form-open>Buka formulir</button>}
+                  <button type="button" className={smallBtn} onClick={() => act("rotate")} disabled={pending}>Ganti tautan</button>
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <input readOnly value={url} aria-label="Tautan formulir tamu"
+                className="flex-1 min-w-0 h-9 rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink-2" data-guest-form-url
+                onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className={smallBtn} data-guest-form-copy onClick={async () => {
+                try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the link is shown */ }
+              }}>{copied ? "Tersalin" : "Salin tautan"}</button>
+              <a href={url} target="_blank" rel="noreferrer" className={smallBtn} data-guest-form-view>Buka</a>
+              <Link href={`/site/${siteSlug}/tamu/qr`} className={smallBtn} data-guest-form-poster>Kode QR</Link>
+              <a href={telegramShareUrl(url, `Isi data tamu ${siteName} di tautan ini.`)}
+                target="_blank" rel="noreferrer" className={smallBtn} data-guest-form-telegram>Bagikan ke Telegram</a>
+            </div>
+          </li>
+        </ul>
+      )}
     </section>
   );
 }

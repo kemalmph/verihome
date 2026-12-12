@@ -220,11 +220,16 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.goto("about:blank");
     await p.goto(`${BASE}/site/${slug}/formulir`);
     await p.locator("[data-guest-form-create]").click();
-    await p.locator("[data-guest-qr] svg").waitFor({ timeout: 15000 });
+    await p.locator("[data-guest-form-row]").waitFor({ timeout: 15000 });
     const sf = await one("select guest_form_token t, guest_form_open o from sites where id=$1", [site.id]);
     check(sf.t && sf.t.length >= 20 && sf.o === true, "Buat formulir creates a token and opens the form");
-    const formUrl = (await p.locator("[data-guest-form-url]").textContent()).trim();
-    check(formUrl.endsWith(`/daftar-tamu/${sf.t}`), `QR panel shows the public link (${formUrl})`);
+    const formUrl = (await p.locator("[data-guest-form-url]").inputValue()).trim();
+    check(formUrl.endsWith(`/daftar-tamu/${sf.t}`), `guest form row shows the public link (${formUrl})`);
+    // The same buttons as a member form's row (owner, 12 Dec 2026).
+    const row = p.locator("[data-guest-form-row]");
+    for (const name of ["Salin tautan", "Buka", "Kode QR", "Bagikan ke Telegram"]) {
+      check(await row.getByRole(name === "Salin tautan" ? "button" : "link", { name, exact: true }).count() === 1, `guest form row has "${name}", like a member form`);
+    }
     check((await p.locator("[data-guest-form-view]").getAttribute("href")) === formUrl, "Registration form: Lihat formulir opens the public page");
     check(await p.locator("[data-registration-member]").count() === 1, "Registration form also holds the member forms (site.members.view)");
     const oldTab = await p.goto(`${BASE}/site/${slug}/members?tab=formulir`);
