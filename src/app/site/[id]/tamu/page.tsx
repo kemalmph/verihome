@@ -1,22 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listSiteGuests } from "@/lib/actions/guest-actions";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
-import { publicOrigin } from "@/lib/server/public-origin";
 import { SiteBanner } from "@/components/site/SiteBanner";
-import { AddGuestForm, GuestFormPanel, GuestTable } from "./GuestTable";
+import { AddGuestForm, GuestTable } from "./GuestTable";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Guests (owner, 11 Dec 2026): people who book without being members — a
  * meeting room, a studio. Added here by hand ("Tambah tamu", ?tambah=1 opens
- * it), by the guest through the QR form (#qr), or by a booking at the front
+ * it), by the guest through the QR form (managed on Registration form), or by a booking at the front
  * office; listed with their visits, edited, and made members when they
  * register. Back office and finance read only.
  */
@@ -35,8 +33,6 @@ export default async function GuestsPage({ params, searchParams }: {
   const members = guests.filter((g) => g.site_member_id).length;
   const regular = guests.filter((g) => g.visits >= 3 && !g.site_member_id).length;
 
-  const url = site.guest_form_token ? `${await publicOrigin()}/daftar-tamu/${site.guest_form_token}` : null;
-  const svg = url ? await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 0 }) : null;
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -68,9 +64,17 @@ export default async function GuestsPage({ params, searchParams }: {
 
         {canEdit && <div className="mb-6"><AddGuestForm siteId={site.id} defaultOpen={tambah === "1"} /></div>}
 
-        <div className="mb-6">
-          <GuestFormPanel siteId={site.id} siteSlug={site.slug} url={url} svg={svg}
-            open={!!site.guest_form_open} canEdit={canEdit} />
+        {/* The QR form is managed on Registration form (12 Dec 2026). */}
+        <div className="mb-6 bg-white border border-line rounded-2xl shadow-card px-5 py-4 flex flex-wrap items-center justify-between gap-3" data-guest-form-moved>
+          <p className="text-sm text-ink-2">
+            Formulir tamu lewat QR{" "}
+            <span className={`ml-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${site.guest_form_open ? "bg-brand-soft text-brand-ink" : "bg-canvas text-ink-3"}`}>
+              {!site.guest_form_token ? "Belum dibuat" : site.guest_form_open ? "Dibuka" : "Ditutup"}
+            </span>
+          </p>
+          <Link href={`/site/${site.slug}/formulir`} className="text-sm font-semibold text-brand-ink hover:underline">
+            Kelola di Registration form
+          </Link>
         </div>
 
         <GuestTable siteId={site.id} siteSlug={site.slug} guests={guests} canEdit={canEdit}

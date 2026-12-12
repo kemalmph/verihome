@@ -167,7 +167,8 @@ export const SITE_REQUIRES: readonly Permission[] = ["sites.operate_all", "sites
 
 /**
  * The pages inside one site, in the order the owner set (1 Dec 2026):
- * Dashboard, Front office, Member, Guests (11 Dec 2026), Contracts, Units & Facilities, Bookings/Calendar,
+ * Dashboard, Front office, Member, Guests (11 Dec 2026), Registration form
+ * (12 Dec 2026), Contracts, Units & Facilities, Bookings/Calendar,
  * Finance, then Back office (Staff, Prices, Photos & Floorplans, Payment Methods —
  * 7 Dec 2026; English names 9 Dec 2026) as its own group. Each with the site
  * permission its page requires (src/app/site/[id]/**: the list passed to
@@ -180,6 +181,7 @@ export const SITE_PAGES: readonly {
   { path: "/front-office", icon: "point_of_sale",   label: "Front office",       requires: ["site.reservations", "site.members"] },
   { path: "/members",      icon: "card_membership", label: "Member",             requires: ["site.members.view"] },
   { path: "/tamu",         icon: "person_pin",      label: "Guests",             requires: ["site.members.view", "site.reservations"] },
+  { path: "/formulir",     icon: "app_registration", label: "Registration form", requires: ["site.members.view", "site.reservations"] },
   { path: "/kontrak",      icon: "contract",        label: "Contracts",          requires: ["site.reservations.view"] },
   { path: "/facilities",   icon: "meeting_room",    label: "Units & Facilities", requires: ["site.view"] },
   { path: "/calendar",     icon: "calendar_month",  label: "Bookings & Calendar", requires: ["site.reservations.view"] },

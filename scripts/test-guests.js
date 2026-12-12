@@ -132,6 +132,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     // ── 5. the Guests page ─────────────────────────────────────────────────
     await p.goto(`${BASE}/site/${slug}`);
     check(await p.locator(`aside a[href="/site/${slug}/tamu"]`).count() > 0, "Guests is in the site menu");
+    check(await p.locator(`aside a[href="/site/${slug}/formulir"]`).count() > 0, "Registration form is in the site menu");
     await p.goto(`${BASE}/site/${slug}/tamu`);
     const row = p.locator(`[data-guest="${email}"]`);
     check(await row.count() === 1, "guest listed");
@@ -209,18 +210,28 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const b = await pageFor(bo);
     await b.goto(`${BASE}/site/${slug}/tamu`);
     check(await b.locator("[data-guest-list]").count() === 1, "back office sees the guest list");
-    check(await b.locator("[data-add-guest]").count() === 0 && await b.locator("[data-guest-edit-toggle]").count() === 0 && await b.locator("[data-guest-form-create]").count() === 0,
+    await b.goto(`${BASE}/site/${slug}/formulir`);
+    check(await b.locator("[data-guest-form-create]").count() === 0, "back office: no create-form button on Registration form");
+    await b.goto(`${BASE}/site/${slug}/tamu`);
+    check(await b.locator("[data-add-guest]").count() === 0 && await b.locator("[data-guest-edit-toggle]").count() === 0,
       "…but no add, edit or create-form buttons");
 
     // ── 11. the QR form ────────────────────────────────────────────────────
     await p.goto("about:blank");
-    await p.goto(`${BASE}/site/${slug}/tamu#qr`);
+    await p.goto(`${BASE}/site/${slug}/formulir`);
     await p.locator("[data-guest-form-create]").click();
     await p.locator("[data-guest-qr] svg").waitFor({ timeout: 15000 });
     const sf = await one("select guest_form_token t, guest_form_open o from sites where id=$1", [site.id]);
     check(sf.t && sf.t.length >= 20 && sf.o === true, "Buat formulir creates a token and opens the form");
     const formUrl = (await p.locator("[data-guest-form-url]").textContent()).trim();
     check(formUrl.endsWith(`/daftar-tamu/${sf.t}`), `QR panel shows the public link (${formUrl})`);
+    check((await p.locator("[data-guest-form-view]").getAttribute("href")) === formUrl, "Registration form: Lihat formulir opens the public page");
+    check(await p.locator("[data-registration-member]").count() === 1, "Registration form also holds the member forms (site.members.view)");
+    const oldTab = await p.goto(`${BASE}/site/${slug}/members?tab=formulir`);
+    check(oldTab.url().endsWith(`/site/${slug}/formulir`), "Member › Formulir redirects to Registration form");
+    await p.goto(`${BASE}/site/${slug}/tamu`);
+    check(await p.locator("[data-guest-form-moved]").count() === 1, "Guests links to Registration form for the QR form");
+    await p.goto(`${BASE}/site/${slug}/formulir`);
     if (OUT) await p.screenshot({ path: `${OUT}/guest-qr-panel.png`, fullPage: true });
 
     const anon = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
@@ -268,7 +279,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(poster.status() === 200 && await p.getByText("Isi data tamu").count() > 0, "the A4 QR poster renders");
     if (OUT) await p.screenshot({ path: `${OUT}/guest-qr-poster.png`, fullPage: true });
 
-    await p.goto(`${BASE}/site/${slug}/tamu#qr`);
+    await p.goto(`${BASE}/site/${slug}/formulir`);
     await p.locator("[data-guest-form-close]").click();
     await p.locator("[data-guest-form-open]").waitFor({ timeout: 15000 });
     await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
@@ -298,6 +309,38 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(await p.locator("#booking [data-discount-fields] input[name='voucher_code']").count() === 1 && await p.locator("#booking [data-discount-value]").count() === 1,
       "the booking shows the discount and voucher fields at once");
     if (OUT) await p.screenshot({ path: `${OUT}/front-office-booking-open.png`, fullPage: true });
+
+    // ── 13. One signup card, two tabs (owner, 12 Dec 2026) ──────────────────
+    // With a member form open too, each link shows Member and Tamu tabs and
+    // opens on its own one.
+    const mTok = `memberform${RUN}xxxxxxxxxxxx`;
+    await db.query("insert into site_member_forms(site_id, title, public_token, status) values ($1,'Pendaftaran member',$2,'open')", [site.id, mTok]);
+    await anon.goto("about:blank");
+    await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
+    check(await anon.locator('[data-signup-tabs="guest"]').count() === 1 && await anon.locator("[data-guest-form]").isVisible(),
+      "guest link: tabs shown, Tamu open first");
+    await anon.locator('[data-signup-tab="member"]').click();
+    check(await anon.locator('[data-signup-panel="member"]').isVisible() && !(await anon.locator("[data-guest-form]").isVisible()),
+      "…switching to Member shows the member form");
+    if (OUT) await anon.screenshot({ path: `${OUT}/signup-tabs-member.png`, fullPage: true });
+
+    await anon.goto(`${BASE}/daftar/${mTok}`);
+    check(await anon.locator('[data-signup-tabs="member"]').count() === 1 && await anon.locator('[data-signup-panel="member"]').isVisible(),
+      "member link: tabs shown, Member open first");
+    await anon.locator('[data-signup-tab="guest"]').click();
+    const viaMember = `via-member-${RUN}@tamu.test`;
+    await anon.fill('[data-guest-form] input[name="full_name"]', "Tamu Lewat Tab");
+    await anon.fill('[data-guest-form] input[name="email"]', viaMember);
+    await anon.locator("[data-guest-form]").getByRole("button", { name: "Kirim" }).click();
+    await anon.locator("[data-guest-form-sent]").waitFor({ timeout: 15000 });
+    check(!!(await one("select 1 x from site_guests where site_id=$1 and email=$2 and source='form'", [site.id, viaMember])),
+      "…the Tamu tab on the member link adds a guest");
+    if (OUT) await anon.screenshot({ path: `${OUT}/signup-tabs-guest.png`, fullPage: true });
+
+    // Guest form closed: the member link has no tabs.
+    await db.query("update sites set guest_form_open=false where id=$1", [site.id]);
+    await anon.goto(`${BASE}/daftar/${mTok}`);
+    check(await anon.locator("[data-signup-tabs]").count() === 0, "guest form closed: member link without tabs");
   } catch (e) {
     check(false, `crashed: ${e.message}`);
   } finally {

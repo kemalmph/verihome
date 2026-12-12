@@ -10,10 +10,7 @@ import { listMemberGroups, type MemberGroupRow } from "@/lib/actions/member-grou
 import { membershipEndsSoon } from "@/lib/coworking/taxonomy";
 import { AddMemberForm, MemberTable } from "./MemberForms";
 import { NewGroupForm } from "./GroupForms";
-import { listApplications, listMemberForms } from "@/lib/actions/member-form-actions";
-import { ApplicationsPanel, FormsPanel } from "./SignupForms";
-import { readSiteHouseRules } from "@/lib/coworking/house-rules-read";
-import { telegramBotUsername } from "@/lib/telegram/login";
+import { listApplications } from "@/lib/actions/member-form-actions";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 
@@ -27,7 +24,7 @@ const tgl = (ymd: string) =>
 /**
  * Site members: the people who belong to this site (site_members) and the
  * groups (companies) they belong to. Tabs on one URL: ?tab=grup opens the
- * groups, ?tab=formulir the signup forms and the applications waiting. The plans moved to Back office › Prices (1 Dec 2026); ?tab=paket
+ * groups; ?tab=formulir goes to Registration form (/formulir, 12 Dec 2026). The plans moved to Back office › Prices (1 Dec 2026); ?tab=paket
  * goes there.
  */
 export default async function MembersPage({ params, searchParams }: {
@@ -44,10 +41,11 @@ export default async function MembersPage({ params, searchParams }: {
   const { data: site } = await admin.from("sites").select("id, name, slug").eq("id", id).maybeSingle();
   if (!site) notFound();
   if (tab === "paket") redirect(`/site/${site.slug}/prices#paket`);
+  // The signup forms moved to their own page, Registration form (12 Dec 2026).
+  if (tab === "formulir") redirect(`/site/${site.slug}/formulir`);
 
-  const [members, memberships, plans, groups, forms, applications] = await Promise.all([
-    listSiteMembers(id), listMemberships(id), listPlans(id), listMemberGroups(id),
-    listMemberForms(id), listApplications(id),
+  const [members, memberships, plans, groups, applications] = await Promise.all([
+    listSiteMembers(id), listMemberships(id), listPlans(id), listMemberGroups(id), listApplications(id),
   ]);
   const waiting = applications.filter((a) => a.status === "pending").length;
 
@@ -59,7 +57,7 @@ export default async function MembersPage({ params, searchParams }: {
   const unpaid = can("site.billing")
     ? memberships.filter((m) => m.status !== "cancelled" && m.status !== "expired" && m.payment_status !== "paid" && !m.on_folio)
     : [];
-  const view = tab === "grup" ? "groups" : tab === "formulir" ? "forms" : "members";
+  const view = tab === "grup" ? "groups" : "members";
   const base = `/site/${site.slug}/members`;
   const memberHref = (smId: string | null) => (smId ? `${base}/${smId}` : null);
 
@@ -89,7 +87,8 @@ export default async function MembersPage({ params, searchParams }: {
             {([
               ["members", base, `Member (${members.length})`],
               ["groups", `${base}?tab=grup`, `Team (${groups.length})`],
-              ["forms", `${base}?tab=formulir`, waiting ? `Formulir (${waiting} baru)` : "Formulir"],
+              // Not a tab any more: a link to Registration form (12 Dec 2026).
+              ["forms", `/site/${site.slug}/formulir`, waiting ? `Formulir (${waiting} baru)` : "Formulir"],
             ] as const).map(([v, href, label]) => (
               <Link key={v} href={href} role="tab" aria-selected={view === v}
                 className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${view === v ? "bg-ink text-white" : "text-ink-3 hover:text-ink"}`}>
@@ -143,16 +142,8 @@ export default async function MembersPage({ params, searchParams }: {
 
             <LegacyMemberships rows={memberships.filter((m) => !m.site_member_id)} />
           </>
-        ) : view === "groups" ? (
-          <GroupsTab siteId={site.id} base={base} groups={groups} canEdit={can("site.members")} />
         ) : (
-          <>
-            <FormsPanel siteId={site.id} siteName={site.name}
-              groups={groups.filter((g) => g.status === "active").map((g) => ({ id: g.id, name: g.name })).sort((a, b) => a.name.localeCompare(b.name, "id"))}
-              telegramBot={telegramBotUsername()}
-              forms={forms} canEdit={can("site.members")} rules={await readSiteHouseRules(site.id)} />
-            <ApplicationsPanel siteId={site.id} siteSlug={site.slug} rows={applications} canEdit={can("site.members")} />
-          </>
+          <GroupsTab siteId={site.id} base={base} groups={groups} canEdit={can("site.members")} />
         )}
       </main>
     </div>
