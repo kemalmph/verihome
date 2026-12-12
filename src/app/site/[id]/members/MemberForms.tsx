@@ -555,7 +555,7 @@ export function EditMemberForm({ siteId, member, canEditProfile, groups = [], st
 
 export function NewMembershipForm({
   siteId, siteMemberId, members, plans, defaultCompany, label = "Buat membership", groupName = null, canManualDiscount = false,
-  memberName, today, defaultOpen = false, defaultStatus = "pending", onCreated, onCancel,
+  memberName, heading, today, defaultOpen = false, defaultStatus = "pending", onCreated, onCancel,
 }: {
   siteId: string;
   /** The fixed member's name, shown when the form is for one member chosen elsewhere (front office). */
@@ -583,6 +583,8 @@ export function NewMembershipForm({
   groupName?: string | null;
   plans: PlanRow[]; defaultCompany?: string | null;
   label?: string;
+  /** The form's heading; "Membership baru" when left out. */
+  heading?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(defaultOpen);
@@ -642,7 +644,7 @@ export function NewMembershipForm({
     <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card">
       {siteMemberId && <input type="hidden" name="site_member_id" value={siteMemberId} />}
       <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">
-        Membership baru{memberName ? <span className="text-ink-3 font-bold"> · {memberName}</span> : null}
+        {heading ?? "Membership baru"}{memberName ? <span className="text-ink-3 font-bold"> · {memberName}</span> : null}
       </h3>
       <p className="text-sm text-ink-3 mb-5">
         Hak member disalin dari paket saat disimpan, dan tidak ikut berubah kalau paketnya nanti diubah.
@@ -653,7 +655,7 @@ export function NewMembershipForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {!siteMemberId && (
-          <Field label="Member" className="sm:col-span-2" hint={onCreated ? "Belum terdaftar? Pakai “Daftar di meja” atau “Scan QR” di atas." : "Belum terdaftar? Tambahkan dulu sebagai member"}>
+          <Field label="Member" className="sm:col-span-2" hint={onCreated ? "Belum terdaftar? Pakai “Member baru” atau “Daftar dengan QR” di atas." : "Belum terdaftar? Tambahkan dulu sebagai member"}>
             <SearchSelect name="site_member_id" required value={pickedMember}
               onChange={(v) => { setPickedMember(v); setFolio(""); }} className={inputCls}
               placeholder="Ketik nama member…"
