@@ -18,8 +18,8 @@ import { pill } from "@/components/brand/styles";
  * often has no account yet, so the desk starts with who the member is:
  *
  *   Member terdaftar  pick an existing member;
- *   Daftar di meja    staff fill in the full new-member form;
- *   Scan QR           the walk-in scans the site's signup form and fills it
+ *   Member baru       staff fill in the full new-member form;
+ *   Daftar dengan QR  the walk-in scans the site's signup form and fills it
  *                     on their phone; the desk sees it arrive and accepts it.
  *
  * Then the same membership form as everywhere (createMembership), with the
@@ -136,20 +136,20 @@ export function MembershipDesk({
             <button type="button" role="tab" aria-selected={mode === "new"} className={tab(mode === "new")}
               onClick={() => setMode("new")} data-desk-mode="new">
               <span aria-hidden className="material-symbols-outlined text-base">person_add</span>
-              Daftar di meja
+              Member baru
             </button>
             <button type="button" role="tab" aria-selected={mode === "qr"} className={tab(mode === "qr")}
               onClick={() => setMode("qr")} data-desk-mode="qr">
               <span aria-hidden className="material-symbols-outlined text-base">qr_code_2</span>
-              Scan QR
+              Daftar dengan QR
             </button>
           </div>
 
           {mode === "existing" && (
             members.length === 0 ? (
-              <p className="text-sm text-ink-3">Belum ada member aktif. Pakai &ldquo;Daftar di meja&rdquo; atau &ldquo;Scan QR&rdquo;.</p>
+              <p className="text-sm text-ink-3">Belum ada member aktif. Pakai &ldquo;Member baru&rdquo; atau &ldquo;Daftar dengan QR&rdquo;.</p>
             ) : (
-              <NewMembershipForm siteId={siteId} members={members} plans={plans} label="Jual paket membership"
+              <NewMembershipForm siteId={siteId} members={members} plans={plans} label="Jual paket membership" heading="Paket untuk member terdaftar"
                 canManualDiscount={canManualDiscount} today={today} defaultOpen defaultStatus="active"
                 onCancel={close}
                 onCreated={(m) => {
