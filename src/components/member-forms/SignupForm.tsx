@@ -11,6 +11,7 @@ import { TelegramConnect, type TelegramAuth } from "./TelegramConnect";
 import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 import { initials } from "@/lib/coworking/initials";
+import { GuestSignupBody } from "./GuestSignupCard";
 
 function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
@@ -244,7 +245,15 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
 }
 
 /** The white card of the public page: site, title, intro, then the form. */
-export function SignupCard({ token, siteName, title, intro, fields, groups, telegramBot, open, preview = false, logoUrl = null, headerUrl = null, rules = null, lang = "id" }: {
+export function SignupCard({ token, siteName, title, intro, fields, groups, telegramBot, open, preview = false, logoUrl = null, headerUrl = null, rules = null, lang = "id",
+  guest = null, initialTab = "member" }: {
+  /**
+   * The site's guest form (owner, 12 Dec 2026): with it the card has two
+   * tabs, Member and Tamu, and the person picks. Null: member form only.
+   */
+  guest?: { token: string; open: boolean } | null;
+  /** The tab that opens first: the one whose link or QR was used. */
+  initialTab?: "member" | "guest";
   token: string; siteName: string; title: string; intro: string | null; fields: FormField[];
   groups?: SignupGroup[]; telegramBot?: string | null; open: boolean; preview?: boolean;
   /** The site's own logo and header photo (20261209090000), when it has them. */
@@ -255,6 +264,10 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
   lang?: Lang;
 }) {
   const showRules = !!rules && (rules.rules.length > 0 || houseRuleChips(rules, lang).length > 0);
+  const [tab, setTab] = useState<"member" | "guest">(guest ? initialTab : "member");
+  const asGuest = !!guest && tab === "guest";
+  const tabCls = (on: boolean) =>
+    `flex-1 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${on ? "bg-white text-ink shadow-card" : "text-ink-3 hover:text-ink"}`;
   return (
     <section className="bg-white rounded-3xl border border-line shadow-card overflow-hidden">
       {headerUrl && (
@@ -280,8 +293,32 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
           )}
         </div>
         <p className="text-[26px] md:text-[30px] leading-[1.1] font-extrabold tracking-[-0.035em] text-ink" data-site-name>{siteName}</p>
-        <h1 className="text-lg font-bold tracking-[-0.02em] text-ink-2 mt-1">{title}</h1>
+        <h1 className="text-lg font-bold tracking-[-0.02em] text-ink-2 mt-1">{asGuest ? (lang === "en" ? "Guest details" : "Data tamu") : title}</h1>
       </div>
+      {guest && (
+        <div className="mt-5" data-signup-tabs={tab}>
+          <div role="tablist" aria-label={lang === "en" ? "Sign up as" : "Daftar sebagai"} className="flex gap-1 rounded-full bg-canvas p-1">
+            <button type="button" role="tab" aria-selected={!asGuest} className={tabCls(!asGuest)} onClick={() => setTab("member")} data-signup-tab="member">
+              Member
+            </button>
+            <button type="button" role="tab" aria-selected={asGuest} className={tabCls(asGuest)} onClick={() => setTab("guest")} data-signup-tab="guest">
+              {lang === "en" ? "Guest" : "Tamu"}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-ink-3 text-center">
+            {asGuest
+              ? (lang === "en" ? "Visiting or booking a room without becoming a member." : "Berkunjung atau booking ruangan tanpa menjadi member.")
+              : (lang === "en" ? "Join as a member of this place." : "Bergabung sebagai member tempat ini.")}
+          </p>
+        </div>
+      )}
+      {/* Both stay mounted, so what is typed survives a switch of tab. */}
+      {guest && (
+        <div hidden={!asGuest} data-signup-panel="guest">
+          <GuestSignupBody token={guest.token} open={guest.open} />
+        </div>
+      )}
+      <div hidden={asGuest} data-signup-panel="member">
       {intro && <p className="text-sm text-ink-2 mt-3 whitespace-pre-line text-center">{intro}</p>}
       {!open && showRules && rules && (
         <div className="mt-6 rounded-2xl border border-line bg-cream-2 p-4" data-signup-rules>
@@ -295,6 +332,7 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
           Formulir ini sudah ditutup. Hubungi {siteName} untuk mendaftar.
         </p>
       )}
+      </div>
       </div>
     </section>
   );
