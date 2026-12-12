@@ -23,6 +23,8 @@ import { getSitePaymentChannels } from "@/lib/actions/payment-channel-actions";
 import { publicOrigin } from "@/lib/server/public-origin";
 import QRCode from "qrcode";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { GuestQrDesk } from "./GuestQrDesk";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -86,6 +88,11 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
       return { id: f.id, title: f.title, url, svg: await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 0 }) };
     }),
   );
+  // The guest QR form (20261227090000), opened from the Tamu counter.
+  const { data: guestForm } = await createAdminClient().from("sites")
+    .select("guest_form_token, guest_form_open").eq("id", id).maybeSingle();
+  const guestUrl = guestForm?.guest_form_token ? `${origin}/daftar-tamu/${guestForm.guest_form_token}` : null;
+  const guestSvg = guestUrl ? await QRCode.toString(guestUrl, { type: "svg", errorCorrectionLevel: "M", margin: 0 }) : null;
   const bookingBundles = bundles.filter((b) => b.units.length > 0).map(toBookingBundle);
   // Today's walk-in sales (Jakarta day), newest first.
   const jktDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(iso));
@@ -248,6 +255,7 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
                 bundles={bookingBundles}
                 canManualDiscount={can("site.billing")}
                 guests={canBook ? await guestOptions(id) : []}
+                embedded
               />
             </Counter>
           )}
@@ -257,12 +265,11 @@ export default async function FrontOfficePage({ params }: { params: Promise<{ id
           <Counter icon="person_pin" title="Tamu" text="Orang yang bukan member, misalnya pemesan ruang rapat. Catat di daftar tamu, atau minta mereka mengisi sendiri lewat kode QR.">
             <div className="flex flex-wrap gap-2" data-front-office-guests>
               <Link href={`/site/${site.slug}/tamu?tambah=1`} className={pill.primarySm} data-front-office-add-guest>Tambah tamu</Link>
-              <Link href={`/site/${site.slug}/tamu#qr`} className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-canvas" data-front-office-guest-qr>
-                Kode QR tamu
-              </Link>
               <Link href={`/site/${site.slug}/tamu`} className="inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-canvas">
                 Daftar tamu
               </Link>
+              {/* Last in the row: its QR panel opens on a line of its own below. */}
+              <GuestQrDesk siteId={site.id} siteSlug={site.slug} url={guestUrl} svg={guestSvg} formOpen={!!guestForm?.guest_form_open} />
             </div>
           </Counter>
 

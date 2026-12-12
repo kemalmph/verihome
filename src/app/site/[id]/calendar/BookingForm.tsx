@@ -10,9 +10,14 @@ import { DiscountFields } from "@/components/forms/DiscountFields";
 import type { BookingBundle } from "@/lib/coworking/bundle-cost";
 import { GuestFields } from "@/components/forms/GuestFields";
 import { guestOptions } from "@/lib/actions/guest-actions";
+import { pill } from "@/components/brand/styles";
 
 const inputCls =
   "w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
+
+/** The counter's white pill, beside pill.primarySm (Front office). */
+const secondarySm =
+  "inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-canvas";
 
 const idr = (n: number) => `IDR ${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -74,8 +79,14 @@ const daysInclusive = (a: string, b: string) =>
  */
 export function NewBookingForm({
   siteId, siteSlug, units, members, defaultDay, openingTime, closingTime, bundles: allBundles = [], canManualDiscount = false,
-  guests = [],
+  guests = [], embedded = false,
 }: {
+  /**
+   * Inside a Front office counter (owner, 12 Dec 2026): the same pill button
+   * as the counter's other buttons, and the form opens in the counter's own
+   * box, without a second card and title.
+   */
+  embedded?: boolean;
   /** The site's guest list (site_guests), for a booker who is not a member. */
   guests?: { id: string; label: string }[];
   /** site.billing: may give a manual discount; a voucher anyone may use. */
@@ -171,7 +182,20 @@ export function NewBookingForm({
     else { setOpen(false); router.refresh(); }
   }
 
+  // The open form: its own card on the calendar, the counter's cream box
+  // (like "Penjualan baru") at the front office.
+  const box = embedded
+    ? "w-full border border-line rounded-2xl p-5 bg-cream-2"
+    : "w-full bg-white border border-line rounded-2xl p-6 max-w-3xl shadow-card";
+
   if (!open) {
+    if (embedded) {
+      return (
+        <button type="button" onClick={() => setOpen(true)} className={pill.primarySm} data-open-booking>
+          Booking baru
+        </button>
+      );
+    }
     return (
       <button
         onClick={() => setOpen(true)}
@@ -184,8 +208,8 @@ export function NewBookingForm({
 
   if (units.length === 0) {
     return (
-      <div className="w-full bg-white border border-line rounded-2xl p-6 max-w-3xl shadow-card">
-        <h2 className="text-lg font-semibold text-ink mb-1">Booking baru</h2>
+      <div className={box}>
+        {!embedded && <h2 className="text-lg font-semibold text-ink mb-1">Booking baru</h2>}
         <p className="text-sm text-ink-3">
           Belum ada unit yang disewakan per jam atau per hari. Tambahkan dulu di
           halaman site — misalnya ruang rapat atau studio (Per jam), atau hot
@@ -194,7 +218,7 @@ export function NewBookingForm({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="mt-4 px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas"
+          className={embedded ? `mt-4 ${secondarySm}` : "mt-4 px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas"}
         >
           Tutup
         </button>
@@ -203,8 +227,8 @@ export function NewBookingForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="w-full bg-white border border-line rounded-2xl p-6 max-w-3xl shadow-card">
-      <h2 className="text-lg font-semibold text-ink mb-1">Booking baru</h2>
+    <form onSubmit={onSubmit} className={box} data-booking-form>
+      {!embedded && <h2 className="text-lg font-semibold text-ink mb-1">Booking baru</h2>}
       <p className="text-sm text-ink-3 mb-5">
         Ruang rapat dan studio per jam, hot desk per hari. Booking tersimpan
         sebagai <em>menunggu</em> dan belum lunas sampai pembayarannya dicatat.
@@ -416,14 +440,14 @@ export function NewBookingForm({
         <button
           type="submit"
           disabled={busy}
-          className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60"
+          className={embedded ? pill.primarySm : "px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60"}
         >
           {busy ? "Menyimpan…" : "Simpan booking"}
         </button>
         <button
           type="button"
           onClick={() => { setOpen(false); setError(""); }}
-          className="px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas"
+          className={embedded ? secondarySm : "px-4 py-2 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas"}
         >
           Batal
         </button>

@@ -275,6 +275,29 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(await anon.locator("[data-guest-form-closed]").count() === 1 && await anon.locator("[data-guest-form]").count() === 0, "a closed form shows a notice, not the form");
     const bad = await anon.goto(`${BASE}/daftar-tamu/bukan-token-yang-benar-xxxxx`);
     check(bad.status() === 404, `an unknown token is 404 (${bad.status()})`);
+
+    // ── 12. Front office: "Buka formulir tamu lewat QR" (owner, 12 Dec 2026)
+    // The form is closed now; the desk's button opens it and shows the QR.
+    await p.goto(`${BASE}/site/${slug}/front-office`);
+    await p.locator("[data-front-office-guest-qr]").click();
+    await p.locator("[data-front-office-guest-qr-panel] [data-guest-qr] svg").waitFor({ timeout: 15000 });
+    const sf2 = await one("select guest_form_token t, guest_form_open o from sites where id=$1", [site.id]);
+    check(sf2.o === true && sf2.t === sf.t, "front office button reopens the closed form, same link");
+    const deskUrl = (await p.locator("[data-front-office-guest-qr-panel] [data-guest-form-url]").textContent()).trim();
+    check(deskUrl.endsWith(`/daftar-tamu/${sf.t}`), `front office shows the QR and the link (${deskUrl})`);
+    check((await p.locator("[data-guest-form-open-tab]").getAttribute("href")) === deskUrl && (await p.locator("[data-guest-form-open-tab]").getAttribute("target")) === "_blank",
+      "…with a link to open the form in a new tab");
+    if (OUT) await p.screenshot({ path: `${OUT}/front-office-guest-qr.png`, fullPage: true });
+    await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
+    check(await anon.locator("[data-guest-form]").count() === 1, "…and guests can fill it again");
+
+    // Booking baru opens in the counter like the other buttons: a pill, no second card title.
+    await p.locator("[data-open-booking]").click();
+    check(await p.locator("#booking [data-booking-form]").count() === 1 && await p.locator("#booking [data-booking-form] h2").count() === 0,
+      "Booking baru opens inside its counter without its own title");
+    check(await p.locator("#booking [data-discount-fields] input[name='voucher_code']").count() === 1 && await p.locator("#booking [data-discount-value]").count() === 1,
+      "the booking shows the discount and voucher fields at once");
+    if (OUT) await p.screenshot({ path: `${OUT}/front-office-booking-open.png`, fullPage: true });
   } catch (e) {
     check(false, `crashed: ${e.message}`);
   } finally {

@@ -107,7 +107,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await p.selectOption('select[name="unit_id"]', await p.locator('select[name="unit_id"] option', { hasText: "Coworking Desk" }).getAttribute("value"));
     if (label === "desktop") {
       check(await p.locator('input[name="guest_full_name"]').count() === 0, "desktop: a hot desk asks for a member, not a guest");
-      check(/belum ada member aktif/.test(await p.locator("form", { hasText: "Booking baru" }).textContent()), "desktop: with no active member, the form says to register one first");
+      check(/belum ada member aktif/.test(await p.locator("[data-booking-form]").textContent()), "desktop: with no active member, the form says to register one first");
       await p.locator('input[type="date"]').first().fill(day);
       await p.fill('input[name="end_date"]', "2031-05-06");
       await p.getByRole("button", { name: "Simpan booking" }).click();
