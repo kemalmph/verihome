@@ -58,6 +58,27 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 12 Des 2026 (System Reference v66)
+
+Owner: "Oke, update reference", setelah PR #101 di-merge. System Reference
+**versi 66** (`1797082360-dd0c`) lewat `edit_version`, mencakup PR #98–#101:
+
+- Masthead: revisi 12 Desember 2026; migrations 53 file, terakhir 28 Des.
+- §2:
+  - baris `site_member_forms` (format pertanyaan dipakai juga oleh formulir
+    tamu; tambah pertanyaan tidak perlu migration);
+  - baris `site_guests` (`source`, `form_answers`);
+  - baris baru *Guest form on `sites`* (token, open, title, intro, fields);
+  - baris RLS `site_guests` (hak tambah/ubah, formulir publik).
+- §21:
+  - *The site menu*: baris Front office (counter Tamu, `GuestQrDesk`,
+    Booking baru), Member, Guests, dan baris baru Registration form;
+  - tabel front desk (diskon manual) dan *Prices, discounts* (`DiscountFields`);
+  - *Signup forms*: halaman Registration form, tautan antrean, kartu bertab;
+  - *Guest list*: tambah/ubah tamu, formulir QR, builder dengan Ubah, jawaban.
+- Footer: baris skema `20261228090000_guest_form_settings` dan paragraf
+  revisi 12 Desember. §20.6 tidak dicek ulang.
+
 ### Sesi 12 Des 2026 (formulir tamu bisa diubah) — PR #101
 
 Owner: "Formulir tamu juga bisa diedit, perlu tombol ubah juga."
