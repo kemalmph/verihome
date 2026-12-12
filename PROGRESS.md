@@ -58,7 +58,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 12 Des 2026 (System Reference v66)
+### Sesi 12 Des 2026 (System Reference v66) — PR #102
 
 Owner: "Oke, update reference", setelah PR #101 di-merge. System Reference
 **versi 66** (`1797082360-dd0c`) lewat `edit_version`, mencakup PR #98–#101:
