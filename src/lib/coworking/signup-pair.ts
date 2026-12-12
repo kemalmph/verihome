@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { FormField } from "@/lib/coworking/member-forms";
 
 /**
  * One signup page with two tabs, Member and Tamu (owner, 12 Dec 2026): each
@@ -13,16 +14,27 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 
-/** The site's guest form token, from a member form's token, when the guest form is open. */
-export async function guestTokenForMemberToken(memberToken: string): Promise<string | null> {
+/**
+ * The site's guest form — its token and its settings (20261228090000) — from
+ * a member form's token, when the guest form is open.
+ */
+export async function guestFormForMemberToken(memberToken: string): Promise<{
+  token: string; title: string | null; intro: string | null; fields: FormField[];
+} | null> {
   if (!TOKEN.test(memberToken)) return null;
   const admin = createAdminClient();
   const { data: f } = await admin.from("site_member_forms").select("site_id").eq("public_token", memberToken).maybeSingle();
   if (!f) return null;
   const { data: s } = await admin.from("sites")
-    .select("status, guest_form_token, guest_form_open").eq("id", f.site_id).maybeSingle();
+    .select("status, guest_form_token, guest_form_open, guest_form_title, guest_form_intro, guest_form_fields")
+    .eq("id", f.site_id).maybeSingle();
   if (!s || s.status === "closed" || !s.guest_form_open || !s.guest_form_token) return null;
-  return s.guest_form_token as string;
+  return {
+    token: s.guest_form_token as string,
+    title: (s.guest_form_title as string | null) ?? null,
+    intro: (s.guest_form_intro as string | null) ?? null,
+    fields: (Array.isArray(s.guest_form_fields) ? s.guest_form_fields : []) as FormField[],
+  };
 }
 
 /**

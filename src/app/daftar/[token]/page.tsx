@@ -5,7 +5,7 @@ import { telegramBotUsername } from "@/lib/telegram/login";
 import { publicMemberForm } from "@/lib/actions/member-form-actions";
 import { SignupCard } from "@/components/member-forms/SignupForm";
 import { getLocale } from "@/lib/i18n/server";
-import { guestTokenForMemberToken } from "@/lib/coworking/signup-pair";
+import { guestFormForMemberToken } from "@/lib/coworking/signup-pair";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Pendaftaran member", robots: { index: false, follow: false } };
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Pendaftaran member", robots: { index
  */
 export default async function SignupPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [form, lang, guestToken] = await Promise.all([publicMemberForm(token), getLocale(), guestTokenForMemberToken(token)]);
+  const [form, lang, guest] = await Promise.all([publicMemberForm(token), getLocale(), guestFormForMemberToken(token)]);
   if (!form) notFound();
 
   return (
@@ -28,12 +28,12 @@ export default async function SignupPage({ params }: { params: Promise<{ token: 
         <SignupCard token={token} siteName={form.site.name} title={form.title} intro={form.intro}
           fields={form.fields} groups={form.groups} telegramBot={telegramBotUsername()} open={form.open}
           rules={form.rules} lang={lang}
-          guest={guestToken && form.open ? { token: guestToken, open: true } : null} initialTab="member"
+          guest={guest && form.open ? { ...guest, open: true } : null} initialTab="member"
           logoUrl={form.site.hasLogo ? `/api/daftar/${token}/brand?which=logo` : null}
           headerUrl={form.site.hasHeader ? `/api/daftar/${token}/brand?which=header`
             : form.site.hasHero ? `/api/daftar/${token}/brand?which=hero` : null} />
         <p className="text-xs text-ink-3 mt-4 text-center">
-          Data Anda disimpan oleh {form.site.name} untuk keperluan keanggotaan{guestToken && form.open ? ", kunjungan, dan booking" : ""}.
+          Data Anda disimpan oleh {form.site.name} untuk keperluan keanggotaan{guest && form.open ? ", kunjungan, dan booking" : ""}.
         </p>
         <div className="mt-6 text-center"><PoweredBy /></div>
       </div>

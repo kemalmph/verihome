@@ -39,9 +39,10 @@ export default async function GuestFormPage({ params }: { params: Promise<{ toke
           <SignupCard token={memberToken} siteName={member.site.name} title={member.title} intro={member.intro}
             fields={member.fields} groups={member.groups} telegramBot={telegramBotUsername()} open
             rules={member.rules} lang={lang} logoUrl={logoUrl} headerUrl={headerUrl}
-            guest={{ token, open: form.open }} initialTab="guest" />
+            guest={{ token, open: form.open, title: form.title, intro: form.intro, fields: form.fields }} initialTab="guest" />
         ) : (
-          <GuestSignupCard token={token} siteName={form.site.name} open={form.open} logoUrl={logoUrl} headerUrl={headerUrl} />
+          <GuestSignupCard token={token} siteName={form.site.name} open={form.open} logoUrl={logoUrl} headerUrl={headerUrl}
+            title={form.title} intro={form.intro} fields={form.fields} />
         )}
         <p className="text-xs text-ink-3 mt-4 text-center">
           Data Anda disimpan oleh {form.site.name} untuk keperluan kunjungan dan booking{tabs ? ", serta keanggotaan" : ""}.

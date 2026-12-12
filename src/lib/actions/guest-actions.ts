@@ -34,6 +34,8 @@ export interface SiteGuest {
   social_media: string | null;
   notes: string | null;
   site_member_id: string | null;
+  /** Answers to the guest form's extra questions (20261228090000). */
+  form_answers: { id: string; label: string; value: string }[];
   /** desk: staff or a booking; form: the guest filled the QR form. */
   source: "desk" | "form";
   created_at: string;
@@ -50,7 +52,7 @@ const COUNTED = new Set(["pending", "confirmed", "completed"]);
 export async function listSiteGuests(siteId: string): Promise<SiteGuest[]> {
   await requireSiteAccess(siteId, SEE);
   const { data } = await createAdminClient().from("site_guests")
-    .select("id, full_name, nickname, company, profession, phone, email, social_media, notes, site_member_id, source, created_at, unit_reservations(starts_at, total_price, status)")
+    .select("id, full_name, nickname, company, profession, phone, email, social_media, notes, form_answers, site_member_id, source, created_at, unit_reservations(starts_at, total_price, status)")
     .eq("site_id", siteId)
     .order("created_at", { ascending: false });
   type R = Omit<SiteGuest, "visits" | "spent" | "last_visit"> & {
@@ -60,6 +62,7 @@ export async function listSiteGuests(siteId: string): Promise<SiteGuest[]> {
     const live = (unit_reservations ?? []).filter((r) => COUNTED.has(r.status));
     return {
       ...g,
+      form_answers: Array.isArray(g.form_answers) ? g.form_answers : [],
       visits: live.length,
       spent: live.reduce((s, r) => s + Number(r.total_price ?? 0), 0),
       last_visit: live.reduce<string | null>((m, r) => (!m || r.starts_at > m ? r.starts_at : m), null),

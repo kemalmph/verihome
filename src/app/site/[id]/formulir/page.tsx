@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
@@ -14,6 +13,7 @@ import { publicOrigin } from "@/lib/server/public-origin";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { ApplicationsPanel, FormsPanel } from "../members/SignupForms";
 import { GuestFormPanel } from "../tamu/GuestTable";
+import type { FormField } from "@/lib/coworking/member-forms";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,8 @@ export const dynamic = "force-dynamic";
  *    applications they bring in, to accept. Was Member › Formulir
  *    (/members?tab=formulir now comes here). Needs site.members.view.
  *  - The guest form (20261227090000): make, open or close it, see it, print
- *    the poster, new link. Was a panel on Guests.
+ *    the poster, share, new link — the same buttons as a member form's row.
+ *    Was a panel on Guests.
  *
  * When both are open, either link shows one card with Member and Tamu tabs,
  * opening on its own tab (src/lib/coworking/signup-pair.ts).
@@ -35,7 +36,7 @@ export default async function RegistrationFormsPage({ params }: { params: Promis
   const { id: param } = await params;
   const access = await requireSitePage(param, ["site.members.view", "site.reservations"]);
   const { data: site } = await createAdminClient().from("sites")
-    .select("id, name, slug, guest_form_token, guest_form_open").eq("id", access.siteId).maybeSingle();
+    .select("id, name, slug, guest_form_token, guest_form_open, guest_form_title, guest_form_intro, guest_form_fields").eq("id", access.siteId).maybeSingle();
   if (!site) notFound();
 
   const canSeeMemberForms = hasSitePermission(access.perms, "site.members.view");
@@ -47,7 +48,8 @@ export default async function RegistrationFormsPage({ params }: { params: Promis
     : [[], [], [], null];
 
   const url = site.guest_form_token ? `${await publicOrigin()}/daftar-tamu/${site.guest_form_token}` : null;
-  const svg = url ? await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 0 }) : null;
+  const { count: guestsByForm } = await createAdminClient().from("site_guests")
+    .select("id", { count: "exact", head: true }).eq("site_id", site.id).eq("source", "form");
   const base = `/site/${site.slug}/formulir`;
 
   return (
@@ -85,8 +87,10 @@ export default async function RegistrationFormsPage({ params }: { params: Promis
 
         <section data-registration-guest>
           <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-3">Formulir tamu</h2>
-          <GuestFormPanel siteId={site.id} siteSlug={site.slug} url={url} svg={svg}
-            open={!!site.guest_form_open} canEdit={canEditGuestForm} />
+          <GuestFormPanel siteId={site.id} siteSlug={site.slug} siteName={site.name} url={url}
+            open={!!site.guest_form_open} canEdit={canEditGuestForm} total={guestsByForm ?? 0}
+            title={site.guest_form_title} intro={site.guest_form_intro}
+            fields={(Array.isArray(site.guest_form_fields) ? site.guest_form_fields : []) as FormField[]} />
         </section>
       </main>
     </div>

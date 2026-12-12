@@ -1,6 +1,7 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { GUEST_LIMITS } from "@/lib/coworking/guest-limits";
+import type { Answer } from "@/lib/coworking/member-forms";
 
 export { GUEST_LIMITS };
 
@@ -120,20 +121,29 @@ export const guestTenant = (g: GuestRow) => ({
  * source 'form'; an email already on the site's list only fills that guest's
  * blank fields. The answer is the same either way, so the form does not tell
  * a stranger who is on the list.
+ *
+ * Answers to the form's extra questions (20261228090000) follow the same
+ * rule: a question the guest has no answer to yet gets this one; an answer
+ * already kept stays.
  */
-export async function upsertGuestFromForm(admin: Admin, siteId: string, f: GuestFields): Promise<{ ok: true } | { error: string }> {
-  const { data: existing } = await admin.from("site_guests").select(GUEST_COLUMNS)
+export async function upsertGuestFromForm(
+  admin: Admin, siteId: string, f: GuestFields, answers: Answer[] = [],
+): Promise<{ ok: true } | { error: string }> {
+  const { data: existing } = await admin.from("site_guests").select(`${GUEST_COLUMNS}, form_answers`)
     .eq("site_id", siteId).eq("email", f.email).maybeSingle();
   if (existing) {
-    const g = existing as GuestRow;
-    const fill: Partial<GuestFields> = {};
+    const g = existing as unknown as GuestRow & { form_answers: Answer[] | null };
+    const fill: Partial<GuestFields> & { form_answers?: Answer[] } = {};
     for (const k of ["nickname", "company", "profession", "phone", "social_media"] as const) {
       if (!g[k] && f[k]) fill[k] = f[k];
     }
+    const kept = Array.isArray(g.form_answers) ? g.form_answers : [];
+    const added = answers.filter((a) => !kept.some((k) => k.id === a.id));
+    if (added.length) fill.form_answers = [...kept, ...added];
     if (Object.keys(fill).length) await admin.from("site_guests").update(fill).eq("id", g.id);
     return { ok: true };
   }
-  const { error } = await admin.from("site_guests").insert({ site_id: siteId, ...f, source: "form" });
+  const { error } = await admin.from("site_guests").insert({ site_id: siteId, ...f, source: "form", form_answers: answers });
   if (error && error.code !== "23505") return { error: "Data tidak tersimpan. Coba lagi." };
   return { ok: true };
 }

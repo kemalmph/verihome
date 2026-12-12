@@ -12,6 +12,7 @@ import { flow } from "@/components/checkout/styles";
 import { pill } from "@/components/brand/styles";
 import { initials } from "@/lib/coworking/initials";
 import { GuestSignupBody } from "./GuestSignupCard";
+import { ExtraFields } from "./ExtraFields";
 
 function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
@@ -196,29 +197,7 @@ export function SignupForm({ token, fields, siteName, groups = [], telegramBot =
       </div>
       <PhotoField photo={photo} onChange={setPhoto} />
 
-      {fields.map((f) => (
-        f.type === "checkbox" ? (
-          <label key={f.id} className="flex items-start gap-3 text-sm text-ink-2">
-            <input type="checkbox" name={`q_${f.id}`} required={f.required} className="accent-brand mt-1" />
-            <span>{f.label}{f.required && <span className="text-brand-ink"> *</span>}</span>
-          </label>
-        ) : (
-          <Field key={f.id} label={f.label} required={f.required}>
-            {f.type === "textarea" ? (
-              <textarea name={`q_${f.id}`} rows={3} required={f.required} maxLength={2000} className={flow.textarea} />
-            ) : f.type === "select" ? (
-              <select name={`q_${f.id}`} required={f.required} defaultValue="" className={flow.field}>
-                <option value="">— pilih —</option>
-                {(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-            ) : (
-              <input name={`q_${f.id}`} required={f.required} maxLength={2000}
-                type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
-                step={f.type === "number" ? "any" : undefined} className={flow.field} />
-            )}
-          </Field>
-        )
-      ))}
+      <ExtraFields fields={fields} />
 
       {rules && (rules.rules.length > 0 || houseRuleChips(rules, lang).length > 0) && (
         <div className="rounded-2xl border border-line bg-cream-2 p-4" data-signup-rules>
@@ -251,7 +230,7 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
    * The site's guest form (owner, 12 Dec 2026): with it the card has two
    * tabs, Member and Tamu, and the person picks. Null: member form only.
    */
-  guest?: { token: string; open: boolean } | null;
+  guest?: { token: string; open: boolean; title?: string | null; intro?: string | null; fields?: FormField[] } | null;
   /** The tab that opens first: the one whose link or QR was used. */
   initialTab?: "member" | "guest";
   token: string; siteName: string; title: string; intro: string | null; fields: FormField[];
@@ -293,7 +272,7 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
           )}
         </div>
         <p className="text-[26px] md:text-[30px] leading-[1.1] font-extrabold tracking-[-0.035em] text-ink" data-site-name>{siteName}</p>
-        <h1 className="text-lg font-bold tracking-[-0.02em] text-ink-2 mt-1">{asGuest ? (lang === "en" ? "Guest details" : "Data tamu") : title}</h1>
+        <h1 className="text-lg font-bold tracking-[-0.02em] text-ink-2 mt-1">{asGuest ? (guest?.title || (lang === "en" ? "Guest details" : "Data tamu")) : title}</h1>
       </div>
       {guest && (
         <div className="mt-5" data-signup-tabs={tab}>
@@ -315,7 +294,7 @@ export function SignupCard({ token, siteName, title, intro, fields, groups, tele
       {/* Both stay mounted, so what is typed survives a switch of tab. */}
       {guest && (
         <div hidden={!asGuest} data-signup-panel="guest">
-          <GuestSignupBody token={guest.token} open={guest.open} />
+          <GuestSignupBody token={guest.token} open={guest.open} intro={guest.intro} fields={guest.fields} />
         </div>
       )}
       <div hidden={asGuest} data-signup-panel="member">
