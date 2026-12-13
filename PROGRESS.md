@@ -58,12 +58,19 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 13 Des 2026 (label Deposit) — PR belum dibuat
+### Sesi 13 Des 2026 (label Deposit, tes residen) — PR belum dibuat
 
 - Permintaan owner: di account statement, "jaminan ditahan Cosystem" diganti
   jadi "Deposit". Hanya label kartu ringkasan di
   `src/app/account/statement/page.tsx`; teks Inggris di bawahnya ("Deposits
   held — refundable") dan kalimat penjelasan di bawah kartu tidak diubah.
+- `scripts/test-residents-become-members.js` diperbaiki (permintaan owner):
+  dua kasus yang gagal sejak PR #96 bukan bug aplikasi. "Sewa meja bulanan di
+  coworking → bukan member" basi sejak `20261224090000` (kontrak dengan akun
+  menjadikan member di site jenis apa pun) — sekarang dicek "→ member" dengan
+  orang baru ("dewi"). "Booking ruang rapat per jam → bukan member" gagal hanya
+  karena memakai orang yang sama, yang sudah jadi member dari sewa meja; kini
+  dicek lebih dulu. Hasil: 27/27 di Postgres 16 lokal dengan semua migration.
 - Tanpa migration. System Reference tidak menyebut label ini.
 
 ### Sesi 13 Des 2026 (fase 5–7 panel member) — PR #104
