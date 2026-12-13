@@ -58,7 +58,7 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
-### Sesi 13 Des 2026 (export Excel Sales Report) — belum ada PR
+### Sesi 13 Des 2026 (export Excel Sales Report) — PR #108
 
 Branch `claude/elegant-hamilton-4c8iej` (dimulai ulang dari `main` setelah
 PR #107). Owner: "Tambahkan tombol export Excel di Sales Report".
@@ -99,8 +99,10 @@ PR #107). Owner: "Tambahkan tombol export Excel di Sales Report".
 - tsc, eslint (satu error lama di `BuildListingPageClient.tsx`, bukan dari
   sini) dan `next build --webpack` lulus. **Belum dicoba dengan data
   produksi** dan belum diunduh dari browser terhadap Supabase sungguhan.
-- System Reference tidak diubah. Kalau owner mau: di §21, baris Sales
-  Report perlu menyebut export Excel.
+- **System Reference** diperbarui atas permintaan owner (seq 73, versi
+  `1797160759-6b5d`): baris Sales Report di §21 *The site menu* menyebut export
+  Excel, dan ada catatan revisi keempat 13 Des di footer. Masthead dan baris
+  skema tidak berubah karena tidak ada migration.
 
 ### Sesi 13 Des 2026 (Finance jadi Billing) — PR #107
 
