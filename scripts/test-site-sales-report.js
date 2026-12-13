@@ -118,6 +118,86 @@ const eq = (a, b, msg) => check(JSON.stringify(a) === JSON.stringify(b), `${msg}
   ]);
   eq(sorted.map((x) => x.code), ["B0", "PJ1", "PJ2", "M1", "B1"], "sorted by date, kind, code");
 
+  // ── Excel export (src/lib/xlsx/write.ts, site-sales-xlsx.ts) ────────────
+  const x = await import("../src/lib/xlsx/write.ts");
+  const wb = await import("../src/lib/reports/site-sales-xlsx.ts");
+  const zlib = require("node:zlib");
+  eq([x.colName(0), x.colName(25), x.colName(26), x.colName(701), x.colName(702)], ["A", "Z", "AA", "ZZ", "AAA"], "column names");
+  eq([x.excelDate("1900-03-01"), x.excelDate("2026-12-13")], [61, 46369], "Excel day numbers");
+  eq(x.crc32(Buffer.from("123456789")).toString(16), "cbf43926", "CRC-32 check value");
+  eq(x.safeSheetNames(["a/b", "A B", "x".repeat(40), ""]), ["a b", "A B (2)", "x".repeat(31), "Sheet4"], "sheet names");
+
+  /** The zip's entries, read back through the central directory. */
+  const unzip = (buf) => {
+    const out = {};
+    const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    let p = buf.readUInt32LE(eocd + 16);
+    for (let n = buf.readUInt16LE(eocd + 10); n > 0; n--) {
+      const method = buf.readUInt16LE(p + 10), crc = buf.readUInt32LE(p + 16);
+      const packed = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
+      const nameLen = buf.readUInt16LE(p + 28), extra = buf.readUInt16LE(p + 30), comment = buf.readUInt16LE(p + 32);
+      const local = buf.readUInt32LE(p + 42);
+      const name = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8");
+      const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+      const body = buf.subarray(start, start + packed);
+      const data = method === 8 ? zlib.inflateRawSync(body) : body;
+      out[name] = { data: data.toString("utf8"), ok: data.length === size && x.crc32(data) === crc };
+      p += 46 + nameLen + extra + comment;
+    }
+    return out;
+  };
+
+  const range = c.resolveRange("this_month", undefined, undefined, now);
+  const book = (withCost) => wb.salesWorkbook({
+    siteName: "Site <A&B>", range, rows: c.sortRows(rows), withCost,
+    channels: [{ label: "QRIS", payments: 2, amount: 50000 }], printedAt: "13 Desember 2026 20.00",
+  });
+  const sheets = book(true);
+  eq(sheets.map((s) => s.name), ["Ringkasan", "Transaksi", "Item"], "three sheets");
+  const tx = sheets[1];
+  const header = tx.rows[tx.headerRow - 1].map((cell) => cell.v);
+  check(header.includes("HPP"), "HPP column with site.revenue");
+  check(!book(false)[1].rows[tx.headerRow - 1].map((cell) => cell.v).includes("HPP"), "no HPP column without it");
+  check(!JSON.stringify(book(false)).includes("HPP"), "no HPP anywhere without site.revenue");
+  eq(tx.filterLastRow - tx.headerRow, rows.length, "the filter covers every transaction");
+  check(tx.rows.length > tx.filterLastRow, "and stops above the total");
+  const netCol = header.indexOf("Neto");
+  const totalRow = tx.rows[tx.rows.length - 1];
+  eq(totalRow[netCol].v, c.summarize(rows, range).totals.net, "total row = summary net");
+  const itemLines = rows.reduce((n, r) => n + r.lines.length, 0);
+  eq(sheets[2].rows.length - sheets[2].headerRow, itemLines, "one Item row per line");
+
+  const file = x.buildXlsx(sheets);
+  const z = unzip(file);
+  eq(Object.keys(z).sort(), ["[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/styles.xml",
+    "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "xl/worksheets/sheet3.xml"], "zip entries");
+  check(Object.values(z).every((e) => e.ok), "every entry inflates to its size and CRC");
+  check(z["xl/worksheets/sheet1.xml"].data.includes("Site &lt;A&amp;B&gt;"), "text is escaped");
+  check(z["xl/worksheets/sheet2.xml"].data.includes(`<autoFilter ref="A${tx.headerRow}:`)
+    && z["xl/worksheets/sheet2.xml"].data.includes(`${tx.filterLastRow}"/>`), "autofilter ref");
+  check(z["xl/workbook.xml"].data.includes(`'Transaksi'!$A$${tx.headerRow}:`), "autofilter defined name");
+  check(z["xl/worksheets/sheet2.xml"].data.includes(`s="6"><v>${x.excelDate(rows[0].date)}</v>`), "dates as day numbers");
+
+  // If openpyxl is about, it reads the file back the way a spreadsheet would.
+  const { spawnSync } = require("node:child_process");
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "xlsx-")), "t.xlsx");
+  fs.writeFileSync(tmp, file);
+  const py = spawnSync("python3", ["-I", "-c", `
+import sys, openpyxl
+wb = openpyxl.load_workbook(sys.argv[1])
+ws = wb["Transaksi"]
+print(wb.sheetnames, ws.auto_filter.ref, ws.freeze_panes, type(ws.cell(${tx.headerRow + 1}, 1).value).__name__, ws.cell(${tx.rows.length}, ${netCol + 1}).value)
+`, tmp], { encoding: "utf8" });
+  if (py.status === 0) {
+    const out = py.stdout.trim();
+    check(out.startsWith("['Ringkasan', 'Transaksi', 'Item']"), `openpyxl reads it: ${out}`);
+    check(out.includes(`A${tx.headerRow}:J${tx.filterLastRow}`), `openpyxl filter: ${out}`);
+    check(out.includes(`A${tx.headerRow + 1}`), `frozen header: ${out}`);
+    check(out.includes("datetime"), `dates are dates: ${out}`);
+    check(out.endsWith(String(c.summarize(rows, range).totals.net)), `total: ${out}`);
+  } else console.log("  (openpyxl not available, skipped reading back)", py.stderr.trim().split("\n").pop());
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -58,6 +58,50 @@ Reference versi 43.
 Posisi sebenarnya selalu dari `git log -15 --oneline` — hash yang ditulis
 tangan di sini akan basi pada commit berikutnya.
 
+### Sesi 13 Des 2026 (export Excel Sales Report) — belum ada PR
+
+Branch `claude/elegant-hamilton-4c8iej` (dimulai ulang dari `main` setelah
+PR #107). Owner: "Tambahkan tombol export Excel di Sales Report".
+
+- **Tombol "Export Excel"** di samping "Cetak / simpan PDF" (`no-print`).
+  Ini tautan biasa ke `GET /api/site/[id]/sales-report?range=&from=&to=`.
+  Isinya selalu **seluruh periode yang dipilih**, tanpa filter chip di
+  Detail; tampilan Ringkas/Detail tidak berpengaruh.
+- **Route** `src/app/api/site/[id]/sales-report/route.ts`. Datanya sama
+  dengan halaman (`getSiteSalesRows` + `paymentsByChannel`), dan keduanya
+  memeriksa `site.billing`. Kalau ditolak, jawabannya 404, bukan forbidden.
+  Nama file: `sales-report-<slug>-<from>_<to>.xlsx`; `no-store`.
+- **Workbook** (`src/lib/reports/site-sales-xlsx.ts`, murni), tiga sheet:
+  - **Ringkasan**: angka utama, per kategori, status pembayaran, uang
+    diterima per kanal, terlaris, pelanggan.
+  - **Transaksi**: satu baris per penjualan, ditutup baris total. Header
+    dibekukan dan ada autofilter yang berhenti tepat di atas baris total.
+  - **Item**: satu baris per item; item yang termasuk paket bernilai 0.
+
+  Angka disimpan sebagai angka berformat `#,##0` dan tanggal sebagai tanggal
+  Excel, jadi bisa dijumlah dan diurutkan. **HPP/margin hanya untuk
+  `site.revenue`** (§20.7), sama seperti di halaman; tesnya memastikan kata
+  "HPP" tidak muncul sama sekali kalau tanpa izin itu.
+- **Penulis .xlsx sendiri, tanpa dependensi** (`src/lib/xlsx/write.ts`):
+  zip + XML, `deflateRawSync`, CRC-32 sendiri, inline string, autofilter
+  beserta defined name `_xlnm._FilterDatabase` (tanpa itu Excel "memperbaiki"
+  file). Ini dipilih karena `exceljs@4.4.0` membawa 8 advisory npm audit
+  (unzipper high, archiver, uuid, glob), jadi dibatalkan.
+- **Tes:** `scripts/test-site-sales-report.js` 73/73 (+23). Yang dicek:
+  - nama kolom, angka hari Excel, CRC-32 check value, nama sheet;
+  - bentuk workbook, dengan dan tanpa HPP;
+  - zip dibaca ulang lewat central directory, dengan ukuran dan CRC tiap
+    entri;
+  - kalau ada python + openpyxl: file dibuka ulang, lalu sheet, rentang
+    filter, freeze pane, tipe tanggal dan total dicek.
+
+  File contoh juga dibuka di LibreOffice (konversi ke PDF) dan tampil benar.
+- tsc, eslint (satu error lama di `BuildListingPageClient.tsx`, bukan dari
+  sini) dan `next build --webpack` lulus. **Belum dicoba dengan data
+  produksi** dan belum diunduh dari browser terhadap Supabase sungguhan.
+- System Reference tidak diubah. Kalau owner mau: di §21, baris Sales
+  Report perlu menyebut export Excel.
+
 ### Sesi 13 Des 2026 (Finance jadi Billing) — PR #107
 
 Branch `claude/elegant-hamilton-4c8iej` (dimulai ulang dari `main` setelah
