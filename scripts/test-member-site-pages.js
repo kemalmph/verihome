@@ -10,7 +10,7 @@
  *   2. eventIcs: CRLF lines, folded at 75 octets, escaped text, UTC stamps,
  *      STATUS:CANCELLED for a cancelled event, nothing beyond what the page
  *      shows (no attendees).
- *   3. MEMBER_FEATURES: booking and onlinePayment are false, and no route or
+ *   3. MEMBER_FEATURES: onlinePayment is false (booking on since phase 5), and no route or
  *      server action for them exists under /account.
  *   4. Isolation by reading the code: every /account/site/[id] page and the
  *      member API routes go through requireSiteMember / siteMembership;
@@ -26,6 +26,7 @@
  *   node --experimental-strip-types scripts/test-member-site-pages.js
  */
 const fs = require("node:fs");
+require("./lib/ts-alias");
 const path = require("node:path");
 
 let pass = 0, fail = 0;
@@ -92,14 +93,16 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   check(cancelledIcs.includes("STATUS:CANCELLED") && !cancelledIcs.includes("DESCRIPTION"), "cancelled → STATUS:CANCELLED; no empty description");
 
   // ── 3. switched-off features ─────────────────────────────────────────────
-  console.log("3. booking and online payment are off");
-  check(features.MEMBER_FEATURES.booking === false, "MEMBER_FEATURES.booking === false");
+  console.log("3. online payment is off; booking is on (phase 5, tested by test-member-booking)");
+  check(features.MEMBER_FEATURES.booking === true, "MEMBER_FEATURES.booking === true (13 Dec 2026)");
   check(features.MEMBER_FEATURES.onlinePayment === false, "MEMBER_FEATURES.onlinePayment === false");
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
     d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]);
   const memberFiles = [...walk(path.join(root, "src/app/account/site")), ...walk(path.join(root, "src/app/api/account"))];
-  check(!memberFiles.some((f) => /book|bayar|pay/i.test(path.relative(root, f).replace("api/account", ""))),
-    "no booking or payment route under /account/site or /api/account");
+  check(!memberFiles.some((f) => /bayar|pay/i.test(path.relative(root, f).replace("api/account", ""))),
+    "no payment route under /account/site or /api/account");
+  check(memberFiles.filter((f) => /book/i.test(path.relative(root, f))).map((f) => path.relative(root, f)).join() === "src/app/account/site/[id]/booking/page.tsx",
+    "the one booking route is /account/site/[id]/booking");
   check(!memberFiles.some((f) => /^\s*["']use server["']/m.test(fs.readFileSync(f, "utf8"))), "no server action in the member site pages");
 
   // ── 4. isolation, by reading the code ────────────────────────────────────

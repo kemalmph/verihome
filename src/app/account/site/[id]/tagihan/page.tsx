@@ -1,11 +1,14 @@
 import { SiteBanner } from "@/components/site/SiteBanner";
-import { BillSummary, DueList, SectionTitle, card } from "@/components/member/MemberCards";
 import { StatementSheet } from "@/components/folio/StatementSheet";
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
 import { requireSiteMember } from "@/lib/auth/member-access";
 import { memberSiteInfo } from "@/lib/member/account-read";
-import { memberSiteBill } from "@/lib/member/bills-read";
+import { memberClaimTargets, memberSiteBill } from "@/lib/member/bills-read";
+import { myClaims, proofChannels } from "@/lib/member/claims-read";
+import { MEMBER_FEATURES } from "@/lib/member/features";
+import { PaymentProofForm } from "@/components/member/PaymentProofForm";
+import { BillSummary, DueList, MemberChip, SectionTitle, card, rupiah } from "@/components/member/MemberCards";
 import { statementMonths, statementPeriod } from "@/lib/member/bill-rules";
 import { buildStatement } from "@/lib/coworking/folio-read";
 import { invoicePaymentChannels } from "@/lib/coworking/payment-channels-read";
@@ -30,8 +33,9 @@ const monthLabel = (ym: string, lang: Lang) =>
  *
  * Open to an inactive member too (owner's decision #2: to settle what is
  * left). The folio is the member's own; the team's folio stays with staff
- * (decision #4). Paying online is not offered while MEMBER_FEATURES says so —
- * there is no button and no action here.
+ * (decision #4). Payment proof (phase 6: "Sudah membayar?", the member's
+ * own claims) shows only while MEMBER_FEATURES.paymentProof is on. Paying
+ * online (Cosystem Pay) is not built.
  */
 export default async function MemberSiteBills({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -44,11 +48,15 @@ export default async function MemberSiteBills({ params, searchParams }: {
   const period = statementPeriod(sp.bulan, today);
   const key = { userId: access.userId, siteId: access.siteId, memberId: access.memberId };
 
-  const [lang, info, { folio, bill }, channels] = await Promise.all([
+  const proof = MEMBER_FEATURES.paymentProof;
+  const [lang, info, { folio, bill }, channels, targets, proofCh, claims] = await Promise.all([
     getLocale(),
     memberSiteInfo(access),
     memberSiteBill(key, today),
     invoicePaymentChannels(access.siteId),
+    proof ? memberClaimTargets(key) : Promise.resolve([]),
+    proof ? proofChannels(access.siteId) : Promise.resolve([]),
+    proof ? myClaims(key) : Promise.resolve([]),
   ]);
   const st = folio ? buildStatement(folio, period.from, period.to) : null;
   const hasFolio = !!folio && (folio.charges.length > 0 || folio.payments.length > 0);
@@ -93,6 +101,38 @@ export default async function MemberSiteBills({ params, searchParams }: {
             )}
           </section>
         </div>
+
+        {proof && (
+          <section className={`${card} p-5 mt-6`} data-member-proof>
+            <SectionTitle>{t("member.proof.title", lang)}</SectionTitle>
+            <p className="text-sm text-ink-3 -mt-1 mb-4">{t("member.proof.lede", lang)}</p>
+            <PaymentProofForm
+              siteId={access.siteId}
+              // Record ids stay on the server: the browser gets a token, label and amount.
+              targets={targets.map(({ token, label, owed, exact }) => ({ token, label, owed, exact }))}
+              channels={proofCh.map(({ id, label }) => ({ id, label }))}
+              today={today}
+            />
+            {claims.length > 0 && (
+              <div className="mt-6" data-member-proof-mine>
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-3">{t("member.proof.mine", lang)}</p>
+                <ul className="divide-y divide-line">
+                  {claims.map((c) => (
+                    <li key={c.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink">{c.target} · {rupiah(c.amount)}</p>
+                        <p className="text-sm text-ink-3">{c.channel} · {c.paidOn}{c.rejectReason ? ` · ${c.rejectReason}` : ""}</p>
+                      </div>
+                      <MemberChip tone={c.status === "accepted" ? "ok" : c.status === "rejected" ? "muted" : "warn"}>
+                        {t(`member.proof.${c.status}`, lang)}
+                      </MemberChip>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="mt-10 mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>

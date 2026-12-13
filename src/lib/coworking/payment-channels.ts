@@ -21,6 +21,8 @@ export interface PaymentChannel extends PaymentChannelOption {
   account_holder: string | null;
   instructions: string | null;
   show_on_invoice: boolean;
+  /** A member may send proof of a payment through it (20261230090000). */
+  accepts_proof: boolean;
   is_active: boolean;
   sort_order: number;
 }

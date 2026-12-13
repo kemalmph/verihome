@@ -51,9 +51,10 @@ export async function storeAccountPhoto(userId: string, photo: { bytes: Buffer; 
 /**
  * Any site image in the private bucket under `<prefix>/<site>/` — member
  * photos, and (20261209090000) site logos, headers, unit and facility
- * photos and floor plans under "site-photos".
+ * photos and floor plans under "site-photos"; payment proof from members
+ * (20261230090000) under "payment-proofs".
  */
-export async function storeImage(prefix: "member-photos" | "site-photos" | "account-photos", siteId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
+export async function storeImage(prefix: "member-photos" | "site-photos" | "account-photos" | "payment-proofs", siteId: string, photo: { bytes: Buffer; ext: Ext }): Promise<string> {
   const key = `${prefix}/${siteId}/${randomUUID()}.${photo.ext}`;
   if (local()) {
     const p = localPath(key);
@@ -67,11 +68,11 @@ export async function storeImage(prefix: "member-photos" | "site-photos" | "acco
 
 /**
  * Remove a replaced profile photo — unless something still points at it: an
- * account, an application that brought it, or (until phase 7 drops it) the
- * deprecated site_members.photo_key.
+ * account, or an application that brought it. (site_members.photo_key was
+ * dropped in phase 7, 20261229090000.)
  */
 export async function discardPhotoIfUnused(admin: ReturnType<typeof createAdminClient>, key: string): Promise<void> {
-  const counts = await Promise.all(["users", "site_member_applications", "site_members"].map((t) =>
+  const counts = await Promise.all(["users", "site_member_applications"].map((t) =>
     admin.from(t).select("photo_key", { count: "exact", head: true }).eq("photo_key", key).then((r) => r.count ?? 1)));
   if (counts.every((c) => c === 0)) await discardPhoto(key);
 }

@@ -18,6 +18,9 @@ import { SaleControls } from "../front-office/SaleForms";
 import { listFolios } from "@/lib/actions/folio-actions";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
+import { siteClaimQueue } from "@/lib/member/claims-read";
+import { MEMBER_FEATURES } from "@/lib/member/features";
+import { ClaimQueue } from "./ClaimQueue";
 
 export const dynamic = "force-dynamic";
 
@@ -51,10 +54,13 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
   const monthStart = `${today.slice(0, 8)}01`;
   const seeMargin = hasSitePermission(access.perms, "site.revenue");
-  const [channels, byChannel, margin] = await Promise.all([
+  const [channels, byChannel, margin, claims] = await Promise.all([
     getSitePaymentChannels(id),
     paymentsByChannel(id, monthStart, today),
     seeMargin ? marginSummary(id, monthStart, today) : Promise.resolve(null as MarginLine[] | null),
+    // Payment proof from members (20261230090000); read even while the
+    // member side is off, so nothing sent before a switch-off is stranded.
+    siteClaimQueue(id),
   ]);
   const folioOwed = folios.reduce((n, f) => n + f.owed, 0);
   const salesOwed = sales.reduce((n, x) => n + x.total, 0);
@@ -109,6 +115,17 @@ export default async function FinancePage({ params }: { params: Promise<{ id: st
             tone={sales.length ? "warn" : undefined} />
           <Stat label="Termin sudah diterima" value={rupiah(instalments?.paid_total ?? 0)} hint="Total termin lunas" />
         </div>
+
+        {/* ── payment proof from members ─────────────────────────────── */}
+        {(MEMBER_FEATURES.paymentProof || claims.length > 0) && (
+          <Card title={`Konfirmasi pembayaran (${claims.length})`} id="konfirmasi">
+            <ClaimQueue siteId={id} slug={site.slug} rows={claims} />
+            <Foot>
+              Bukti bayar yang dikirim member dari panel member. Terima = pembayaran dicatat lewat kanal yang dipilih
+              member, sama seperti mencatatnya sendiri. Cek dulu uangnya sudah masuk.
+            </Foot>
+          </Card>
+        )}
 
         {/* ── contract instalments ────────────────────────────────────── */}
         <Card title={`Termin kontrak (${open.length})`} id="termin">

@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 /**
- * Member profile → account data (20261216090000), in the database.
+ * Member profile → account data, in the database: 20261216090000 moved it to
+ * users; 20261229090000 (phase 7) dropped the old site_members copies.
  *
- *   1. Backfill per person and per column: the non-null value from the
- *      site_members row updated last — a conflict between two sites goes to
- *      the newer one; a newer NULL does not hide an older value.
- *   2. Telegram as a pair: a verified id at one site wins over a typed
- *      username at another, even a newer one.
- *   3. An account column that already holds a value is never overwritten —
- *      not even a typed Telegram by a verified one — and a profile the person
- *      edited themselves (profile_updated_at) is left alone entirely.
- *   4. member_profile_conflicts counts disagreeing sites before, and site
- *      copies that lost after.
- *   5. users has the same CHECKs as site_members.
+ *   1. site_members no longer has nickname, gender, profession, birth_year,
+ *      social_media, telegram, telegram_id, photo_key; users has them all.
+ *   2. site_members keeps the site's relationship columns.
+ *   3. The backfill helpers are gone; site_member_applications is unchanged.
+ *   4. One account value is read through every site's member row.
+ *   5. users has the CHECKs site_members had.
  *   6. users_ever_signed_in answers only for accounts that signed in.
- *   7. The three functions are closed to anon and authenticated.
+ *   7. users_ever_signed_in is closed to anon and authenticated.
+ *
+ * (The backfill itself was tested by this file before phase 7: 24/24, PR #69.)
  *
  * Runs inside one transaction and rolls it back: leaves nothing behind, so it
  * can run any number of times. Needs only Postgres with the migrations
@@ -49,7 +47,7 @@ const check = (ok, msg) => { if (ok) { pass++; console.log("  ✓", msg); } else
   await db.query("begin");
   try {
     const site = async (n) => (await one("insert into sites(slug, name) values ($1, $2) returning id", [`mp-${n}-${RUN}`, `MP ${n} ${RUN}`])).id;
-    const A = await site("a"), B = await site("b"), C = await site("c");
+    const A = await site("a"), B = await site("b");
     const person = async (n, signedIn = false) => {
       const id = randomUUID();
       await db.query("insert into auth.users(id, email, last_sign_in_at) values ($1, $2, $3)",
@@ -59,73 +57,40 @@ const check = (ok, msg) => { if (ok) { pass++; console.log("  ✓", msg); } else
         [id, `mp-${n}-${RUN}@example.test`, `MP ${n}`]);
       return id;
     };
-    // Rows written with explicit updated_at, so "updated last" is known.
-    const member = (siteId, userId, updatedAt, cols = {}) => {
-      const keys = Object.keys(cols);
-      return db.query(
-        `insert into site_members(site_id, user_id, updated_at${keys.map((k) => `, ${k}`).join("")})
-         values ($1, $2, $3${keys.map((_, i) => `, $${i + 4}`).join("")})`,
-        [siteId, userId, updatedAt, ...Object.values(cols)]);
-    };
-
-    // X: member at A (older) and B (newer), with disagreements.
+    // The backfill itself (20261216090000) can no longer run: phase 7
+    // (20261229090000) dropped the site_members columns it read and the two
+    // helpers with them. What remains to check is that they are gone and that
+    // the account side stands.
     const X = await person("x");
-    await member(A, X, "2026-12-01T00:00:00Z", {
-      nickname: "Budi", gender: "male", profession: "Developer", birth_year: 1990,
-      social_media: "@budi.ig", telegram: "budi_verified", telegram_id: 4242, photo_key: `member-photos/${A}/x.jpg`,
-    });
-    await member(B, X, "2026-12-05T00:00:00Z", {
-      nickname: "Bud", birth_year: 1991, telegram: "budi_typed", photo_key: `member-photos/${B}/x.jpg`,
-    });
-    // Y: already has account values, including a TYPED Telegram; a site has
-    // a verified one and other values.
     const Y = await person("y");
-    await db.query("update users set nickname='Yan', telegram='yan_account' where id=$1", [Y]);
-    await member(A, Y, "2026-12-06T00:00:00Z", { nickname: "Yanto", profession: "Barista", telegram: "yan_verified", telegram_id: 777 });
-    // Z: edited their own profile (cleared nickname on purpose).
-    const Z = await person("z");
-    await db.query("update users set profile_updated_at=now() where id=$1", [Z]);
-    await member(A, Z, "2026-12-06T00:00:00Z", { nickname: "Zed", gender: "female" });
-    // W: typed Telegram at two sites, the newer wins.
-    const W = await person("w");
-    await member(A, W, "2026-12-01T00:00:00Z", { telegram: "w_older" });
-    await member(C, W, "2026-12-03T00:00:00Z", { telegram: "w_newer" });
+    await db.query("insert into site_members(site_id, user_id) values ($1, $2), ($3, $2)", [A, X, B]);
 
-    const conflicts = async () => Object.fromEntries((await q("select * from member_profile_conflicts()")).map((r) => [r.field, r]));
-    const before = await conflicts();
-    check(before.nickname.sites_disagree >= 1 && before.telegram.sites_disagree >= 2 && before.birth_year.sites_disagree >= 1,
-      `before: sites disagree (nickname ${before.nickname.sites_disagree}, telegram ${before.telegram.sites_disagree}, birth_year ${before.birth_year.sites_disagree})`);
-
-    // ── 1–3. backfill ────────────────────────────────────────────────────
-    const filled = Object.fromEntries((await q("select * from backfill_member_profile_to_account()")).map((r) => [r.field, r.filled]));
-    check(filled.nickname >= 1 && filled.telegram >= 2, `backfill reports what it filled (nickname ${filled.nickname}, telegram ${filled.telegram})`);
-    const u = async (id) => one("select * from users where id=$1", [id]);
-    const x = await u(X);
-    check(x.nickname === "Bud" && x.birth_year === 1991, `conflict: the site updated last wins (nickname ${x.nickname}, birth_year ${x.birth_year})`);
-    check(x.photo_key === `member-photos/${B}/x.jpg`, "conflict: photo from the site updated last (old site-keyed key kept as is)");
-    check(x.profession === "Developer" && x.gender === "male" && x.social_media === "@budi.ig",
-      "a newer NULL does not hide an older value (profession, gender, social media)");
-    check(x.telegram_id === "4242" && x.telegram === "budi_verified",
-      `telegram: a verified id wins over a newer typed username (${x.telegram} / ${x.telegram_id})`);
-    const y = await u(Y);
-    check(y.nickname === "Yan", `filled account column not overwritten (nickname ${y.nickname})`);
-    check(y.telegram === "yan_account" && y.telegram_id === null, `account's typed Telegram not replaced (${y.telegram} / ${y.telegram_id})`);
-    check(y.profession === "Barista", "an empty account column of the same person is filled");
-    const z = await u(Z);
-    check(z.nickname === null && z.gender === null, "a profile the person edited is left alone");
-    const w = await u(W);
-    check(w.telegram === "w_newer" && w.telegram_id === null, `typed vs typed: the newer (${w.telegram})`);
-
-    const again = await q("select * from backfill_member_profile_to_account()");
-    check(again.every((r) => r.filled === 0), "a second run fills nothing");
-    const xAgain = await u(X);
-    check(xAgain.nickname === "Bud", "a second run changes nothing");
-
-    // ── 4. conflicts after ───────────────────────────────────────────────
-    const after = await conflicts();
-    check(after.nickname.account_differs >= 2 && after.telegram.account_differs >= 3,
-      `after: site copies that lost are counted (nickname ${after.nickname.account_differs}, telegram ${after.telegram.account_differs})`);
-    check(before.nickname.account_differs <= after.nickname.account_differs, "before the backfill fewer accounts differed");
+    // ── 1–4. phase 7 ─────────────────────────────────────────────────────
+    const OLD = ["nickname", "gender", "profession", "birth_year", "social_media", "telegram", "telegram_id", "photo_key"];
+    const left = (await q(
+      `select column_name from information_schema.columns
+        where table_schema = 'public' and table_name = 'site_members' and column_name = any($1)`, [OLD])).map((r) => r.column_name);
+    check(left.length === 0, `site_members no longer has the old profile columns (${left.join(", ") || "none left"})`);
+    const onUsers = (await q(
+      `select column_name from information_schema.columns
+        where table_schema = 'public' and table_name = 'users' and column_name = any($1)`, [OLD])).length;
+    check(onUsers === OLD.length, `users still has all ${OLD.length} profile columns (${onUsers})`);
+    const kept = (await q(
+      `select column_name from information_schema.columns
+        where table_schema = 'public' and table_name = 'site_members'
+          and column_name = any($1)`, [["company_name", "status", "joined_on", "group_id", "notes", "added_by", "credit_limit"]])).length;
+    check(kept === 7, `site_members keeps the site's relationship columns (${kept}/7)`);
+    for (const fn of ["member_profile_conflicts", "backfill_member_profile_to_account"]) {
+      const n = Number((await one("select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1", [fn])).count);
+      check(n === 0, `backfill helper ${fn} dropped`);
+    }
+    const apps = (await q(
+      `select column_name from information_schema.columns
+        where table_schema = 'public' and table_name = 'site_member_applications' and column_name = any($1)`, [OLD])).length;
+    check(apps >= 7, `site_member_applications keeps what the form asked (${apps} columns)`);
+    await db.query("update users set nickname = 'Bud', telegram = 'budi_ok' where id = $1", [X]);
+    const x = await one("select u.nickname, u.telegram from site_members sm join users u on u.id = sm.user_id where sm.site_id = $1 and sm.user_id = $2", [B, X]);
+    check(x.nickname === "Bud" && x.telegram === "budi_ok", "one account value, read the same through every site's member row");
 
     // ── 5. CHECKs ────────────────────────────────────────────────────────
     for (const [what, sql, re] of [
@@ -145,7 +110,7 @@ const check = (ok, msg) => { if (ok) { pass++; console.log("  ✓", msg); } else
     check(signed.length === 1 && signed[0] === S, "users_ever_signed_in: only the account that signed in");
 
     // ── 7. closed ────────────────────────────────────────────────────────
-    for (const fn of ["member_profile_conflicts()", "backfill_member_profile_to_account()", "users_ever_signed_in(uuid[])"]) {
+    for (const fn of ["users_ever_signed_in(uuid[])"]) {
       const r = await one(
         `select has_function_privilege('anon', $1, 'execute') as anon,
                 has_function_privilege('authenticated', $1, 'execute') as auth,

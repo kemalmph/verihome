@@ -6,6 +6,7 @@ import {
   contractDues, membershipDues, summarizeSiteBill,
   type ContractBillRow, type InstalmentRow, type MembershipBillRow, type PeriodRow, type SiteBill,
 } from "./bill-rules";
+import type { ClaimTarget } from "./claim-rules";
 
 /**
  * Bills and the membership history a member reads about themselves at one
@@ -55,8 +56,12 @@ async function contractRows(k: MemberKey) {
   return data ?? [];
 }
 
-/** What is owed at this site outside the folio, plus the folio itself. */
-export async function memberSiteBill(k: MemberKey, today = jakartaYmd(new Date())): Promise<{ folio: Folio | null; bill: SiteBill }> {
+/**
+ * The three books, read once: the member's own folio, their contracts and
+ * memberships outside it (what is already on the folio is dropped here, so
+ * nothing is counted twice), with instalments and membership months.
+ */
+async function billBooks(k: MemberKey) {
   const admin = createAdminClient();
   const [folio, memberships, contracts] = await Promise.all([memberFolio(k), membershipRows(k), contractRows(k)]);
 
@@ -64,7 +69,7 @@ export async function memberSiteBill(k: MemberKey, today = jakartaYmd(new Date()
   const membershipIds = memberships.map((m) => m.id as string);
   const [{ data: inst }, { data: pays }, { data: onFolioRes }, { data: periods }] = await Promise.all([
     contractIds.length
-      ? admin.from("reservation_instalments").select("reservation_id, seq, due_date, amount, status").in("reservation_id", contractIds)
+      ? admin.from("reservation_instalments").select("id, reservation_id, seq, due_date, amount, status").in("reservation_id", contractIds)
       : Promise.resolve({ data: [] }),
     contractIds.length
       ? admin.from("reservation_payments").select("reservation_id, amount").in("reservation_id", contractIds)
@@ -110,14 +115,69 @@ export async function memberSiteBill(k: MemberKey, today = jakartaYmd(new Date()
     price: Number(m.price ?? 0),
   }));
 
+  const monthRows: (PeriodRow & { id: string })[] = (periods ?? []).map((p) => ({
+    id: p.id as string,
+    membership_id: p.membership_id as string, period_no: Number(p.period_no), starts_on: p.starts_on as string,
+    amount: Number(p.amount), paid_at: (p.paid_at as string | null) ?? null,
+  }));
+  return { folio, contractBills, instalments: (inst ?? []) as (InstalmentRow & { id: string })[], membershipBills, monthRows };
+}
+
+/** What is owed at this site outside the folio, plus the folio itself. */
+export async function memberSiteBill(k: MemberKey, today = jakartaYmd(new Date())): Promise<{ folio: Folio | null; bill: SiteBill }> {
+  const { folio, contractBills, instalments, membershipBills, monthRows } = await billBooks(k);
   const dues = [
-    ...contractDues(contractBills, (inst ?? []) as InstalmentRow[]),
-    ...membershipDues(membershipBills, (periods ?? []).map((p) => ({
-      membership_id: p.membership_id as string, period_no: Number(p.period_no), starts_on: p.starts_on as string,
-      amount: Number(p.amount), paid_at: (p.paid_at as string | null) ?? null,
-    })) as PeriodRow[]),
+    ...contractDues(contractBills, instalments),
+    ...membershipDues(membershipBills, monthRows),
   ];
   return { folio, bill: summarizeSiteBill({ folioOwed: folio?.owed ?? 0, folioPending: folio?.pending ?? 0, dues }, today) };
+}
+
+/**
+ * What the member may send payment proof for at this site (phase 6): their
+ * folio while it owes, each instalment still due (exact), a contract without
+ * a schedule (up to what is left), a membership paid outside the folio (all
+ * of what is left, exact: the app settles memberships whole). Built from the
+ * same books as the bill, so the two cannot disagree.
+ */
+export async function memberClaimTargets(k: MemberKey): Promise<ClaimTarget[]> {
+  const { folio, contractBills, instalments, membershipBills, monthRows } = await billBooks(k);
+  const out: ClaimTarget[] = [];
+  if (folio && folio.owed > 0) {
+    out.push({ token: "folio", kind: "folio", label: "Folio", owed: Math.round(folio.owed), exact: false, ids: {} });
+  }
+  for (const c of contractBills) {
+    if (c.status === "cancelled" || c.status === "expired" || c.payment_status === "refunded") continue;
+    const mine = instalments.filter((i) => i.reservation_id === c.id).sort((a, b) => a.seq - b.seq);
+    if (mine.length) {
+      for (const i of mine) {
+        if (i.status !== "due") continue;
+        out.push({
+          token: `inst:${i.id}`, kind: "reservation", label: `${c.unit} · Termin ${i.seq}/${mine.length} (${c.code})`,
+          owed: Math.round(Number(i.amount)), exact: true, ids: { reservationId: c.id, instalmentId: i.id },
+        });
+      }
+    } else if (c.total - c.paid > 0) {
+      out.push({
+        token: `res:${c.id}`, kind: "reservation", label: `${c.unit} (${c.code})`,
+        owed: Math.round(c.total - c.paid), exact: false, ids: { reservationId: c.id },
+      });
+    }
+  }
+  for (const m of membershipBills) {
+    if (m.status === "cancelled" || m.payment_status === "paid" || m.payment_status === "refunded") continue;
+    const months = monthRows.filter((p) => p.membership_id === m.id);
+    const owed = months.length
+      ? months.filter((p) => !p.paid_at).reduce((n, p) => n + Number(p.amount), 0)
+      : Number(m.price);
+    if (owed > 0) {
+      out.push({
+        token: `ms:${m.id}`, kind: "membership", label: `${m.plan ?? "Membership"} (${m.code})`,
+        owed: Math.round(owed), exact: true, ids: { membershipId: m.id },
+      });
+    }
+  }
+  return out;
 }
 
 /** One bill per site for the home page — never added together. */

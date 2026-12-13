@@ -10,6 +10,7 @@ import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import { splitByWeight } from "@/lib/coworking/bundle-cost";
 import { guestTenant, resolveBookingGuest, type GuestRow } from "@/lib/coworking/guests";
+import { passKind } from "@/lib/member/booking-rules";
 
 /**
  * Front-office booking: a meeting room, a studio or a day at a hot desk,
@@ -68,16 +69,9 @@ function explain(message: string, unitName: string): string {
   return message;
 }
 
-/**
- * What a membership's monthly quota covers on this unit (Flex, 5 Dec 2026):
- * day passes on a desk let by the day, meeting-room hours on a meeting room
- * let by the hour. Anything else is charged.
- */
-function passKind(unitType: string, lettingMode: string): "days" | "hours" | null {
-  if (lettingMode === "daily" && (unitType === "hot_desk" || unitType === "dedicated_desk")) return "days";
-  if (lettingMode === "hourly" && unitType === "meeting_room") return "hours";
-  return null;
-}
+// What a membership's quota covers on a unit (Flex, 5 Dec 2026) lives with
+// the member's own booking rules, so the front desk and the member panel
+// cannot drift apart: passKind in src/lib/member/booking-rules.ts.
 
 /** "HH:MM" plus a number of hours, as "HH:MM"; null past midnight. */
 function addHours(hhmm: string, hours: number): string | null {
