@@ -56,6 +56,10 @@ export function SalesReportView({ site, range, view, kindFilter, payFilter, rows
     for (const [k, v] of Object.entries(cur)) if (v) q.set(k, v);
     return `${base}?${q.toString()}`;
   };
+  // The whole period, whatever view or chip filter is on.
+  const exportQ = new URLSearchParams({ range: range.key });
+  if (range.key === "custom") { exportQ.set("from", range.from); exportQ.set("to", range.to); }
+  const exportHref = `/api/site/${encodeURIComponent(site.slug)}/sales-report?${exportQ.toString()}`;
 
   return (
     <>
@@ -78,7 +82,16 @@ export function SalesReportView({ site, range, view, kindFilter, payFilter, rows
           {site.address && <p className="hidden print:block text-xs text-ink-3">{site.address}</p>}
           <p className="hidden print:block text-xs text-ink-3 mt-1">Dicetak {printedAt} WIB</p>
         </div>
-        <div className="no-print">
+        <div className="no-print flex flex-wrap gap-2">
+          {/* A plain link: the route answers with an attachment, so the page stays. */}
+          <a
+            href={exportHref}
+            download
+            className="px-5 py-2.5 bg-white text-ink border border-line-strong rounded-lg font-semibold text-sm hover:border-ink-3 inline-flex items-center gap-2"
+          >
+            <span className="material-symbols-outlined text-base">table_view</span>
+            Export Excel
+          </a>
           <PrintButton label="Cetak / simpan PDF" />
         </div>
       </header>
