@@ -4,6 +4,7 @@ import { requireSiteMember } from "@/lib/auth/member-access";
 import { memberContracts, memberEvents, memberMemberships, memberSiteInfo } from "@/lib/member/account-read";
 import { memberSiteBill } from "@/lib/member/bills-read";
 import { memberSiteHref } from "@/lib/member/site-nav";
+import { MEMBER_FEATURES } from "@/lib/member/features";
 import { fmtDay } from "@/lib/member/format";
 import { getLocale } from "@/lib/i18n/server";
 import { t } from "@/lib/i18n/strings";
@@ -14,8 +15,8 @@ export const dynamic = "force-dynamic";
  * A site's dashboard for one of its members: who they are here (status,
  * team, member since), what they hold (contracts, memberships with this
  * month's quota), what they owe here (phase 4), the next three events and
- * how to reach the place. Booking and online payment stay hidden while
- * MEMBER_FEATURES says so.
+ * how to reach the place. Booking (phase 5) is linked from the membership
+ * heading while MEMBER_FEATURES.booking is on; online payment stays hidden.
  *
  * An inactive member sees only the notice, what they still owe and the
  * contact details (owner's decision #2: bills and memberships, no events).
@@ -72,7 +73,11 @@ export default async function MemberSiteDashboard({ params }: { params: Promise<
             )}
             {(memberships.length > 0 || info.group === "workspace") && (
               <section>
-                <SectionTitle>{t("member.membership", lang)}</SectionTitle>
+                <SectionTitle
+                  href={MEMBER_FEATURES.booking ? memberSiteHref(access.siteId, "booking") : undefined}
+                  linkLabel={MEMBER_FEATURES.booking ? t("member.book.cta", lang) : undefined}>
+                  {t("member.membership", lang)}
+                </SectionTitle>
                 {memberships.length
                   ? <div className="space-y-3">{memberships.map((m) => <MembershipCard key={m.code} m={m} lang={lang} />)}</div>
                   : <p className="text-sm text-ink-3">{t("member.membership.none", lang)}</p>}

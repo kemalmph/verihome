@@ -18,8 +18,7 @@ const tone = (s: string): "ok" | "warn" | "muted" | "soft" =>
  * Everything the person holds at this site, read-only (docs/rencana-panel-member.md
  * phase 4): running memberships with this month's quota, the membership
  * history, contracts of every state, and hourly/daily bookings in their
- * name. Booking from here waits for MEMBER_FEATURES.booking (phase 5): no
- * button, no route.
+ * name. Booking itself is its own page, /account/site/[id]/booking (phase 5).
  *
  * Open to an inactive member (owner's decision #2); for them the "running"
  * cards are still shown, since what they hold has not changed.

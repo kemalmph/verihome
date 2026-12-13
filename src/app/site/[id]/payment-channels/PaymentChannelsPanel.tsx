@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { MEMBER_FEATURES } from "@/lib/member/features";
 import { useRouter } from "next/navigation";
 import {
   createPaymentChannel, updatePaymentChannel, setPaymentChannelActive, movePaymentChannel,
@@ -151,6 +152,11 @@ function ChannelRow({ channel: c, muted = false, children }: {
               tampil di tagihan
             </span>
           )}
+          {MEMBER_FEATURES.paymentProof && c.accepts_proof && !muted && (
+            <span className="ml-1.5 text-xs font-normal px-2 py-0.5 rounded-full bg-brand-soft text-brand-ink" data-channel-accepts-proof-badge>
+              terima bukti bayar
+            </span>
+          )}
         </div>
         {account && <div className="text-sm text-ink-2 mt-0.5 break-words">{account}</div>}
         {c.instructions && <div className="text-xs text-ink-3 mt-0.5 whitespace-pre-line">{c.instructions}</div>}
@@ -162,7 +168,7 @@ function ChannelRow({ channel: c, muted = false, children }: {
 
 type Input = {
   label: string; method: string; bank_name: string; account_number: string; account_holder: string;
-  instructions: string; show_on_invoice: boolean;
+  instructions: string; show_on_invoice: boolean; accepts_proof: boolean;
 };
 
 function ChannelForm({ channel, busy, onSave, onCancel }: {
@@ -180,6 +186,8 @@ function ChannelForm({ channel, busy, onSave, onCancel }: {
       label: s("label"), method,
       bank_name: s("bank_name"), account_number: s("account_number"), account_holder: s("account_holder"),
       instructions: s("instructions"), show_on_invoice: fd.get("show_on_invoice") === "1",
+      // While proof is switched off the box is not shown: keep what is stored.
+      accepts_proof: MEMBER_FEATURES.paymentProof ? fd.get("accepts_proof") === "1" : !!channel?.accepts_proof,
     });
   }
 
@@ -220,6 +228,16 @@ function ChannelForm({ channel, busy, onSave, onCancel }: {
           </span>
         </span>
       </label>
+      {MEMBER_FEATURES.paymentProof && <label className="sm:col-span-2 inline-flex items-start gap-2 text-sm text-ink-2" data-channel-accepts-proof>
+        <input type="checkbox" name="accepts_proof" value="1" defaultChecked={!!channel?.accepts_proof} className="mt-0.5" />
+        <span>
+          <span className="font-medium text-ink">Terima bukti bayar dari member</span>
+          <span className="block text-xs text-ink-3 mt-0.5">
+            Member yang membayar lewat kanal ini bisa mengirim foto bukti bayar dari panel member. Bukti masuk ke antrean
+            Konfirmasi pembayaran di Finance; uangnya baru tercatat setelah staf menerimanya. Hanya untuk kanal yang tampil di tagihan.
+          </span>
+        </span>
+      </label>}
       <div className="sm:col-span-2 flex gap-2">
         <button type="submit" disabled={busy}
           className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60">

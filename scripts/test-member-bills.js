@@ -21,6 +21,7 @@
  *   node --experimental-strip-types scripts/test-member-bills.js
  */
 const fs = require("node:fs");
+require("./lib/ts-alias");
 const path = require("node:path");
 
 let pass = 0, fail = 0;
@@ -134,14 +135,14 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   // ── 3. navigation ─────────────────────────────────────────────────────────
   console.log("3. site menu");
   const segs = (st) => nav.memberSiteNavFor(st).map((i) => i.seg).join(",");
-  check(segs("active") === ",tagihan,membership,event,peraturan", `active member: ${segs("active")}`);
+  check(segs("active") === ",booking,tagihan,membership,event,peraturan", `active member: ${segs("active")}`);
   check(segs("inactive") === ",tagihan,membership", `inactive member: ${segs("inactive")}`);
   for (const k of ["member.nav.bills", "member.nav.membership"]) check(read("src/lib/i18n/strings.ts").includes(`"${k}"`), `string ${k} exists`);
 
   // ── 4. online payment stays off ───────────────────────────────────────────
   console.log("4. online payment switched off");
   const features = await import(path.join(root, "src/lib/member/features.ts"));
-  check(features.MEMBER_FEATURES.onlinePayment === false && features.MEMBER_FEATURES.booking === false, "both switches still false");
+  check(features.MEMBER_FEATURES.onlinePayment === false, "online payment switch still false (booking is on since phase 5)");
   const memberSrc = [tagihan, read("src/app/account/site/[id]/membership/page.tsx"), read("src/components/member/MemberCards.tsx")].join("\n");
   check(!/Bayar sekarang|Pay now|onlinePayment|\/bayar|\/pay\b/.test(memberSrc), "no pay-now button or route on member pages");
 

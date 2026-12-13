@@ -182,8 +182,8 @@ const RUN = Date.now().toString(36);
   const sm2 = (await q(`select sm.notes, u.phone_whatsapp, u.nickname, u.profession from site_members sm join users u on u.id = sm.user_id where sm.id = $1`, [sm.id]))[0];
   check(sm2?.phone_whatsapp === "0813-2222-3333" && sm2?.notes === "Suka ruang rapat pagi.", "member edited: phone on the user, notes on the site member");
   check(sm2?.nickname === "Budi" && sm2?.profession === "Arsitek", "nickname and profession land on the account (20261216090000)");
-  check((await q(`select nickname, profession from site_members where id = $1`, [sm.id]))[0]?.nickname == null,
-    "…not on the site's row (the deprecated columns are no longer written)");
+  check((await q(`select 1 from information_schema.columns where table_schema = 'public' and table_name = 'site_members' and column_name in ('nickname', 'profession')`)).length === 0,
+    "…and the site's row has no such columns (dropped in 20261229090000)");
 
   // ── a membership, from the member's page ─────────────────────────────────
   await page.goto(detail, { waitUntil: "domcontentloaded" });

@@ -19,7 +19,7 @@ import type { PaymentChannel, PaymentChannelOption } from "@/lib/coworking/payme
  */
 
 const COLUMNS =
-  "id, kind, method, label, bank_name, account_number, account_holder, instructions, show_on_invoice, is_active, sort_order";
+  "id, kind, method, label, bank_name, account_number, account_holder, instructions, show_on_invoice, accepts_proof, is_active, sort_order";
 
 /** Every channel of the site, active first, in the operator's order. site.view. */
 export async function listPaymentChannels(siteId: string): Promise<PaymentChannel[]> {
@@ -51,6 +51,7 @@ export interface PaymentChannelInput {
   account_holder?: unknown;
   instructions?: unknown;
   show_on_invoice?: unknown;
+  accepts_proof?: unknown;
 }
 
 const oneLine = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
@@ -62,6 +63,7 @@ type Fields = {
   account_holder: string | null;
   instructions: string | null;
   show_on_invoice: boolean;
+  accepts_proof: boolean;
 };
 
 function readFields(input: PaymentChannelInput): Fields | { error: string } {
@@ -84,6 +86,9 @@ function readFields(input: PaymentChannelInput): Fields | { error: string } {
     account_holder: holder || null,
     instructions: instructions || null,
     show_on_invoice: input?.show_on_invoice === true,
+    // Proof is sent from the invoice, so only a channel shown there takes it
+    // (site_payment_channels_accepts_proof_check).
+    accepts_proof: input?.show_on_invoice === true && input?.accepts_proof === true,
   };
 }
 
