@@ -70,7 +70,7 @@ export default async function StatementPage({
             {/* Summary — deposits and credits read as the guest's money, not ours */}
             <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-6 border-b border-line">
               <Summary label="Total dibayar" labelEn="Total spent" value={s.totalSpent} />
-              <Summary label="Jaminan ditahan Cosystem" labelEn="Deposits held — refundable"
+              <Summary label="Deposit" labelEn="Deposits held — refundable"
                        value={s.depositsHeld} tone="held" />
               <Summary label="Saldo kredit" labelEn="Available credit"
                        value={s.creditBalance} tone="credit" />
