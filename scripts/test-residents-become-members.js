@@ -6,9 +6,10 @@
  *      (kos, coliving, apartment), makes the account an active member there —
  *      through create_unit_reservation_if_available and through a direct
  *      insert (the register import's path) alike.
- *   2. Not a member: an hourly or daily booking (a guest); a contract at a
- *      workspace site; a contract with only a typed tenant name; a contract
- *      already cancelled or expired.
+ *   2. Not a member: an hourly or daily booking (a guest); a contract with
+ *      only a typed tenant name; a contract already cancelled or expired.
+ *      A contract at a workspace site does make a member since
+ *      20261224090000 (PR #96), checked here too.
  *   3. Attaching an account to a contract later enrolls it.
  *   4. An inactive member is made active again by a new contract; an active
  *      member's notes, company and joined_on are left alone; pending →
@@ -103,10 +104,13 @@ const check = (ok, msg) => { if (ok) { pass++; console.log("  ✓", msg); } else
     const dodi = await person("dodi");
     await reserve(kosDaily, dodi, "2027-01-01T00:00:00+07", "2027-01-03T00:00:00+07");
     check(!(await member(KOS, dodi)), "daily stay at a kos → not a member");
-    await reserve(cwDesk, dodi, "2027-01-01T00:00:00+07", "2027-02-01T00:00:00+07");
-    check(!(await member(CW, dodi)), "monthly desk at a coworking → not a member");
     await reserve(cwRoom, dodi, "2027-01-05T09:00:00+07", "2027-01-05T11:00:00+07");
     check(!(await member(CW, dodi)), "hourly meeting room → not a member");
+    // Since 20261224090000 (PR #96) a contract enrols its tenant at any site,
+    // coworking included. A fresh person, so the hourly case above stays clean.
+    const dewi = await person("dewi");
+    await reserve(cwDesk, dewi, "2027-01-01T00:00:00+07", "2027-02-01T00:00:00+07");
+    check((await member(CW, dewi))?.status === "active", "monthly desk at a coworking → member (20261224090000)");
     const typed = await reserve(room, null, "2027-03-01T00:00:00+07", "2027-04-01T00:00:00+07", "Penyewa Ketik");
     check(Number((await one("select count(*) n from site_members where notes = $1", [`Otomatis dari kontrak ${typed.reservation_code}`])).n) === 0,
       "contract with only a typed name → no member row");
