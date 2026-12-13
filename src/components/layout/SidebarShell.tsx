@@ -145,7 +145,7 @@ export function SidebarShell({ sections, subtitle, person, labels }: SidebarShel
   return (
     <>
       {/* ── Phone: top bar that is itself the toggle ──────────────────── */}
-      <details ref={drawer} className="md:hidden">
+      <details ref={drawer} className="md:hidden print:hidden">
         <summary
           aria-label={labels.menu}
           className="list-none cursor-pointer fixed top-0 left-0 right-0 h-14 bg-panel flex items-center px-4 z-50 gap-3 [&::-webkit-details-marker]:hidden"
@@ -170,7 +170,7 @@ export function SidebarShell({ sections, subtitle, person, labels }: SidebarShel
       {/* ── Desktop: always there, full or folded to an icon rail ─────── */}
       <aside
         data-app-sidebar
-        className="hidden md:flex fixed top-0 left-0 h-full w-(--sidebar-w) transition-[width] bg-panel text-white flex-col z-50 overflow-hidden"
+        className="hidden md:flex print:hidden fixed top-0 left-0 h-full w-(--sidebar-w) transition-[width] bg-panel text-white flex-col z-50 overflow-hidden"
       >
         <div className="px-8 pt-8 pb-7 collapsed:px-0 collapsed:text-center whitespace-nowrap">
           <Logo variant="light" height={26} className="collapsed:hidden" />
