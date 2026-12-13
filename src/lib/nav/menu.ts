@@ -170,10 +170,10 @@ export const SITE_REQUIRES: readonly Permission[] = ["sites.operate_all", "sites
  * three groups (13 Dec 2026): Dashboard alone under the site's name; then
  * Front Office — Reception (the page named Front office until 13 Dec 2026,
  * /reception), Member, Guests (11 Dec 2026), Registration form
- * (12 Dec 2026), Contracts, Units & Facilities, Bookings/Calendar,
- * Billing (named Finance until 13 Dec 2026), Sales Report (13 Dec 2026);
- * then Back office (Staff, Prices, Photos & Floorplans, Payment Methods —
- * 7 Dec 2026; English names 9 Dec 2026). Each with the site
+ * (12 Dec 2026), Units & Facilities, Bookings/Calendar, Billing (named
+ * Finance until 13 Dec 2026); then Back office — Contracts and Sales Report
+ * (moved here 13 Dec 2026), Staff, Prices, Photos & Floorplans, Payment
+ * Methods (7 Dec 2026; English names 9 Dec 2026). Each with the site
  * permission its page requires (src/app/site/[id]/**: the list passed to
  * requireSitePage). Change both together.
  */
@@ -185,11 +185,11 @@ export const SITE_PAGES: readonly {
   { path: "/members",      icon: "card_membership", label: "Member",             requires: ["site.members.view"], group: "front" },
   { path: "/tamu",         icon: "person_pin",      label: "Guests",             requires: ["site.members.view", "site.reservations"], group: "front" },
   { path: "/formulir",     icon: "app_registration", label: "Registration form", requires: ["site.members.view", "site.reservations"], group: "front" },
-  { path: "/kontrak",      icon: "contract",        label: "Contracts",          requires: ["site.reservations.view"], group: "front" },
   { path: "/facilities",   icon: "meeting_room",    label: "Units & Facilities", requires: ["site.view"], group: "front" },
   { path: "/calendar",     icon: "calendar_month",  label: "Bookings & Calendar", requires: ["site.reservations.view"], group: "front" },
   { path: "/billing",      icon: "account_balance_wallet", label: "Billing",     requires: ["site.billing"], group: "front" },
-  { path: "/sales-report", icon: "bar_chart",       label: "Sales Report",       requires: ["site.billing"], group: "front" },
+  { path: "/kontrak",      icon: "contract",        label: "Contracts",          requires: ["site.reservations.view"], group: "back" },
+  { path: "/sales-report", icon: "bar_chart",       label: "Sales Report",       requires: ["site.billing"], group: "back" },
   { path: "/staff",        icon: "badge",           label: "Staff",              requires: ["site.staff"], group: "back" },
   { path: "/prices",       icon: "sell",            label: "Prices",             requires: ["site.units", "site.catalog"], group: "back" },
   { path: "/photos",       icon: "photo_library",   label: "Photos & Floorplans",requires: ["site.settings"], group: "back" },

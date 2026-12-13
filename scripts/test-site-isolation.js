@@ -943,8 +943,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   const SITE_PAGES = [
     ["", ["site.view"]], ["/reception", ["site.reservations", "site.members"]],
     ["/members", ["site.members.view"]], ["/tamu", ["site.members.view", "site.reservations"]], ["/formulir", ["site.members.view", "site.reservations"]],
-    ["/kontrak", ["site.reservations.view"]], ["/facilities", ["site.view"]],
-    ["/calendar", ["site.reservations.view"]], ["/billing", ["site.billing"]], ["/sales-report", ["site.billing"]],
+    ["/facilities", ["site.view"]], ["/calendar", ["site.reservations.view"]], ["/billing", ["site.billing"]],
+    ["/kontrak", ["site.reservations.view"]], ["/sales-report", ["site.billing"]],
     ["/staff", ["site.staff"]], ["/prices", ["site.units", "site.catalog"]],
     ["/photos", ["site.settings"]], ["/payment-channels", ["site.settings"]],
   ];
