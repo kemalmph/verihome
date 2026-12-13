@@ -169,7 +169,7 @@ export const SITE_REQUIRES: readonly Permission[] = ["sites.operate_all", "sites
  * The pages inside one site, in the order the owner set (1 Dec 2026):
  * Dashboard, Front office, Member, Guests (11 Dec 2026), Registration form
  * (12 Dec 2026), Contracts, Units & Facilities, Bookings/Calendar,
- * Finance, then Back office (Staff, Prices, Photos & Floorplans, Payment Methods —
+ * Finance, Sales Report (13 Dec 2026), then Back office (Staff, Prices, Photos & Floorplans, Payment Methods —
  * 7 Dec 2026; English names 9 Dec 2026) as its own group. Each with the site
  * permission its page requires (src/app/site/[id]/**: the list passed to
  * requireSitePage). Change both together.
@@ -186,6 +186,7 @@ export const SITE_PAGES: readonly {
   { path: "/facilities",   icon: "meeting_room",    label: "Units & Facilities", requires: ["site.view"] },
   { path: "/calendar",     icon: "calendar_month",  label: "Bookings & Calendar", requires: ["site.reservations.view"] },
   { path: "/finance",      icon: "account_balance_wallet", label: "Finance",     requires: ["site.billing"] },
+  { path: "/sales-report", icon: "bar_chart",       label: "Sales Report",       requires: ["site.billing"] },
   { path: "/staff",        icon: "badge",           label: "Staff",              requires: ["site.staff"], backOffice: true },
   { path: "/prices",       icon: "sell",            label: "Prices",             requires: ["site.units", "site.catalog"], backOffice: true },
   { path: "/photos",       icon: "photo_library",   label: "Photos & Floorplans",requires: ["site.settings"], backOffice: true },

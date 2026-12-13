@@ -107,6 +107,7 @@ function addSitePages(slug) {
   STAFF_URLS[`/site/${slug}/photos`] = ["superadmin", "admin_general"];
   STAFF_URLS[`/site/${slug}/payment-channels`] = ["superadmin", "admin_general"];
   STAFF_URLS[`/site/${slug}/finance`] = ["superadmin", "admin_finance"];
+  STAFF_URLS[`/site/${slug}/sales-report`] = ["superadmin", "admin_finance"];
   STAFF_URLS[`/site/${slug}/staff`] = ["superadmin"];
 }
 addSitePages(SITE_SLUG);
@@ -134,7 +135,7 @@ const PEOPLE = {
   site_owner:     { roles: [], owner: false, siteOwner: true },
 };
 const SITE_OWNER_SLUG = `navsiteowner-${RUN}`;
-const SITE_OWNER_PAGES = ["", "/front-office", "/members", "/kontrak", "/facilities", "/calendar", "/finance", "/staff", "/prices", "/photos", "/payment-channels"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
+const SITE_OWNER_PAGES = ["", "/front-office", "/members", "/kontrak", "/facilities", "/calendar", "/finance", "/sales-report", "/staff", "/prices", "/photos", "/payment-channels"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
 const LANDING = {
   superadmin: "/admin", admin_general: "/admin", admin_listings: "/admin", admin_finance: "/admin",
   surveyor: "/survey", owner: "/owner", owner_finance: "/admin", guest: "/account", invited_owner: "/account",
