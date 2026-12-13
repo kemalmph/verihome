@@ -1,5 +1,9 @@
 # Rencana: pembayaran member ke site
 
+Status (13 Des 2026): **fase 2 (bukti bayar member) dibangun**, saklar
+`MEMBER_FEATURES.paymentProof` masih mati — lihat "Fase 2: yang dibangun".
+Fase 3 (Cosystem Pay) belum: menunggu keputusan #1, #4, #5.
+
 Status (7 Des 2026): **fase 1 (kanal manual) dikerjakan** di branch
 `claude/eager-pasteur-unau57`, migration `20261215090000_site_payment_channels.sql`
 — lihat "Fase 1: yang dibangun" di bawah. Fase 2 dan seterusnya belum. Butir di
@@ -192,7 +196,7 @@ Kanal manual tetap debit `cash` seperti sekarang.
 | fase | isi | butuh keputusan? |
 |---|---|---|
 | **1. Kanal manual** | `site_payment_channels`, `payment_channel_id`, fungsi `*_via`, migrasi data dari `payment_methods`, panel Pengaturan → Pembayaran, form pilih kanal, instruksi kanal di `/tagihan`, laporan per kanal | tidak — bisa mulai sekarang |
-| **2. Bukti bayar member** | `site_payment_claims`, unggah R2, antrean konfirmasi, notifikasi ke staf | tidak |
+| **2. Bukti bayar member** *(dibangun 13 Des 2026, saklar mati)* | `site_payment_claims`, unggah R2, antrean konfirmasi, notifikasi ke staf | tidak |
 | **3. Cosystem Pay untuk folio** | `site_payment_intents`, webhook baru per site (terpisah dari webhook marketplace), `gateway_clearing`, tombol bayar di `/tagihan`. **Hanya site tanpa `owner_id`** dulu | ya: 1, 2, 3, 4 |
 | **4. Cosystem Pay untuk booking & membership** | tautan bayar booking / periode membership, pengingat dengan payment link (ROADMAP §2) | — |
 | **5. Site pihak ketiga** | akun per site (sub-account), bagi hasil, pencairan | ya: §20.7 |
@@ -228,6 +232,41 @@ Sesuai rencana, dengan beberapa penyesuaian:
   Pilihan metode bayar di Detail site dihapus.
 - **Belum:** gambar QRIS statis per kanal (`qr_image_key` di rencana) — butuh
   unggahan R2; untuk sekarang nomor/instruksi berupa teks.
+
+## Fase 2: yang dibangun (13 Des 2026)
+
+Migration `20261230090000_site_payment_claims.sql` (produksi:
+`20261213024859`). Penyesuaian terhadap rencana:
+
+- **Dari panel member, bukan dari `/tagihan/[token]`.** Member mengirim bukti
+  di `/account/site/[id]/tagihan` › "Sudah membayar?" (perlu login, jadi
+  orangnya jelas). Tautan publik `/tagihan/[token]` belum punya formulir ini.
+- **Target klaim** = salah satu tagihan member itu sendiri di site itu
+  (`memberClaimTargets`, dari buku yang sama dengan halaman Tagihan): folio
+  pribadi (sampai sisa), satu termin kontrak (pas), kontrak tanpa jadwal
+  (sampai sisa), membership di luar folio (pas, seluruh sisa — aplikasi
+  melunasi membership sekaligus). Browser hanya menerima token; id record
+  tetap di server.
+- **Kanal:** kolom baru `site_payment_channels.accepts_proof` (default mati,
+  hanya untuk kanal manual yang tampil di tagihan; CHECK di database).
+- **Terima** = `accept_payment_claim(claim, actor)`: kunci klaim → panggil
+  `record_folio_payment_via` / `record_reservation_payment_via` /
+  `settle_membership_payment_via` dengan kanal klaim → tandai `accepted`,
+  dalam satu transaksi (dua klik mencatat sekali). Kalau pencatatan ditolak
+  (lebih dari sisa, sudah lunas), klaim tetap `submitted` untuk ditolak
+  dengan alasan. **Tolak** wajib alasan (dibaca member). Klaim yang sudah
+  dicek tidak bisa diubah (trigger).
+- **Site ber-`owner_id`:** hanya bukti untuk membership yang diterima — folio
+  dan kontrak di site itu memang belum boleh dicatat (§20.7), jadi klaimnya
+  ditolak sejak dikirim.
+- **Antrean staf:** Finance › Konfirmasi pembayaran (`site.billing`), foto
+  lewat `/api/site/[id]/payment-proof?claim=` (R2 privat,
+  `payment-proofs/<site>/…`). **Notifikasi:** email ke alamat email site
+  (kalau diisi), best effort.
+- Batas: maks 5 klaim menunggu per member per site, tanggal bayar maks 60
+  hari lalu dan tidak di masa depan, foto JPG/PNG/WebP ≤ 900 KB (diperkecil
+  di browser).
+- Tes: `scripts/test-payment-claims.js` (60/60, aturan + kode + database).
 
 ## Keputusan owner (sebelum fase 3)
 

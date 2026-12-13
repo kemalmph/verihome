@@ -1,11 +1,13 @@
 # Rencana: akun Cosystem & panel member site
 
-Status (8 Des 2026): **rencana final, semua keputusan owner sudah ada.** Fase 1
-(profil jadi akun, PR #69), fase 2 (penyewa = member,
+Status (13 Des 2026): **fase 1–7 sudah dikerjakan, kecuali Cosystem Pay.**
+Fase 1 (profil jadi akun, PR #69), fase 2 (penyewa = member,
 `20261217090000_residents_become_members.sql`, PR #71), fase 3 (beranda &
-subhalaman site, PR #72) dan fase 4 (Tagihan & Membership per site, tanpa
-migration) sudah dikerjakan; berikutnya fase 5 (booking — masih mati) atau
-fase 7 (bersih-bersih kolom lama).
+subhalaman site, PR #72), fase 4 (Tagihan & Membership per site, PR #73).
+Fase 5 (booking, **saklar nyala**), fase 6 (bukti bayar, **saklar mati**) dan
+fase 7 (hapus kolom lama) dikerjakan 13 Des 2026 — lihat "Catatan pembangunan
+fase 5–7". Bayar online lewat Cosystem Pay belum dibangun: menunggu keputusan
+#1, #4, #5 di `docs/rencana-pembayaran-site.md`.
 
 Keputusan owner yang sudah ada (7 Des 2026, sesi yang sama):
 
@@ -197,6 +199,54 @@ tempat") dengan tautan ke `/search-site` — bukan angka contoh.
 - Saat cetak, sidebar dan bilah bawah disembunyikan (`print:hidden`).
 - Tidak ada tombol atau rute bayar (`MEMBER_FEATURES.onlinePayment`).
 
+### Catatan pembangunan fase 5–7 (13 Des 2026)
+
+Owner: "Jalankan fase 5,6,7", lalu "Fase 5 saja dulu. Apakah bisa jalan
+dengan pembayaran manual?" dan "Bukti bayar saja". Dibaca: saklar booking
+dinyalakan, bukti bayar dibangun tapi saklarnya mati, Cosystem Pay ditunda.
+
+**Fase 5 — booking (`MEMBER_FEATURES.booking = true`).**
+
+- `/account/site/[id]/booking` (member aktif saja; 404 kalau saklar mati):
+  unit per jam/harian yang `available` dan berharga di site itu — unit yang
+  sama dengan yang dibooking front office. Bulanan/sewa tetap kontrak staf.
+- Harga dihitung di server, urutannya sama dengan front office: tarif ×
+  lama → bagian yang ditanggung kuota (`passKind`, kini dipakai bersama di
+  `src/lib/member/booking-rules.ts`) gratis → diskon member → voucher. Tidak
+  ada diskon manual. Satu kursi, atas nama orangnya (`user_id`), dengan
+  membership miliknya yang mencakup tanggal itu (yang kuotanya paling banyak
+  menanggung, lalu diskon terbesar). Tombol "Cek harga" lalu "Booking
+  sekarang".
+- Batas: per 30 menit, di dalam jam operasional, maks 12 jam / 14 hari, maks
+  60 hari ke depan, tidak di masa lalu.
+- **Pembayaran manual:** sisa yang harus dibayar masuk **folio pribadi**
+  member (`charge_reservation_to_folio`, booking jadi `confirmed`), lalu
+  dibayar lewat kanal di Tagihan › Cara membayar dan dicatat staf seperti
+  folio biasa. **Site ber-`owner_id`** (termasuk Co&Co Lokalima): aplikasi
+  belum boleh mencatat folio/pembayaran booking di sana (§20.7), jadi dari
+  panel hanya booking yang **Rp0** (ditanggung membership); booking berbayar
+  tetap di meja front office.
+- Batal sendiri: sebelum mulai, belum dibayar, bukan milik event; tagihan
+  folio yang masih `pending` otomatis `void` (`folio_reservation_status_guard`).
+- Aksi: `src/lib/actions/member-booking-actions.ts` (`quoteMyBooking`,
+  `bookMyUnit`, `cancelMyBooking`), semuanya cek saklar + `siteMembership`
+  di server. Menu "Booking" di sub-menu site (aktif saja); tautan dari judul
+  Membership di dashboard site.
+
+**Fase 6 — bukti bayar (`MEMBER_FEATURES.paymentProof = false`).** Fase 2
+rencana pembayaran; rinciannya di `docs/rencana-pembayaran-site.md`
+("Fase 2: yang dibangun"). Sisi member (Tagihan › "Sudah membayar?") dan
+kotak "Terima bukti bayar" di kanal tersembunyi selama saklar mati; antrean
+staf di Finance tampil kalau saklar nyala atau ada klaim. Cosystem Pay
+(`onlinePayment`) belum dibangun.
+
+**Fase 7 — bersih-bersih.** `20261229090000_drop_member_profile_columns.sql`
+(produksi: `20261213024454`): delapan kolom profil lama di `site_members` dan
+dua fungsi backfill dihapus, dengan guard yang menolak bila ada nilai yang
+belum ada di `users` (di produksi: 0 baris berisi). `discardPhotoIfUnused`
+tidak lagi mencari di `site_members`. `test-member-profile-account` diganti
+isinya: memeriksa hasil fase 7 (backfill-nya sudah dites 24/24 di PR #69).
+
 ## B. Data member jadi data akun
 
 ### Pembagian kolom
@@ -334,9 +384,9 @@ baris `site_members` aktif di site itu.
 | **2. Penyewa = member** | migration C (fungsi kontrak, backfill), tes jalur front office & marketplace | ya |
 | **3. Beranda & subhalaman site** *(selesai)* | `requireSiteMember`, beranda baru (buang placeholder), sidebar "Site saya", Dashboard/Event/Peraturan site, `MEMBER_FEATURES` | tidak |
 | **4. Tagihan & riwayat** *(selesai)* | Tagihan dan Membership per site, tagihan per site di beranda | tidak |
-| **5. Booking** *(mati)* | booking dari subhalaman site | mungkin |
-| **6. Bayar online** *(mati)* | bukti bayar, lalu Cosystem Pay | lewat rencana pembayaran |
-| **7. Bersih-bersih** | hapus kolom profil lama di `site_members` | ya |
+| **5. Booking** *(selesai, nyala)* | booking dari subhalaman site | tidak |
+| **6. Bayar online** *(bukti bayar selesai, mati; Cosystem Pay belum)* | bukti bayar, lalu Cosystem Pay | ya (`20261230090000`) |
+| **7. Bersih-bersih** *(selesai)* | hapus kolom profil lama di `site_members` | ya (`20261229090000`) |
 
 Fase 1 dulu karena mengubah tempat data; halaman yang dibangun sesudahnya
 langsung membaca dari `users`.
