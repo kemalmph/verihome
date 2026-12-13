@@ -270,7 +270,7 @@ export function GuestTable({
     return (
       <section className="bg-white border border-line rounded-2xl shadow-card p-6 text-sm text-ink-3" data-guest-empty>
         Belum ada tamu. Tamu tercatat saat ditambahkan di sini, saat mengisi formulir QR, atau saat booking ruang rapat
-        atau studio dibuat untuk orang yang bukan member di <Link href={`/site/${siteSlug}/front-office#booking`} className="underline">Front office</Link>.
+        atau studio dibuat untuk orang yang bukan member di <Link href={`/site/${siteSlug}/reception#booking`} className="underline">Reception</Link>.
       </section>
     );
   }

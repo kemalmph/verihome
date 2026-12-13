@@ -12,7 +12,7 @@ import { initials } from "@/lib/coworking/initials";
  * which checks site.view — every site role has it.
  *
  * Below it the dashboard puts the site's name, large; every other page puts
- * only its own title ("Front office", "Facilities", a member's name…). The
+ * only its own title ("Reception", "Facilities", a member's name…). The
  * printed bill and the QR poster have no banner: they are paper.
  */
 export function SiteBanner({ siteId, name, brand, size = "page", addHref, missing = [], imageBase, children }: {

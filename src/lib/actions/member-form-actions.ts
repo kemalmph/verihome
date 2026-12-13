@@ -112,7 +112,7 @@ function appRow(a: Record<string, unknown>): ApplicationRow {
 
 /**
  * How many applications wait for a decision, for the notice on the site
- * dashboard and Front office (owner, 9 Dec 2026). Zero, not an error, for a
+ * dashboard and Reception (owner, 9 Dec 2026). Zero, not an error, for a
  * viewer without site.members.view: the notice is simply not drawn for them.
  */
 export async function countPendingApplications(siteId: string): Promise<number> {

@@ -514,7 +514,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
   const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
-    `/site/${B.slug}/front-office`, `/site/${B.slug}/facilities`, `/site/${B.slug}/billing`, `/site/${B.slug}/sales-report`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`, `/site/${B.slug}/payment-channels`,
+    `/site/${B.slug}/reception`, `/site/${B.slug}/facilities`, `/site/${B.slug}/billing`, `/site/${B.slug}/sales-report`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`, `/site/${B.slug}/payment-channels`,
     `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
     `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
@@ -706,7 +706,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   }
   const PAGES = [
     [`/site/${A.slug}`, ["site.view"]],
-    [`/site/${A.slug}/front-office`, ["site.reservations", "site.members"]],
+    [`/site/${A.slug}/reception`, ["site.reservations", "site.members"]],
     [`/site/${A.slug}/members`, ["site.members.view"]],
     [`/site/${A.slug}/facilities`, ["site.view"]],
     [`/site/${A.slug}/calendar`, ["site.reservations.view"]],
@@ -941,7 +941,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // active site's pages. The switcher entry for A is /site/A, the same href
   // as A's dashboard.
   const SITE_PAGES = [
-    ["", ["site.view"]], ["/front-office", ["site.reservations", "site.members"]],
+    ["", ["site.view"]], ["/reception", ["site.reservations", "site.members"]],
     ["/members", ["site.members.view"]], ["/tamu", ["site.members.view", "site.reservations"]], ["/formulir", ["site.members.view", "site.reservations"]],
     ["/kontrak", ["site.reservations.view"]], ["/facilities", ["site.view"]],
     ["/calendar", ["site.reservations.view"]], ["/billing", ["site.billing"]], ["/sales-report", ["site.billing"]],

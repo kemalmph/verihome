@@ -15,7 +15,7 @@ import { pill } from "@/components/brand/styles";
 const inputCls =
   "w-full border border-line-strong rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand";
 
-/** The counter's white pill, beside pill.primarySm (Front office). */
+/** The counter's white pill, beside pill.primarySm (Reception). */
 const secondarySm =
   "inline-flex items-center rounded-full border border-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-canvas";
 
@@ -82,7 +82,7 @@ export function NewBookingForm({
   guests = [], embedded = false,
 }: {
   /**
-   * Inside a Front office counter (owner, 12 Dec 2026): the same pill button
+   * Inside a Reception counter (owner, 12 Dec 2026): the same pill button
    * as the counter's other buttons, and the form opens in the counter's own
    * box, without a second card and title.
    */

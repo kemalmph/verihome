@@ -8,7 +8,7 @@ import { listUnpaidBookings } from "@/lib/actions/site-finance-actions";
 import { getSitePaymentChannels } from "@/lib/actions/payment-channel-actions";
 import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { listSiteSales } from "@/lib/actions/site-sale-actions";
-import { SaleControls } from "../front-office/SaleForms";
+import { SaleControls } from "../reception/SaleForms";
 import { listFolios } from "@/lib/actions/folio-actions";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";

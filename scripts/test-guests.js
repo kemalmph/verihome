@@ -67,7 +67,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     const p = await pageFor(fo);
     const book = async (day, from, to, fill) => {
       await p.goto("about:blank");
-      await p.goto(`${BASE}/site/${slug}/front-office#booking`);
+      await p.goto(`${BASE}/site/${slug}/reception#booking`);
       await p.getByRole("button", { name: "Booking baru" }).click();
       await p.selectOption('select[name="unit_id"]', room.id);
       await fill();
@@ -183,7 +183,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     }
 
     // ── 9. Front office → Tambah tamu (20261227090000) ──────────────────────
-    await p.goto(`${BASE}/site/${slug}/front-office`);
+    await p.goto(`${BASE}/site/${slug}/reception`);
     check(await p.locator("[data-front-office-guests]").count() === 1, "Front office has a Tamu counter");
     await p.locator("[data-front-office-add-guest]").click();
     await p.waitForURL(/\/tamu\?tambah=1/, { timeout: 15000 });
@@ -283,7 +283,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
     // the desk's booking form picks the new guest up with Muat ulang
     await p.goto("about:blank");
-    await p.goto(`${BASE}/site/${slug}/front-office#booking`);
+    await p.goto(`${BASE}/site/${slug}/reception#booking`);
     await p.getByRole("button", { name: "Booking baru" }).click();
     await p.selectOption('select[name="unit_id"]', room.id);
     await p.locator("[data-reload-guests]").click();
@@ -313,7 +313,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
     // ── 12. Front office: "Buka formulir tamu lewat QR" (owner, 12 Dec 2026)
     // The form is closed now; the desk's button opens it and shows the QR.
-    await p.goto(`${BASE}/site/${slug}/front-office`);
+    await p.goto(`${BASE}/site/${slug}/reception`);
     await p.locator("[data-front-office-guest-qr]").click();
     await p.locator("[data-front-office-guest-qr-panel] [data-guest-qr] svg").waitFor({ timeout: 15000 });
     const sf2 = await one("select guest_form_token t, guest_form_open o from sites where id=$1", [site.id]);
@@ -322,7 +322,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(deskUrl.endsWith(`/daftar-tamu/${sf.t}`), `front office shows the QR and the link (${deskUrl})`);
     check((await p.locator("[data-guest-form-open-tab]").getAttribute("href")) === deskUrl && (await p.locator("[data-guest-form-open-tab]").getAttribute("target")) === "_blank",
       "…with a link to open the form in a new tab");
-    if (OUT) await p.screenshot({ path: `${OUT}/front-office-guest-qr.png`, fullPage: true });
+    if (OUT) await p.screenshot({ path: `${OUT}/reception-guest-qr.png`, fullPage: true });
     await anon.goto(`${BASE}/daftar-tamu/${sf.t}`);
     check(await anon.locator("[data-guest-form]").count() === 1, "…and guests can fill it again");
 
@@ -332,7 +332,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       "Booking baru opens inside its counter without its own title");
     check(await p.locator("#booking [data-discount-fields] input[name='voucher_code']").count() === 1 && await p.locator("#booking [data-discount-value]").count() === 1,
       "the booking shows the discount and voucher fields at once");
-    if (OUT) await p.screenshot({ path: `${OUT}/front-office-booking-open.png`, fullPage: true });
+    if (OUT) await p.screenshot({ path: `${OUT}/reception-booking-open.png`, fullPage: true });
 
     // ── 13. One signup card, two tabs (owner, 12 Dec 2026) ──────────────────
     // With a member form open too, each link shows Member and Tamu tabs and

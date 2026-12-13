@@ -184,8 +184,8 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(await p.getByRole("checkbox", { name: /Khusus member/ }).count() === 0, "front office sees no members-only checkbox");
     check(/Khusus member/.test(await p.textContent("main")), "front office sees which units are members-only");
     // The desk's own page (1 Dec 2026): today, then the transactions.
-    const fo = await p.goto(`${BASE}/site/${slug}/front-office`);
-    check(fo.status() === 200, `front office opens the Front office page (${fo.status()})`);
+    const fo = await p.goto(`${BASE}/site/${slug}/reception`);
+    check(fo.status() === 200, `front office opens the Reception page (${fo.status()})`);
     check(await p.getByRole("heading", { name: "Meja hari ini" }).count() === 1, "…today's desk is on top");
     check(await p.getByRole("button", { name: "Booking baru" }).count() === 1, "…rooms are rented from it");
     check(await p.getByRole("heading", { name: "Membership", exact: true }).count() === 1, "…memberships are sold from it");
