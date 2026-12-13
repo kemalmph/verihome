@@ -93,7 +93,7 @@ export async function submitPaymentClaim(siteId: string, fd: FormData): Promise<
     const { data: me } = await admin.from("users").select("name, email").eq("id", access.userId).maybeSingle();
     const who = (me?.name as string | null) || (me?.email as string | null) || "Seorang member";
     const text = `${who} mengirim bukti bayar ${rp(input.amount)} untuk ${target.label} lewat ${channel.label} (dibayar ${input.paidOn}).\n\n` +
-      `Cek dan konfirmasi di Finance › Konfirmasi pembayaran.`;
+      `Cek dan konfirmasi di Billing › Konfirmasi pembayaran.`;
     await deliverEmail(to, {
       subject: `Bukti bayar baru — ${who}, ${rp(input.amount)}`,
       text,
@@ -102,7 +102,7 @@ export async function submitPaymentClaim(siteId: string, fd: FormData): Promise<
   }
 
   revalidatePath(`/account/site/${access.siteId}/tagihan`);
-  revalidatePath(`/site/${access.site.slug}/finance`);
+  revalidatePath(`/site/${access.site.slug}/billing`);
   return { success: true };
 }
 
@@ -138,7 +138,7 @@ export async function acceptPaymentClaim(siteId: string, claimId: string) {
     }
     const { error } = await admin.rpc("accept_payment_claim", { p_claim_id: claim.id, p_actor: access.actor.userId });
     if (error) return { error: explainAccept(error.message) };
-    revalidatePath(`/site/${site?.slug ?? access.siteId}/finance`);
+    revalidatePath(`/site/${site?.slug ?? access.siteId}/billing`);
     revalidatePath(`/site/${site?.slug ?? access.siteId}/folio`);
     revalidatePath(`/site/${site?.slug ?? access.siteId}/members`);
     return { success: true as const };
@@ -157,7 +157,7 @@ export async function rejectPaymentClaim(siteId: string, claimId: string, fd: Fo
       .select("id");
     if (error) return { error: /claim_already_reviewed/.test(error.message) ? "Bukti bayar ini sudah dicek." : error.message };
     if (!data?.length) return { error: "Bukti bayar ini sudah dicek." };
-    revalidatePath(`/site/${access.siteId}/finance`);
+    revalidatePath(`/site/${access.siteId}/billing`);
     return { success: true as const };
   });
 }

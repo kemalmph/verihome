@@ -139,7 +139,7 @@ export function SalesReportView({ site, range, view, kindFilter, payFilter, rows
         : <Detail rows={listed} all={rows.length} withCost={withCost} kindFilter={kindFilter} payFilter={payFilter} href={href} />}
 
       <p className="text-xs text-ink-3 mt-2">
-        Dasar penghitungan sama dengan kartu margin di Finance: booking dan kontrak dihitung pada tanggal mulainya
+        Dasar penghitungan: booking dan kontrak dihitung pada tanggal mulainya
         (yang dibatalkan/kedaluwarsa tidak dihitung), penjualan lepas pada tanggal transaksi (lunas atau di folio),
         membership per periode pada tanggal mulai periode. Neto = yang dibayar pelanggan; bruto = neto + diskon.
         {withCost ? " HPP dan margin hanya terlihat oleh finance global." : ""}
@@ -162,7 +162,7 @@ function Summary({ summary, withCost, byChannel, detailHref }: {
 
   return (
     <>
-      <Card title="Penjualan per kategori">
+      <Card title="Penjualan per kategori" id="kategori">
         <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full text-sm min-w-max print:min-w-0">
             <thead className="text-left">
@@ -238,15 +238,16 @@ function Summary({ summary, withCost, byChannel, detailHref }: {
           )}
         </Card>
 
-        <Card title="Uang diterima per metode bayar">
+        <Card title="Uang diterima per metode bayar" id="kanal-pembayaran">
           {byChannel.length === 0 ? <Empty>Belum ada pembayaran tercatat di periode ini.</Empty> : (
             <table className="w-full text-sm">
               <tbody className="divide-y divide-line">
                 {byChannel.map((r, i) => (
-                  <tr key={`${r.channelId ?? r.method}-${i}`}>
+                  <tr key={`${r.channelId ?? r.method}-${i}`} data-channel={r.label ?? ""} data-method={r.method}>
                     <td className="px-4 py-3 text-ink">
                       {paymentChannelText(r.label, r.method)}
                       {r.label && <span className="text-xs text-ink-3"> · {paymentMethodLabel(r.method)}</span>}
+                      {!r.channelId && r.method !== "unrecorded" && <span className="text-xs text-ink-3"> · sebelum kanal</span>}
                     </td>
                     <Num>{r.payments} transaksi</Num>
                     <Num strong>{rupiah(r.amount)}</Num>
@@ -258,7 +259,11 @@ function Summary({ summary, withCost, byChannel, detailHref }: {
               </tbody>
             </table>
           )}
-          <Foot>Uang masuk pada tanggal pembayaran — termasuk pelunasan penjualan dari periode sebelumnya.</Foot>
+          <Foot>
+            Pembayaran booking, folio, penjualan lepas dan membership menurut tanggal bayar — termasuk pelunasan penjualan
+            dari periode sebelumnya. Semua kanal tetap masuk akun kas di buku besar; pembagian ini untuk mencocokkan tiap
+            laci kasir, rekening, dan settlement QRIS/kartu. Kanal diatur di Back office → Payment Methods.
+          </Foot>
         </Card>
 
         <Card title="Produk & layanan terlaris">
@@ -405,9 +410,9 @@ function DetailRow({ r, withCost }: { r: SaleRow; withCost: boolean }) {
 
 // ─── bits ────────────────────────────────────────────────────────────────────
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="report-card bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-8 print:mb-4 print:shadow-none">
+    <section id={id} className="report-card bg-white border border-line rounded-2xl shadow-card overflow-hidden mb-8 print:mb-4 print:shadow-none">
       <h2 className="px-5 py-3 bg-cream-2 border-b border-line text-sm font-semibold text-ink">{title}</h2>
       {children}
     </section>

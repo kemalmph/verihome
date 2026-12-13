@@ -3,9 +3,8 @@
  * everything computed from the rows. src/lib/reports/site-sales.ts reads the
  * rows; scripts/test-site-sales-report.js tests this file.
  *
- * What counts as a sale, and on which day, is the same basis the Finance
- * page's margin card uses (marginSummary, site-finance-actions.ts), so the two
- * pages agree for the same dates:
+ * What counts as a sale, and on which day — the basis the Finance page's
+ * margin card used (marginSummary) until both moved here on 13 Dec 2026:
  *   bookings     starting in the range, not cancelled or expired
  *                (hourly/daily = "Booking"; monthly/lease = "Kontrak sewa")
  *   walk-in      sales made in the range, paid or on a folio (not unpaid, not void)

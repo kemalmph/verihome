@@ -262,7 +262,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       `sale line at the bundle price, cost of parts 10 × 300 (${JSON.stringify(l)})`);
     await ctx.close();
 
-    const f = await open(fin, `/site/${slug}/finance`);
+    const f = await open(fin, `/site/${slug}/billing`);
     await f.p.locator(`[data-sale="${s.sale_code}"]`).getByRole("button", { name: "Tandai lunas" }).click();
     await f.p.waitForTimeout(1800);
     const legs = await all("select account, direction, amount from ledger_entries where site_sale_id=$1", [s.id]);

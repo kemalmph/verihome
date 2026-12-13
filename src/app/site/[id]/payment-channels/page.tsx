@@ -44,7 +44,7 @@ export default async function PaymentChannelsPage({ params }: { params: Promise<
           <p className="text-ink-2 mt-1">
             Ke mana uang member {site.name} masuk. Staf memilih kanal saat mencatat pembayaran; uang masuk per kanal
             terlihat di{" "}
-            <Link href={`/site/${site.slug}/finance`} className="text-brand-ink hover:underline">Finance</Link>.
+            <Link href={`/site/${site.slug}/sales-report`} className="text-brand-ink hover:underline">Sales Report</Link>.
           </p>
         </header>
 

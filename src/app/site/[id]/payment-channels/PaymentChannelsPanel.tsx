@@ -234,7 +234,7 @@ function ChannelForm({ channel, busy, onSave, onCancel }: {
           <span className="font-medium text-ink">Terima bukti bayar dari member</span>
           <span className="block text-xs text-ink-3 mt-0.5">
             Member yang membayar lewat kanal ini bisa mengirim foto bukti bayar dari panel member. Bukti masuk ke antrean
-            Konfirmasi pembayaran di Finance; uangnya baru tercatat setelah staf menerimanya. Hanya untuk kanal yang tampil di tagihan.
+            Konfirmasi pembayaran di Billing; uangnya baru tercatat setelah staf menerimanya. Hanya untuk kanal yang tampil di tagihan.
           </span>
         </span>
       </label>}

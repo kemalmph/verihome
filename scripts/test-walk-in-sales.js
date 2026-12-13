@@ -131,11 +131,15 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   // ── 3. finance settles from the Finance page ─────────────────────────────
   const sale = await one("select * from site_sales where site_id=$1 and buyer_name='Tamu lewat'", [site.id]);
   {
-    const blocked = await open(fo, `/site/${slug}/finance`);
-    check(blocked.status === 404, `front office cannot open Finance (${blocked.status})`);
+    const blocked = await open(fo, `/site/${slug}/billing`);
+    check(blocked.status === 404, `front office cannot open Billing (${blocked.status})`);
     await blocked.ctx.close();
+    // Finance was renamed Billing, address included (13 Dec 2026): the old address forwards.
+    const old = await open(fin, `/site/${slug}/finance`);
+    check(old.status === 200 && old.p.url().endsWith(`/site/${slug}/billing`), `old /finance address lands on /billing (${old.p.url()})`);
+    await old.ctx.close();
 
-    const { ctx, p } = await open(fin, `/site/${slug}/finance`);
+    const { ctx, p } = await open(fin, `/site/${slug}/billing`);
     const row = p.locator(`section#penjualan [data-sale="${sale.sale_code}"]`);
     check(await row.count() === 1, "Finance lists the unpaid sale");
     check(!(await p.textContent("section#penjualan")).includes(`mbr ${RUN}`), "…but not the voided one");
@@ -177,7 +181,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     await db.query("update sites set owner_id=$1 where id=$2", [owner.id, site.id]);
     const s2 = await one("insert into site_sales(site_id, sale_code, total) values ($1,$2,2000) returning id, sale_code", [site.id, `PJ-O-${RUN}`]);
     await db.query("insert into site_sale_items(sale_id, name, qty, sell_price) values ($1,'Cetak',1,2000)", [s2.id]);
-    const { ctx, p } = await open(fin, `/site/${slug}/finance`);
+    const { ctx, p } = await open(fin, `/site/${slug}/billing`);
     await p.locator(`[data-sale="${s2.sale_code}"]`).getByRole("button", { name: "Tandai lunas" }).click();
     await p.waitForTimeout(1500);
     check(/milik pihak lain/.test(await p.textContent(`[data-sale="${s2.sale_code}"]`)), "third-party site: payment refused with the revenue-share sentence");
