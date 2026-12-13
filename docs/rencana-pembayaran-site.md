@@ -259,7 +259,7 @@ Migration `20261230090000_site_payment_claims.sql` (produksi:
 - **Site ber-`owner_id`:** hanya bukti untuk membership yang diterima — folio
   dan kontrak di site itu memang belum boleh dicatat (§20.7), jadi klaimnya
   ditolak sejak dikirim.
-- **Antrean staf:** Finance › Konfirmasi pembayaran (`site.billing`), foto
+- **Antrean staf:** Billing › Konfirmasi pembayaran (bernama Finance sampai 13 Des 2026) (`site.billing`), foto
   lewat `/api/site/[id]/payment-proof?claim=` (R2 privat,
   `payment-proofs/<site>/…`). **Notifikasi:** email ke alamat email site
   (kalau diisi), best effort.

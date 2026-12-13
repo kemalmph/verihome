@@ -327,7 +327,7 @@ const RUN_ID = Date.now().toString(36);
     "…with the amount formatted in rupiah",
   );
   // The schedule itself lives on Finance (1 Dec 2026).
-  await page.goto(`${BASE}/site/${site.id}/finance`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/site/${site.id}/billing`, { waitUntil: "domcontentloaded" });
   const termin = await page.locator("section#termin").innerText();
   check(/Rp1\.234\.567/.test(termin) && /lewat 5 hari/.test(termin), "Finance lists the overdue instalment in the contract schedule");
 

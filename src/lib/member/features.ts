@@ -19,7 +19,7 @@ export const MEMBER_FEATURES = {
   /**
    * Payment proof (phase 6, rencana-pembayaran-site phase 2): a member sends
    * a photo of a manual payment from the Tagihan page; staff accept it in
-   * Finance › Konfirmasi pembayaran. Built 13 Dec 2026, off until the owner
+   * Billing › Konfirmasi pembayaran. Built 13 Dec 2026, off until the owner
    * turns it on (owner: "Fase 5 saja dulu"). Also hides the "Terima bukti
    * bayar" box on a payment channel, which has no effect while this is off.
    */

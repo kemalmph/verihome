@@ -190,7 +190,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(await p.getByRole("button", { name: "Booking baru" }).count() === 1, "…rooms are rented from it");
     check(await p.getByRole("heading", { name: "Membership", exact: true }).count() === 1, "…memberships are sold from it");
     check(await p.getByRole("link", { name: /Tambah member/ }).count() >= 1, "…with a link to add a member");
-    const fin = await p.goto(`${BASE}/site/${slug}/finance`);
+    const fin = await p.goto(`${BASE}/site/${slug}/billing`);
     check(fin.status() === 404, `front office cannot open Finance (${fin.status()})`);
     await ctx.close();
   }

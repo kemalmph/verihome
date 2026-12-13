@@ -10,7 +10,7 @@ const tanggal = (ymd: string) =>
   new Date(`${ymd.slice(0, 10)}T00:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
 /**
- * Payment proof waiting at this site (Finance › Konfirmasi pembayaran).
+ * Payment proof waiting at this site (Billing › Konfirmasi pembayaran).
  * "Terima" records the payment the way "Catat pembayaran" does, through the
  * channel the member named; "Tolak" needs a reason the member will read.
  * Both are checked again on the server (site.billing, this site's claim,

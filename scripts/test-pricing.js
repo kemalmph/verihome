@@ -246,7 +246,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     await ctx.close();
   }
   {
-    const { ctx, p } = await open(fin, `/site/${slug}/finance`);
+    const { ctx, p } = await open(fin, `/site/${slug}/billing`);
     const row = p.locator(`section#penjualan [data-sale="${vSale.sale_code}"]`);
     check(/Diskon Rp10\.000/.test(await row.textContent()), "Finance shows the sale's discount");
     await row.getByRole("combobox", { name: "Kanal pembayaran" }).selectOption({ label: "QRIS" });
@@ -264,10 +264,13 @@ const ymd = (d) => d.toISOString().slice(0, 10);
     const zs = await one("select status, payment_method from site_sales where id=$1", [z.id]);
     check(zs.status === "paid", `a sale discounted to nothing is settled (${zs.status})`);
     check((await all("select 1 from ledger_entries where site_sale_id=$1", [z.id])).length === 0, "…with nothing posted");
-    await p.reload();
+    // Money in by channel and the margin moved to the Sales Report (13 Dec 2026).
+    check(await p.locator("section#kanal-pembayaran").count() === 0, "Billing no longer shows money in by channel");
+    await p.goto(`${BASE}/site/${slug}/sales-report`);
     const qris = await p.locator('section#kanal-pembayaran [data-channel="QRIS"]').textContent().catch(() => "");
-    check(/QRIS/.test(qris) && /Rp90\.000/.test(qris), `Finance: money in by channel (${qris.replace(/\s+/g, " ")})`);
-    check(await p.locator("section#margin").count() === 0, "site finance (no site.revenue) sees no margin card");
+    check(/QRIS/.test(qris) && /Rp90\.000/.test(qris), `Sales Report: money in by channel (${qris.replace(/\s+/g, " ")})`);
+    const kinds = await p.locator("section#kategori").textContent().catch(() => "");
+    check(/Penjualan lepas/.test(kinds) && !/HPP/.test(kinds), "site finance (no site.revenue) sees sales but no HPP column");
     await ctx.close();
   }
 
@@ -358,9 +361,9 @@ const ymd = (d) => d.toISOString().slice(0, 10);
   {
     const gf = await person("gfin", site.id, null);
     await db.query("insert into staff_roles(user_id, role) values ($1,'admin_finance')", [gf.id]);
-    const { ctx, p, status } = await open(gf, `/site/${slug}/finance`);
-    const margin = await p.locator("section#margin").textContent().catch(() => "");
-    check(status === 200 && /Penjualan lepas/.test(margin) && /HPP/.test(margin), `global finance sees the margin card (${status})`);
+    const { ctx, p, status } = await open(gf, `/site/${slug}/sales-report`);
+    const margin = await p.locator("section#kategori").textContent().catch(() => "");
+    check(status === 200 && /Penjualan lepas/.test(margin) && /HPP/.test(margin), `global finance sees HPP and margin on the Sales Report (${status})`);
     await ctx.close();
   }
 

@@ -10,10 +10,9 @@ import {
 /**
  * Every sale at one site in a Jakarta date range, one row per transaction,
  * for the Sales Report (/site/[id]/sales-report). The basis — which rows
- * count and on which day — is the Finance page's margin card's; see
- * site-sales-calc.ts.
+ * count and on which day — is in site-sales-calc.ts.
  *
- * site.billing, like the Finance page. Cost (HPP) is filled only for a
+ * site.billing, like the Billing page. Cost (HPP) is filled only for a
  * reader holding site.revenue (§20.7); for anyone else it is 0 and the page
  * hides the column.
  */
@@ -126,8 +125,7 @@ export async function getSiteSalesRows(
     const plan = Array.isArray(ms.membership_plans) ? ms.membership_plans[0]?.name : ms.membership_plans?.name;
     const amount = Number(p.amount);
     const price = Number(ms.price);
-    // This period's share of the fee's discount and cost — the same split
-    // as marginSummary: by its share of the fee, or by calendar when the fee
+    // This period's share of the fee's discount and cost — by its share of the fee, or by calendar when the fee
     // was discounted to nothing.
     const share = price > 0 ? amount / price : ms.period === "yearly" ? 1 / 12 : 1;
     const discount = Math.round(Number(ms.discount_amount ?? 0) * share);

@@ -302,7 +302,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       const u = await fo.sb.from(t).select("*").limit(1);
       check((!!a.error || !(a.data ?? []).length) && (!!u.error || !(u.data ?? []).length), `${t}: not readable by anon or a signed-in user`);
     }
-    const fpage = await open(fin, `/site/${slug}/finance`);
+    const fpage = await open(fin, `/site/${slug}/billing`);
     check(await fpage.p.locator("section#folio [data-folio]").count() >= 1, "Finance lists folios with a balance");
     await fpage.ctx.close();
   }
