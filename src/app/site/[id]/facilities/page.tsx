@@ -4,6 +4,8 @@ import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSite, getUnitCosts } from "@/lib/actions/coworking-actions";
+import { getUnitOccupancy } from "@/lib/actions/coworking-dashboard";
+import { occupancyState } from "./occupancy";
 import { Thumbs } from "@/components/site-photos/PhotoParts";
 import { UnitManager } from "./UnitManager";
 import { AmenityManager } from "./AmenityManager";
@@ -16,8 +18,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * Facilities: the building's floor plans, its units and its amenities.
- * Each unit row shows its details, a photo that opens in a modal and the
- * amenities that come with it; all three are edited in the unit's own form
+ * Each unit row shows its details, a photo that opens in a modal, the
+ * amenities that come with it, and whether it is free or taken right now and
+ * by whom, with a filter (owner, 14 Dec 2026); all three are edited in the unit's own form
  * (site.units). Below: Shared Facilities (Fasilitas Umum), the building's own,
  * then Facility Types (Jenis Fasilitas), the types both pick from (owner, 9 Dec 2026).
  * Site details moved to the dashboard (owner, 6 Dec 2026); floor plans are
@@ -41,10 +44,11 @@ export default async function FacilitiesPage({ params }: Props) {
   const id = access.siteId;
   const can = (p: Parameters<typeof hasSitePermission>[1]) => hasSitePermission(access.perms, p);
 
-  const [result, amenities, photos] = await Promise.all([
+  const [result, amenities, photos, occupancy] = await Promise.all([
     getSite(id),
     getAmenityAssignments(id),
     listSitePhotos(id),
+    getUnitOccupancy(id),
   ]);
   if (!result) notFound();
 
@@ -53,6 +57,10 @@ export default async function FacilitiesPage({ params }: Props) {
   const floorPlans = photos.photos.filter((p) => p.kind === "floor_plan");
   const lettable = units.filter((u) => u.status === "available");
   const seats = lettable.reduce((n, u) => n + Number(u.capacity ?? 0), 0);
+  // Free or taken right now, from reservations — not the status column (owner, 14 Dec 2026).
+  const states = units.map((u) => occupancyState(u.status, occupancy[u.id]));
+  const vacant = states.filter((s) => s === "vacant").length;
+  const occupied = states.filter((s) => s === "occupied").length;
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -72,7 +80,7 @@ export default async function FacilitiesPage({ params }: Props) {
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Units & Facilities</h1>
           <p className="text-ink-2 mt-1">
-            Denah, {units.length} unit · {lettable.length} tersedia · kapasitas {seats}, dan amenity.
+            Denah, {units.length} unit · {vacant} kosong · {occupied} terisi · kapasitas {seats}, dan amenity.
           </p>
         </header>
 
@@ -102,7 +110,7 @@ export default async function FacilitiesPage({ params }: Props) {
         </section>
 
         <UnitManager
-          siteId={site.id} units={units} group={amenities.group}
+          siteId={site.id} units={units} group={amenities.group} occupancy={occupancy}
           amenities={amenities.all} unitAmenities={amenities.byUnit}
           photos={photos.photos.filter((p) => p.kind === "unit")}
           canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
