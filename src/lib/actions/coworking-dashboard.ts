@@ -337,3 +337,64 @@ export async function getSiteDashboard(siteId: string): Promise<SiteDashboard | 
       .sort((a, b) => a.days_left - b.days_left),
   };
 }
+
+/**
+ * Who holds each unit right now, for the unit list on Units & Facilities
+ * (owner, 14 Dec 2026): one list shows a unit, whether it is free and who is
+ * in it, rather than a second table that repeats every unit name.
+ *
+ * Same rule as the dashboard: occupancy is a holding reservation covering
+ * now, never `lettable_units.status` (that is lettability). Tenant names need
+ * only site.view — the owner chose that every staff member on the site may
+ * see who is in which room.
+ *
+ * A shared unit (exclusive_use false — hot desks) holds several parties at
+ * once, up to its capacity, so `current` is a list and the page counts it.
+ */
+export interface UnitOccupancy {
+  exclusive: boolean;
+  capacity: number;
+  current: { tenant: string; ends_at: string; payment_status: string }[];
+  next_up: { tenant: string; starts_at: string } | null;
+}
+
+export async function getUnitOccupancy(siteId: string): Promise<Record<string, UnitOccupancy>> {
+  await requireSiteAccess(siteId, "site.view");
+  const admin = createAdminClient();
+  const nowIso = new Date().toISOString();
+
+  const { data: unitRows } = await admin
+    .from("lettable_units")
+    .select("id, capacity, exclusive_use")
+    .eq("site_id", siteId);
+  const units = unitRows ?? [];
+  if (!units.length) return {};
+
+  // Holding reservations that have not ended yet: those covering now and the
+  // ones still to come, in one read so the two cannot disagree.
+  const { data: resRows } = await admin
+    .from("unit_reservations")
+    .select("unit_id, tenant_name, user_id, starts_at, ends_at, payment_status")
+    .in("unit_id", units.map((u) => u.id))
+    .in("status", HOLDING as unknown as string[])
+    .gt("ends_at", nowIso)
+    .order("starts_at");
+  const reservations = resRows ?? [];
+  const nameOf = (r: { tenant_name: string | null; user_id: string | null }) =>
+    r.tenant_name ?? (r.user_id ? "Akun terdaftar" : "—");
+
+  const out: Record<string, UnitOccupancy> = {};
+  for (const u of units) {
+    const mine = reservations.filter((r) => r.unit_id === u.id);
+    const next = mine.find((r) => r.starts_at > nowIso);
+    out[u.id] = {
+      exclusive: u.exclusive_use !== false,
+      capacity: Number(u.capacity ?? 0),
+      current: mine
+        .filter((r) => r.starts_at <= nowIso)
+        .map((r) => ({ tenant: nameOf(r), ends_at: r.ends_at, payment_status: r.payment_status })),
+      next_up: next ? { tenant: nameOf(next), starts_at: next.starts_at } : null,
+    };
+  }
+  return out;
+}

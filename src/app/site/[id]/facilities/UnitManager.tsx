@@ -12,16 +12,28 @@ import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
 import { PhotoField, PhotoLightbox, flushQueue, photoSrc, type QueuedPhoto } from "@/components/site-photos/PhotoParts";
 import {
   UNIT_TYPES, LETTING_MODES, UNIT_STATUSES, unitTypesFor, type SiteGroup,
-  lettingModeLabel, unitStatusLabel, pricePeriodLabel,
+  lettingModeLabel, unitStatusLabel, pricePeriodLabel, paymentStatusLabel,
 } from "@/lib/coworking/taxonomy";
+import type { UnitOccupancy } from "@/lib/actions/coworking-dashboard";
+import { occupancyState, type OccupancyState } from "./occupancy";
 
 const idr = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 
 /** Types that are always for members (owner's rule, 1 Dec 2026); mirrors lettable_units.requires_membership. */
 const ALWAYS_MEMBERS = new Set(["private_room", "hot_desk"]);
 
-export function UnitManager({ siteId, units, group = "workspace", canEdit = true, canMemberRules = false, costs = {}, photos = [], amenities = [], unitAmenities = {} }: {
+type Filter = "all" | OccupancyState;
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "Semua" },
+  { value: "vacant", label: "Kosong" },
+  { value: "occupied", label: "Terisi" },
+  { value: "inactive", label: "Perbaikan / tidak aktif" },
+];
+
+export function UnitManager({ siteId, units, group = "workspace", canEdit = true, canMemberRules = false, costs = {}, photos = [], amenities = [], unitAmenities = {}, occupancy = {} }: {
   siteId: string; units: UnitRow[];
+  /** Who holds each unit right now, by unit id (owner, 14 Dec 2026). */
+  occupancy?: Record<string, UnitOccupancy>;
   /** The amenity types this site offers, and which are ticked on each unit (unit_amenities). */
   amenities?: Amenity[];
   unitAmenities?: Record<string, string[]>;
@@ -40,6 +52,7 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const [, startTransition] = useTransition();
 
   const refresh = () => startTransition(() => router.refresh());
@@ -72,9 +85,15 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
   const labelOf = (id: string) => amenities.find((a) => a.id === id)?.label ?? id;
   const tickedIn = (fd: FormData) => fd.getAll("amenity").map(String);
 
+  const stateOf = (u: UnitRow) => occupancyState(u.status, occupancy[u.id]);
+  const countOf = (f: Filter) => f === "all" ? units.length : units.filter((u) => stateOf(u) === f).length;
+  // The unit being edited stays in the list whatever the filter, so saving a
+  // status change does not make the form vanish mid-edit.
+  const shown = filter === "all" ? units : units.filter((u) => stateOf(u) === filter || u.id === editingId);
+
   // Grouped by type so a site with forty desks does not read as forty rows of noise.
   const grouped = UNIT_TYPES
-    .map((t) => ({ type: t.value, label: t.label, rows: units.filter((u) => u.unit_type === t.value) }))
+    .map((t) => ({ type: t.value, label: t.label, rows: shown.filter((u) => u.unit_type === t.value) }))
     .filter((g) => g.rows.length > 0);
 
   return (
@@ -129,6 +148,22 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
         </div>
       ) : (
         <div className="border-t border-[#e8e3e0]">
+          {/* Free or taken right now (owner, 14 Dec 2026). */}
+          {units.length > 0 && (
+            <div className="px-6 py-3 flex flex-wrap gap-2" role="group" aria-label="Saring unit" data-unit-filter>
+              {FILTERS.map((f) => (
+                <button key={f.value} type="button" onClick={() => setFilter(f.value)} aria-pressed={filter === f.value}
+                  className={`text-sm px-3 py-1 rounded-full border whitespace-nowrap ${filter === f.value
+                    ? "bg-ink text-white border-ink"
+                    : "bg-white text-ink-2 border-line-strong hover:bg-canvas"}`}>
+                  {f.label} <span className="tabular-nums opacity-70">{countOf(f.value)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {grouped.length === 0 && (
+            <p className="px-6 py-8 text-center text-sm text-ink-3 border-t border-[#e8e3e0]">Tidak ada unit dengan status ini.</p>
+          )}
           {grouped.map((g) => (
             <div key={g.type}>
               <div className="px-6 py-2 bg-canvas text-xs font-semibold uppercase tracking-wide text-ink-3">
@@ -184,6 +219,7 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                             ))
                           : <li className="text-[11px] text-ink-3">Belum ada fasilitas</li>}
                       </ul>
+                      <OccupancyLine unit={u} occ={occupancy[u.id]} />
                     </div>
                     </div>
 
@@ -197,7 +233,7 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                         )}
                       </div>
 
-                      <UnitStatusPill status={u.status} />
+                      <OccupancyPill unit={u} occ={occupancy[u.id]} state={stateOf(u)} />
 
                       {canMemberRules ? (
                         <MembersOnlyToggle unit={u} onDone={refresh} onError={setError} />
@@ -305,16 +341,78 @@ function MembersOnlyToggle({ unit, onDone, onError }: {
   );
 }
 
-function UnitStatusPill({ status }: { status: string }) {
+/**
+ * Free or taken right now (owner, 14 Dec 2026). "Tersedia" used to show here,
+ * which only meant lettable — a let room read as free. Now: Kosong / Terisi,
+ * a seat count for shared units, or the status itself when the unit is not
+ * lettable.
+ */
+function OccupancyPill({ unit, occ, state }: { unit: UnitRow; occ?: UnitOccupancy; state: OccupancyState }) {
+  const held = occ?.current.length ?? 0;
+  const shared = occ && !occ.exclusive;
   const tone =
-    status === "available" ? "bg-success-soft text-success-ink border-success-line"
-    : status === "maintenance" ? "bg-[#fdf4e3] text-[#7a5518] border-[#e4c894]"
+    state === "vacant" ? "bg-success-soft text-success-ink border-success-line"
+    : state === "occupied" ? "bg-brand-soft text-brand-ink border-brand-light"
+    : unit.status === "maintenance" ? "bg-[#fdf4e3] text-[#7a5518] border-[#e4c894]"
     : "bg-[#efeae8] text-ink-3 border-line-strong";
+  const label =
+    state === "inactive" ? unitStatusLabel(unit.status)
+    : shared && held > 0 ? `${held}/${occ.capacity} terisi`
+    : state === "occupied" ? "Terisi"
+    : "Kosong";
   return (
-    <span className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${tone}`}>
-      {unitStatusLabel(status)}
+    <span className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${tone}`} data-unit-occupancy={state}>
+      {label}
     </span>
   );
+}
+
+const JKT = "Asia/Jakarta";
+const ymdJkt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: JKT }).format(d);
+/**
+ * "pukul 14.00" when it falls today (Jakarta), else "31 Jan 2027". An end
+ * reads as the last day held: a lease to 31 Jan ends at 1 Feb 00.00 Jakarta
+ * (half-open range), so one millisecond is taken off before the date is read.
+ */
+function when(iso: string, isEnd = false) {
+  const d = new Date(iso);
+  if (ymdJkt(d) === ymdJkt(new Date()))
+    return `pukul ${new Intl.DateTimeFormat("id-ID", { timeZone: JKT, hour: "2-digit", minute: "2-digit" }).format(d)}`;
+  const day = isEnd ? new Date(d.getTime() - 1) : d;
+  return new Intl.DateTimeFormat("id-ID", { timeZone: JKT, day: "numeric", month: "short", year: "numeric" }).format(day);
+}
+
+/** Who is in the unit now and until when; otherwise who comes next. */
+function OccupancyLine({ unit, occ }: { unit: UnitRow; occ?: UnitOccupancy }) {
+  if (!occ || unit.status !== "available") return null;
+  const now = occ.current;
+  if (now.length === 1) {
+    const r = now[0];
+    return (
+      <p className="text-xs text-ink-2 mt-1.5" data-unit-tenant={unit.name}>
+        <span className="font-medium text-ink">{r.tenant}</span>
+        <span className="text-ink-3"> · s.d. {when(r.ends_at, true)}</span>
+        {r.payment_status !== "paid" && <span className="text-brand-ink"> · {paymentStatusLabel(r.payment_status)}</span>}
+      </p>
+    );
+  }
+  if (now.length > 1) {
+    const names = now.slice(0, 3).map((r) => r.tenant).join(", ");
+    return (
+      <p className="text-xs text-ink-2 mt-1.5" data-unit-tenant={unit.name}>
+        <span className="font-medium text-ink">{names}</span>
+        {now.length > 3 && <span className="text-ink-3"> +{now.length - 3} lainnya</span>}
+      </p>
+    );
+  }
+  if (occ.next_up) {
+    return (
+      <p className="text-xs text-ink-3 mt-1.5">
+        Berikutnya: {occ.next_up.tenant}, mulai {when(occ.next_up.starts_at)}
+      </p>
+    );
+  }
+  return null;
 }
 
 function UnitForm({
