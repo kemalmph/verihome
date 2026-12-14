@@ -17,14 +17,19 @@ import { t } from "@/lib/i18n/strings";
  * The photo is picked at random on every visit (owner, 14 Dec 2026). The
  * page is already rendered per request — getLocale() reads cookies — so the
  * pick happens on the server and the first paint is already the right
- * photo: no flash, no client script. Only photos wide enough for a
+ * photo: no flash, no client script. Three photos, chosen by the owner.
+ * eco-hero-people.webp is not in the list; it is the /for-operators hero.
+ * Only photos wide enough for a
  * full-screen hero belong in the list (~1600px or more); the smaller ones
  * in /images/home (eco-coworking 755px, model-creative-hub 1000px, the
  * square co-living/residence shots) go soft when stretched to a desktop.
  */
 const HERO_PHOTOS = [
   { src: "/images/home/hero-coworking.jpg", alt: "eco.hero.alt", position: "object-[45%_center]" },
-  { src: "/images/home/eco-hero-people.webp", alt: "eco.hero.alt2", position: "object-[58%_center]" },
+  { src: "/images/home/hero-kampung-coworking.webp", alt: "eco.hero.alt2", position: "object-[62%_center]" },
+  // Empty wall on the left by design: the copy sits there on a desktop. On
+  // a phone the crop slides right, to the woman at the desk.
+  { src: "/images/home/hero-home-office.webp", alt: "eco.hero.alt3", position: "object-[68%_center] md:object-[60%_center]" },
 ] as const;
 
 export const metadata = {
@@ -48,7 +53,10 @@ export default async function HomePage() {
             alt={t(hero.alt, lang)}
             fill
             preload
-            sizes="100vw"
+            // In portrait the photo fills the screen's height, so it is
+            // drawn far wider than the screen: ask for that width, or a
+            // phone gets a 640px file stretched to ~1500px and goes soft.
+            sizes="(orientation: portrait) 200vh, 100vw"
             className={`object-cover ${hero.position}`}
           />
           {/* Darkens the top for the navbar, and the side (desktop) or the
