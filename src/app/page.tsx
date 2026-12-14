@@ -27,9 +27,9 @@ import { t } from "@/lib/i18n/strings";
 const HERO_PHOTOS = [
   { src: "/images/home/hero-coworking.jpg", alt: "eco.hero.alt", position: "object-[45%_center]" },
   { src: "/images/home/hero-kampung-coworking.webp", alt: "eco.hero.alt2", position: "object-[62%_center]" },
-  // Empty wall on the left by design: the copy sits there on a desktop. On
-  // a phone the crop slides right, to the woman at the desk.
-  { src: "/images/home/hero-home-office.webp", alt: "eco.hero.alt3", position: "object-[68%_center] md:object-[60%_center]" },
+  // A very wide photo: on a phone the crop slides right, to the woman at
+  // the desk.
+  { src: "/images/home/hero-living-room.webp", alt: "eco.hero.alt3", position: "object-[68%_center] md:object-[60%_center]" },
   { src: "/images/home/hero-beach-yoga.webp", alt: "eco.hero.alt4", position: "object-[70%_center] md:object-center" },
 ] as const;
 
