@@ -226,7 +226,7 @@ function explain(message: string, unit: string): string {
   if (message.includes("unit_at_capacity")) return `${unit} sudah penuh di tanggal itu.`;
   if (message.includes("members_only")) return `${unit} khusus member: penyewanya harus member aktif site ini. Pilih "Member site", atau daftarkan dulu di halaman Member.`;
   if (message.includes("unit_not_lettable")) return `${unit} sedang tidak bisa disewakan.`;
-  if (message.includes("not_a_contract_unit")) return `${unit} disewakan per jam/hari — pakai Front office.`;
+  if (message.includes("not_a_contract_unit")) return `${unit} disewakan per jam/hari — pakai Reception.`;
   if (message.includes("contract_ref_taken")) return "No. kontrak itu sudah dipakai kontrak lain.";
   if (message.includes("instalments_total_mismatch")) return "Jumlah termin tidak sama dengan nilai kontrak.";
   if (message.includes("invalid_period")) return "Tanggal selesai tidak boleh sebelum tanggal mulai.";

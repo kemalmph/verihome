@@ -74,7 +74,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
   // ── 1. a passer-by: 2 coffees and 10 prints ──────────────────────────────
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     await p.fill('input[name="buyer_name"]', "Tamu lewat");
     const line = (i) => p.locator("[data-sale-line]").nth(i);
@@ -111,7 +111,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
   // ── 2. a member ─────────────────────────────────────────────────────────
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     await p.getByRole("radio", { name: "Member" }).click();
     await pick(p, "site_member_id", `mbr ${RUN}`);

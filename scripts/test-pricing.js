@@ -101,7 +101,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
   // ── 1+2. Flex: 3 days of hot desk on 2 passes, from the front office ─────
   let flexRes;
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     const form = p.locator("#booking");
     await form.getByRole("button", { name: "Booking baru" }).click();
     await form.locator('select[name="unit_id"]').selectOption(desk.id);
@@ -129,7 +129,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
   }
   {
     // Same month, quota spent: a day at the member price.
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     const form = p.locator("#booking");
     await form.getByRole("button", { name: "Booking baru" }).click();
     await form.locator('select[name="unit_id"]').selectOption(desk.id);
@@ -191,7 +191,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
   // ── 3+4. a sale with the voucher, then settled by finance (QRIS) ────────
   let vSale;
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     await p.fill('input[name="buyer_name"]', `Tamu ${RUN}`);
     await p.locator("[data-sale-line]").first().getByLabel("Item").selectOption(kopi.id);
@@ -228,7 +228,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
   }
   {
     // Finance sees the manual discount field on the counter.
-    const { ctx, p } = await open(sup, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(sup, `/site/${slug}/reception`);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     check(await p.locator('input[name="discount_value"]').isEnabled(), "superstaff (site.billing): manual discount field enabled");
     // A manual discount needs a reason.

@@ -52,7 +52,7 @@ export default async function GuestsPage({ params, searchParams }: {
           <h1 className="text-3xl font-bold text-ink">Daftar tamu</h1>
           <p className="text-ink-2 mt-1">
             Orang yang datang atau booking tanpa menjadi member, misalnya ruang rapat. Ditambahkan di sini, diisi sendiri
-            lewat kode QR, atau tercatat otomatis saat booking di Front office; yang sering datang bisa diajak jadi member.
+            lewat kode QR, atau tercatat otomatis saat booking di Reception; yang sering datang bisa diajak jadi member.
           </p>
         </header>
 

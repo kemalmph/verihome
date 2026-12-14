@@ -75,7 +75,7 @@ async function slugOf(siteId: string) {
 
 async function refresh(siteId: string) {
   const slug = await slugOf(siteId);
-  revalidatePath(`/site/${slug}/front-office`);
+  revalidatePath(`/site/${slug}/reception`);
   revalidatePath(`/site/${slug}/billing`);
 }
 

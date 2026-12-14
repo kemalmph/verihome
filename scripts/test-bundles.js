@@ -176,7 +176,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   // ── 2. front office books the room bundle ────────────────────────────────
   let code;
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     await p.getByRole("button", { name: "Booking baru" }).click();
     await p.selectOption('select[name="bundle_id"]', meeting.id);
     await p.fill('input[name="guest_full_name"]', "PT Rapat");
@@ -201,7 +201,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
   // ── 2b. the two-unit bundle: one booking per unit, each at its own time ──
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     const fill = async (roomDay, roomTime, hallDay, who) => {
       await p.getByRole("button", { name: "Booking baru" }).click();
       await p.selectOption('select[name="bundle_id"]', kombo.id);
@@ -245,7 +245,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
   // ── 3. the goods bundle as a walk-in sale ────────────────────────────────
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     await p.getByRole("button", { name: "Penjualan baru" }).click();
     const line = p.locator("[data-sale-line]").first();
     const opts = await line.getByLabel("Item").locator("option").allTextContents();
@@ -281,7 +281,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
       "the booking sold with it is unchanged");
     await ctx.close();
 
-    const f = await open(fo, `/site/${slug}/front-office`);
+    const f = await open(fo, `/site/${slug}/reception`);
     await f.p.getByRole("button", { name: "Booking baru" }).click();
     const offered = await f.p.locator('select[name="bundle_id"] option').allTextContents();
     check(!offered.some((o) => o.includes("Paket Meeting")) && offered.some((o) => o.includes("Paket Kombo")),

@@ -98,7 +98,7 @@ function termEnd(s, period) {
   try {
     // ── 1. superstaff, existing member, paid on the spot ─────────────────
     const p = await ctxFor(ss, { viewport: { width: 1280, height: 900 } });
-    await p.goto(`${BASE}/site/${slug}/front-office`);
+    await p.goto(`${BASE}/site/${slug}/reception`);
     check(await p.locator("[data-membership-desk]").count() === 0, "desk is closed until 'Jual paket membership' is pressed");
     await p.locator("[data-open-membership-desk]").click();
     check(await desk(p).getAttribute("data-membership-desk") === "who", "desk opens on step 1 (member)");
@@ -183,7 +183,7 @@ function termEnd(s, period) {
 
     // ── 4. front_office on a phone: no 'Tandai lunas'; no overflow ───────
     const q = await ctxFor(fo, { ...devices["iPhone 13"] });
-    await q.goto(`${BASE}/site/${slug}/front-office#membership`);
+    await q.goto(`${BASE}/site/${slug}/reception#membership`);
     await q.locator("[data-open-membership-desk]").click();
     await pick(q, "site_member_id", `Walk In ${RUN}`);
     const overflow = await q.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -196,7 +196,7 @@ function termEnd(s, period) {
 
     // ── 6. Day Pass, one day: full price, hot desk free ──────────────────
     {
-      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.goto(`${BASE}/site/${slug}/reception`);
       await p.locator("[data-open-membership-desk]").click();
       await pick(p, "site_member_id", `Member Lama ${RUN}`);
       const opt = desk(p).locator('select[name="plan_id"] option', { hasText: "Day Pass" });
@@ -225,7 +225,7 @@ function termEnd(s, period) {
 
     // ── 7. Day Pass, three days ──────────────────────────────────────────
     {
-      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.goto(`${BASE}/site/${slug}/reception`);
       await p.locator("[data-open-membership-desk]").click();
       await pick(p, "site_member_id", `Walk In ${RUN}`);
       await desk(p).locator('select[name="plan_id"]').selectOption(dayPass.id);
@@ -251,7 +251,7 @@ function termEnd(s, period) {
 
     // ── 8. weekly ────────────────────────────────────────────────────────
     {
-      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.goto(`${BASE}/site/${slug}/reception`);
       await p.locator("[data-open-membership-desk]").click();
       await pick(p, "site_member_id", `Member Lama ${RUN}`);
       const opt = desk(p).locator('select[name="plan_id"] option', { hasText: "Mingguan" });
@@ -293,7 +293,7 @@ function termEnd(s, period) {
 
     // ── 10. monthly with the hot desk: every day ─────────────────────────
     {
-      await p.goto(`${BASE}/site/${slug}/front-office`);
+      await p.goto(`${BASE}/site/${slug}/reception`);
       await p.locator("[data-open-membership-desk]").click();
       await pick(p, "site_member_id", `Scan QR ${RUN}`);
       await desk(p).locator('select[name="plan_id"]').selectOption(cowork.id);
@@ -317,7 +317,7 @@ function termEnd(s, period) {
 
     // ── 5. no open form ──────────────────────────────────────────────────
     await db.query("update site_member_forms set status='closed' where id=$1", [form.id]);
-    await p.goto(`${BASE}/site/${slug}/front-office`);
+    await p.goto(`${BASE}/site/${slug}/reception`);
     await p.locator("[data-open-membership-desk]").click();
     await p.locator('[data-desk-mode="qr"]').click();
     check(await p.locator("[data-desk-no-form]").count() === 1, "with no open form, the QR tab says where to make one");

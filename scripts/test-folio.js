@@ -91,7 +91,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
 
   // ── 1. sales on folios ───────────────────────────────────────────────────
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     await sellToFolio(p, 2, "member");
     const c = await one("select * from folio_charges where site_member_id=$1", [sm.id]);
     const sale = c && await one("select status, total from site_sales where id=$1", [c.sale_id]);
@@ -120,7 +120,7 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
   // ── 2. a booking on the folio ────────────────────────────────────────────
   let code, resId;
   {
-    const { ctx, p } = await open(fo, `/site/${slug}/front-office`);
+    const { ctx, p } = await open(fo, `/site/${slug}/reception`);
     await p.getByRole("button", { name: "Booking baru" }).click();
     await pick(p, "membership_id", `ana ${RUN}`);
     await p.selectOption('select[name="folio"]', "member");
