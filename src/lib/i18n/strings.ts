@@ -261,6 +261,8 @@ export const STRINGS = {
   "nav.forOperatorsBlurb": { id: "Kelola ruang dan komunitas Anda dengan Cosystem", en: "Run your space and community with Cosystem" },
   "eco.hero.title":      { id: "Ekosistem untuk ruang dan komunitas", en: "An ecosystem for spaces and communities" },
   "eco.hero.alt":        { id: "Ruang coworking terang penuh tanaman, orang bekerja di meja panjang, sofa lounge dan phone booth", en: "A bright coworking space full of plants, people working at a long table, a lounge sofa and a phone booth" },
+  "eco.hero.alt2":       { id: "Rumah bata beratap genteng yang jadi coworking, pintu lipat terbuka ke taman, orang bekerja di meja dan mengobrol di bangku luar", en: "A brick house with a tiled roof turned coworking space, folding doors open onto a garden, people working at a table and chatting on benches outside" },
+  "eco.hero.alt3":       { id: "Seorang perempuan bekerja dengan laptop di meja kayu dekat jendela, di ruang tinggal yang hangat dengan tanaman dan sofa", en: "A woman working on a laptop at a wooden desk by the window, in a warm living room with plants and a sofa" },
   "eco.hero.member":     { id: "Masuk Member",     en: "Member Sign In" },
   "eco.hero.site":       { id: "Masuk Operator Site", en: "Site Operator Sign In" },
   "eco.cat.cowork.t":    { id: "Coworking Space",  en: "Coworking Spaces" },
