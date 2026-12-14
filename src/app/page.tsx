@@ -30,7 +30,7 @@ const HERO_PHOTOS = [
   // Empty wall on the left by design: the copy sits there on a desktop. On
   // a phone the crop slides right, to the woman at the desk.
   { src: "/images/home/hero-home-office.webp", alt: "eco.hero.alt3", position: "object-[68%_center] md:object-[60%_center]" },
-  { src: "/images/home/hero-beach-community.webp", alt: "eco.hero.alt4", position: "object-[70%_center] md:object-center" },
+  { src: "/images/home/hero-beach-jogging.webp", alt: "eco.hero.alt4", position: "object-[68%_center] md:object-center" },
 ] as const;
 
 export const metadata = {
