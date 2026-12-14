@@ -17,7 +17,7 @@ import { t } from "@/lib/i18n/strings";
  * The photo is picked at random on every visit (owner, 14 Dec 2026). The
  * page is already rendered per request — getLocale() reads cookies — so the
  * pick happens on the server and the first paint is already the right
- * photo: no flash, no client script. Three photos, chosen by the owner.
+ * photo: no flash, no client script. Four photos, chosen by the owner.
  * eco-hero-people.webp is not in the list; it is the /for-operators hero.
  * Only photos wide enough for a
  * full-screen hero belong in the list (~1600px or more); the smaller ones
@@ -30,6 +30,7 @@ const HERO_PHOTOS = [
   // Empty wall on the left by design: the copy sits there on a desktop. On
   // a phone the crop slides right, to the woman at the desk.
   { src: "/images/home/hero-home-office.webp", alt: "eco.hero.alt3", position: "object-[68%_center] md:object-[60%_center]" },
+  { src: "/images/home/hero-beach-community.webp", alt: "eco.hero.alt4", position: "object-[70%_center] md:object-center" },
 ] as const;
 
 export const metadata = {
