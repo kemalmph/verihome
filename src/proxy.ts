@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { LAST_SITE_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from "@/lib/sidebar/config";
 import { siteSlugFromPath } from "@/lib/nav/menu";
+import { countingFetch } from "@/lib/supabase/count-fetch";
 
 /**
  * /site holds the coworking operator pages. They are staff-only, like /admin,
@@ -36,6 +37,7 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      ...(countingFetch ? { global: { fetch: countingFetch } } : {}),
       cookies: {
         getAll() {
           return request.cookies.getAll();
