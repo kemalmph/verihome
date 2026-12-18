@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth/session";
 import { NavbarClient } from "./NavbarClient";
 import { NavDropdown } from "./NavDropdown";
 import { NavMobileMenu } from "./NavMobileMenu";
@@ -20,11 +20,7 @@ import { t } from "@/lib/i18n/strings";
  * and account name turn white through `group-data-[tone=hero]/nav:` classes.
  */
 export async function Navbar({ transparent = false }: { transparent?: boolean } = {}) {
-  const supabase = await createClient();
-  const [{ data: { user } }, lang] = await Promise.all([
-    supabase.auth.getUser(),
-    getLocale(),
-  ]);
+  const [user, lang] = await Promise.all([getSessionUser(), getLocale()]);
 
   const profile = user
     ? {

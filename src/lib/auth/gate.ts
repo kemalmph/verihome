@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/guards";
-import { getSiteActor } from "@/lib/auth/site-access";
+import { getSiteActor, relatedSitesOf } from "@/lib/auth/site-access";
+import { getSessionUser } from "@/lib/auth/session";
 import { accessibleSites } from "@/lib/sites/accessible";
 import { defaultLanding } from "@/lib/nav/server";
 
@@ -30,7 +31,11 @@ export async function requireAdminPageOrRedirect() {
  * requireSiteAccess). Anyone else goes where they would have landed.
  */
 export async function requireSiteAreaOrRedirect() {
-  const actor = await getSiteActor();
+  const user = await getSessionUser();
+  if (!user) redirect("/admin-login");
+  // The site relations are only needed for someone without a staff role, but
+  // reading them alongside costs nothing and the page needs them next anyway.
+  const [actor] = await Promise.all([getSiteActor(), relatedSitesOf(user.id)]);
   if (!actor) redirect("/admin-login");
   if (actor.staffRoles.length > 0 && !actor.staffRoles.every((r) => r === "surveyor")) return;
   if ((await accessibleSites(actor)).length > 0) return;

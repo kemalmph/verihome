@@ -1,9 +1,9 @@
 import { requirePermission } from "@/lib/auth/guards";
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { uploadToR2, buildR2Key } from "@/lib/r2/upload";
 import type { PhotoCategory } from "@/types/property";
+import { getSessionUser } from "@/lib/auth/session";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic"];
 const MAX_BYTES = 20 * 1024 * 1024; // 20 MB
@@ -17,8 +17,7 @@ const CATEGORY_COLUMN: Record<PhotoCategory, string> = {
 
 export async function POST(req: NextRequest) {
   // Auth check
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const admin = createAdminClient();

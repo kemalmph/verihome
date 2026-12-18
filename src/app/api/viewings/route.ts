@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaymentProvider, isBankTransfer } from "@/lib/payment";
 import { VIEWING_POLICY_VERSION } from "@/lib/viewings/policy";
+import { getSessionUser } from "@/lib/auth/session";
 
 const VIEWING_DEPOSIT = Number(process.env.VIEWING_DEPOSIT_AMOUNT ?? 50000);
 
 // POST /api/viewings — request a property viewing
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json() as {
@@ -52,7 +51,7 @@ export async function POST(req: NextRequest) {
     reference:   propertyId,
     amount:      VIEWING_DEPOSIT,
     description: "Cosystem viewing deposit",
-    payerEmail:  user.email,
+    payerEmail:  user.email ?? undefined,
   });
 
   const transferCode = isBankTransfer(intent.action) ? intent.action.transferCode : null;
@@ -85,8 +84,7 @@ export async function POST(req: NextRequest) {
 
 // GET /api/viewings — list user's own viewings
 export async function GET() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const admin = createAdminClient();

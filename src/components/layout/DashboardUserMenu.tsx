@@ -1,7 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
 import { getNavContext, type NavContext } from "@/lib/nav/server";
 import { accountAreas } from "@/lib/nav/menu";
 import { UserMenu } from "./UserMenu";
+import { getSessionUser } from "@/lib/auth/session";
 
 /**
  * The public header's user button, pinned to the top right of every
@@ -17,8 +17,7 @@ import { UserMenu } from "./UserMenu";
  * lookup. Renders nothing for a visitor who is not signed in.
  */
 export async function DashboardUserMenu({ ctx }: { ctx?: NavContext } = {}) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return null;
 
   const nav = ctx ?? (await getNavContext());

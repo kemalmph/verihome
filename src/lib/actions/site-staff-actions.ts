@@ -3,7 +3,6 @@
 import { createHash, randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireSiteAccess } from "@/lib/auth/site-access";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
@@ -12,6 +11,7 @@ import { telegramShareUrl } from "@/lib/telegram/share";
 import {
   isSiteRole, manageableSiteRoles, SITE_ROLE_LABELS, type SiteRole,
 } from "@/lib/auth/site-permissions";
+import { getSessionUser } from "@/lib/auth/session";
 
 /**
  * Site staff and their invites (Phase 3).
@@ -263,8 +263,7 @@ export async function acceptSiteStaffInvite(
   fd: FormData,
 ): Promise<{ error?: string }> {
   const token = String(fd.get("token") ?? "");
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) redirect(`/auth/login?next=${encodeURIComponent(`/invite/site/${token}`)}`);
 
   const { data, error } = await createAdminClient().rpc("redeem_site_staff_invite", {

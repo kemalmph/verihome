@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
+import { getSessionUser } from "@/lib/auth/session";
 
 /**
  * Who may open /account and its site pages (docs/rencana-panel-member.md
@@ -30,8 +30,7 @@ export interface AccountUser {
 
 /** The session's user id (auth only, no profile read), or null. Deduplicated per request. */
 export const sessionAccount = cache(async (): Promise<AccountUser | null> => {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   return user ? { id: user.id, email: user.email ?? null } : null;
 });
 

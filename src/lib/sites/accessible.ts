@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { siteRelationsOf, type SiteActor } from "@/lib/auth/site-access";
+import { cache } from "react";
+import { relatedSitesOf, type SiteActor } from "@/lib/auth/site-access";
+import type { SiteRef } from "@/lib/auth/identity";
 import { sitePermissionsFor } from "@/lib/auth/site-permissions";
 import type { NavSite } from "@/lib/nav/menu";
 
@@ -16,21 +18,33 @@ import type { NavSite } from "@/lib/nav/menu";
  *
  * Used to decide what the sidebar lists. Opening a site, and every action in
  * it, is still checked by requireSiteAccess.
+ *
+ * Shared within one request (React cache, keyed by the actor getSiteActor
+ * returns for that request); read again on the next.
  */
-export async function accessibleSites(actor: SiteActor | null): Promise<NavSite[]> {
+const byName = new Intl.Collator("en-US");
+
+export const accessibleSites = cache(async (actor: SiteActor | null): Promise<NavSite[]> => {
   if (!actor) return [];
-  const relations = await siteRelationsOf(actor.userId);
   const global = actor.global.length > 0;
-  if (!global && relations.size === 0) return [];
+  const [related, all] = await Promise.all([
+    relatedSitesOf(actor.userId),
+    global
+      ? createAdminClient().from("sites").select("id, slug, name").order("name", { ascending: true })
+      : Promise.resolve(null),
+  ]);
 
-  let query = createAdminClient().from("sites").select("id, slug, name").order("name", { ascending: true });
-  if (!global) query = query.in("id", [...relations.keys()]);
-  const { data } = await query;
+  // Global staff see every site, in the database's order. Everyone else sees
+  // the sites their relations name, put in the same order the query above
+  // would (the database collates names with ICU en-US, as Intl.Collator does).
+  const rows: SiteRef[] = all
+    ? ((all.data ?? []) as SiteRef[])
+    : [...related.values()].map((e) => e.site).sort((a, b) => byName.compare(a.name, b.name));
 
-  return (data ?? []).map((s) => ({
-    id: s.id as string,
-    slug: s.slug as string,
-    name: s.name as string,
-    perms: [...new Set([...actor.global, ...sitePermissionsFor(relations.get(s.id as string) ?? [])])],
+  return rows.map((s) => ({
+    id: s.id,
+    slug: s.slug,
+    name: s.name,
+    perms: [...new Set([...actor.global, ...sitePermissionsFor(related.get(s.id)?.relations ?? [])])],
   }));
-}
+});

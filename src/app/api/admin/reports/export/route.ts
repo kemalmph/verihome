@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth/guards";
+import { getSessionUser } from "@/lib/auth/session";
 
 // CSV exports for an accountant. Headers in Indonesian; amounts as plain
 // integers with no thousands separators, currency symbol or parentheses —
@@ -32,8 +32,7 @@ function download(body: string, filename: string) {
 export async function GET(req: NextRequest) {
   // Signed in at all? A guest exporting their own statement is not staff, so
   // this cannot go through getViewer() (which is null for anyone without a role).
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);

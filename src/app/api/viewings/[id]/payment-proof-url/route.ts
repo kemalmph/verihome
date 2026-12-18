@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/auth/guards";
 import type { Permission } from "@/lib/auth/permissions";
 import { presignedGetUrl } from "@/lib/r2/private";
+import { getSessionUser } from "@/lib/auth/session";
 
 // GET /api/viewings/[id]/payment-proof-url
 // Returns a 15-minute presigned GET URL. Owner or admin only.
@@ -13,8 +13,7 @@ export async function GET(
 ) {
   const { id } = await params;
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const admin = createAdminClient();

@@ -3,6 +3,8 @@ import { accessibleSites } from "@/lib/sites/accessible";
 import { getSiteActor } from "@/lib/auth/site-access";
 import { landingPath, type MenuInput } from "@/lib/nav/menu";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getSessionUser } from "@/lib/auth/session";
+import { cache } from "react";
 
 export interface NavContext extends MenuInput {
   viewer: Viewer | null;
@@ -15,41 +17,45 @@ export interface NavContext extends MenuInput {
  * owner, and the sites they can reach. One person can be several of these at
  * once; the menu is the union, with no role picker.
  *
- * Both lookups re-read the database on every call (getViewer, requireOwner),
- * so a revoked role or owner access disappears from the menu on the next
- * request. Failing to resolve either one is "not that", never an error.
+ * Every lookup re-reads the database on every request (getViewer,
+ * requireOwner), so a revoked role or owner access disappears from the menu on
+ * the next request. Failing to resolve either one is "not that", never an
+ * error. Shared within one request (React cache): the sidebar, the user menu
+ * and the navbar ask once between them.
  */
-export async function getNavContext(): Promise<NavContext> {
-  const [viewer, owner, actor] = await Promise.all([
-    getViewer(),
-    requireOwner().catch(() => null),
-    getSiteActor(),
-  ]);
-  // Sites come from the signed-in person, staff or not: a site owner or site
-  // staff member holds no staff role (viewer is null) and still has sites.
-  const sites = await accessibleSites(actor);
-
+export const getNavContext = cache(async (): Promise<NavContext> => {
+  const user = await getSessionUser();
   // The property-owner portal (Marketplace → "Portal Pemilik") is offered only
   // to an owner who has at least one property. An owners row is also what
   // makes someone a SITE owner, and a person who only owns a coworking site
   // has nothing in that portal: they see Site Management alone. This only
   // decides what the menu shows — the /owner gate (requireOwner) is unchanged.
-  let ownsProperty = false;
-  if (owner) {
-    const { count } = await createAdminClient()
-      .from("properties").select("id", { count: "exact", head: true })
-      .eq("owner_id", owner.ownerId);
-    ownsProperty = (count ?? 0) > 0;
-  }
+  // Counted through the owners row of this user, so it can run alongside the
+  // lookups below instead of after them.
+  const properties = user
+    ? createAdminClient()
+        .from("properties").select("id, owners!inner(user_id)", { count: "exact", head: true })
+        .eq("owners.user_id", user.id)
+    : null;
+
+  const [viewer, owner, actor, propertyCount] = await Promise.all([
+    getViewer(),
+    requireOwner().catch(() => null),
+    getSiteActor(),
+    properties ? properties.then(({ count }) => count ?? 0) : Promise.resolve(0),
+  ]);
+  // Sites come from the signed-in person, staff or not: a site owner or site
+  // staff member holds no staff role (viewer is null) and still has sites.
+  const sites = await accessibleSites(actor);
 
   return {
     viewer,
     owner,
     permissions: viewer?.permissions ?? [],
-    isOwner: ownsProperty,
+    isOwner: !!owner && propertyCount > 0,
     sites,
   };
-}
+});
 
 /** Where to send someone who has just signed in without asking for a particular page. */
 export async function defaultLanding(): Promise<string> {

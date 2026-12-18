@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePermission, requireAnyPermission } from "@/lib/auth/guards";
 import { CREDIT_CASHBACK_DAYS } from "@/lib/viewings/policy";
+import { getSessionUser } from "@/lib/auth/session";
 
 export interface RefundableCredit {
   id: string;
@@ -29,8 +29,7 @@ function daysLeft(createdAt: string): number {
  * not a rule.
  */
 export async function listRefundableCredits(): Promise<RefundableCredit[]> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return [];
 
   const admin = createAdminClient();
@@ -73,8 +72,7 @@ function friendly(message: string): string {
 
 /** Stage 1 — the guest asks. Freezes the credit; no money moves yet. */
 export async function requestCreditRefund(creditId: string) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return { error: "Silakan masuk terlebih dahulu." };
 
   const admin = createAdminClient();

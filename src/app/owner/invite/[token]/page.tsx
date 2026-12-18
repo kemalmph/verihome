@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { t } from "@/lib/i18n/strings";
 import { getLocale } from "@/lib/i18n/server";
 import { AcceptInvite } from "./AcceptInvite";
+import { getSessionUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +20,7 @@ export default async function OwnerInvitePage({
   const { token } = await params;
   const lang = await getLocale();
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
 
   // Sign in first, then come straight back to this token.
   if (!user) {
