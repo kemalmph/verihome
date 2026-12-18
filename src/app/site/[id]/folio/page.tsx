@@ -17,13 +17,16 @@ const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 export default async function FoliosPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: param } = await params;
   const access = await requireSitePage(param, ["site.billing", "site.members"]);
-  const folios = await listFolios(access.siteId);
-  const { data: site } = await createAdminClient().from("sites").select("name, slug").eq("id", access.siteId).single();
+  const canBilling = hasSitePermission(access.perms, "site.billing");
+  const [folios, { data: site }, auto, brand] = await Promise.all([
+    listFolios(access.siteId),
+    createAdminClient().from("sites").select("name, slug").eq("id", access.siteId).single(),
+    canBilling ? getFolioStatementAuto(access.siteId) : Promise.resolve(null),
+    getSiteBrand(access.siteId),
+  ]);
   const base = `/site/${site!.slug}`;
   const owed = folios.reduce((n, f) => n + f.owed, 0);
   const pending = folios.reduce((n, f) => n + f.pending, 0);
-  const canBilling = hasSitePermission(access.perms, "site.billing");
-  const auto = canBilling ? await getFolioStatementAuto(access.siteId) : null;
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -37,7 +40,7 @@ export default async function FoliosPage({ params }: { params: Promise<{ id: str
           <span className="text-ink-2">Folio</span>
         </nav>
         {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
-        <SiteBanner siteId={access.siteId} name={site!.name} brand={await getSiteBrand(access.siteId)} />
+        <SiteBanner siteId={access.siteId} name={site!.name} brand={brand} />
 
         <header className="mb-6">
           <h1 className="text-3xl font-bold text-ink">Folio member</h1>

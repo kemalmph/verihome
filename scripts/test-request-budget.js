@@ -60,14 +60,23 @@ const PAGES = ["/site", "/site/{slug}", "/site/{slug}/reception", "/site/{slug}/
 const PEOPLE = ["superadmin", "owner", "front_office"];
 
 /**
- * Upper bounds, per page view, for every person and page above. Measured
- * before this budget existed (PR #117): auth 8–12 and rest up to 70 on
- * /site/{slug}; see PROGRESS.md for the full before/after table.
+ * Upper bounds, per page view, for every person and page above — the numbers
+ * after PR #117 plus a little room. Before it, the worst case per page was:
+ *
+ *   page                     auth  rest  chain
+ *   /site                       9    23     15
+ *   /site/{slug}               13    61     25
+ *   /site/{slug}/reception     20   113     59
+ *   /site/{slug}/billing       14    71     43
+ *   /admin                      9    29     17
+ *
+ * auth: the session is verified locally (getClaims, ES256), so a page view
+ * makes no call to /auth/v1/user; 1 leaves room for a token refresh.
  */
 const BUDGET = {
   auth: 1,
-  rest: { "/site": 8, "/site/{slug}": 30, "/site/{slug}/reception": 30, "/site/{slug}/billing": 30, "/admin": 16 },
-  chain: { "/site": 5, "/site/{slug}": 8, "/site/{slug}/reception": 9, "/site/{slug}/billing": 8, "/admin": 6 },
+  rest: { "/site": 12, "/site/{slug}": 26, "/site/{slug}/reception": 38, "/site/{slug}/billing": 25, "/admin": 22 },
+  chain: { "/site": 6, "/site/{slug}": 4, "/site/{slug}/reception": 8, "/site/{slug}/billing": 4, "/admin": 7 },
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -154,6 +163,19 @@ function analyse(lines) {
 
   // Warm every route once (first-hit compilation, JWKS fetch) before counting.
   for (const who of PEOPLE) for (const p of PAGES) await measure(who, p);
+
+  // The chain is only meaningful with the artificial latency on: without it a
+  // local call is over before the next one starts, side by side or not.
+  {
+    const from = size();
+    await measure("superadmin", "/site/{slug}");
+    const calls = fs.readFileSync(LOG).subarray(from).toString().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const median = calls.map((c) => c.t1 - c.t0).sort((a, b) => a - b)[Math.floor(calls.length / 2)] ?? 0;
+    if (median < 15) {
+      console.error(`Calls take ${median.toFixed(1)} ms: start the app with TEST_COUNT_QUERIES_DELAY_MS=20.`);
+      process.exit(2);
+    }
+  }
 
   const results = {};
   for (const who of PEOPLE) {

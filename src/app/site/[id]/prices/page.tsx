@@ -39,16 +39,17 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
   const id = access.siteId;
   const can = (p: SitePermission) => hasSitePermission(access.perms, p);
 
-  const [result, plans, items] = await Promise.all([
+  const [result, plans, items, bundles, vouchers, amen, costs, brand] = await Promise.all([
     getSite(id),
     can("site.catalog") || can("site.members.view") ? listPlans(id) : Promise.resolve([] as PlanRow[]),
     can("site.catalog") ? listItems(id) : Promise.resolve([]),
+    can("site.catalog") ? listBundles(id) : Promise.resolve([] as BundleRow[]),
+    can("site.catalog") ? listVouchers(id) : Promise.resolve([] as VoucherRow[]),
+    can("site.catalog") ? getAmenityAssignments(id) : Promise.resolve(null),
+    getUnitCosts(id),
+    getSiteBrand(id),
   ]);
-  const bundles: BundleRow[] = can("site.catalog") ? await listBundles(id) : [];
-  const vouchers: VoucherRow[] = can("site.catalog") ? await listVouchers(id) : [];
-  const amen = can("site.catalog") ? await getAmenityAssignments(id) : null;
   const siteAmenities = amen ? amen.all.filter((a) => amen.site.includes(a.id)).map((a) => ({ id: a.id, label: a.label })) : [];
-  const costs = await getUnitCosts(id);
   if (!result) notFound();
   const { site, units } = result;
   const priced = units.filter((u) => u.status !== "inactive");
@@ -67,7 +68,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
         </nav>
 
         {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
-        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
+        <SiteBanner siteId={access.siteId} name={site.name} brand={brand} />
 
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Prices</h1>

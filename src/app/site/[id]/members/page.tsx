@@ -38,15 +38,15 @@ export default async function MembersPage({ params, searchParams }: {
   const can = (p: SitePermission) => hasSitePermission(access.perms, p);
 
   const admin = createAdminClient();
-  const { data: site } = await admin.from("sites").select("id, name, slug").eq("id", id).maybeSingle();
+  const [{ data: site }, members, memberships, plans, groups, applications, brand] = await Promise.all([
+    admin.from("sites").select("id, name, slug").eq("id", id).maybeSingle(),
+    listSiteMembers(id), listMemberships(id), listPlans(id), listMemberGroups(id), listApplications(id),
+    getSiteBrand(id),
+  ]);
   if (!site) notFound();
   if (tab === "paket") redirect(`/site/${site.slug}/prices#paket`);
   // The signup forms moved to their own page, Registration form (12 Dec 2026).
   if (tab === "formulir") redirect(`/site/${site.slug}/formulir`);
-
-  const [members, memberships, plans, groups, applications] = await Promise.all([
-    listSiteMembers(id), listMemberships(id), listPlans(id), listMemberGroups(id), listApplications(id),
-  ]);
   const waiting = applications.filter((a) => a.status === "pending").length;
 
   const activeMembers = members.filter((m) => m.status === "active");
@@ -74,7 +74,7 @@ export default async function MembersPage({ params, searchParams }: {
         </nav>
 
         {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
-        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
+        <SiteBanner siteId={access.siteId} name={site.name} brand={brand} />
 
         <header className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>

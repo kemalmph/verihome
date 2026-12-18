@@ -40,7 +40,14 @@ export default async function SiteCalendarPage({
 
   const { week } = await searchParams;
 
-  const cal = await getSiteCalendar(id, week);
+  // The calendar, and what the booking form needs, side by side.
+  const [cal, memberRows, bundleRows, guests, brand] = await Promise.all([
+    getSiteCalendar(id, week),
+    canBook && hasSitePermission(access.perms, "site.members.view") ? listMemberships(id) : Promise.resolve(null),
+    canBook ? listBundles(id, { activeOnly: true }) : Promise.resolve(null),
+    canBook ? guestOptions(id) : Promise.resolve([]),
+    getSiteBrand(id),
+  ]);
   if (!cal) notFound();
 
   const { site, days, units, bookings, events } = cal;
@@ -48,16 +55,16 @@ export default async function SiteCalendarPage({
   // Active members, for booking a members-only unit (the form's member list).
   // Read only when this viewer can book; listMemberships checks
   // site.members.view itself.
-  const members = canBook && hasSitePermission(access.perms, "site.members.view")
-    ? (await listMemberships(id)).filter((m) => m.status === "active").map((m) => ({
+  const members = memberRows
+    ? memberRows.filter((m) => m.status === "active").map((m) => ({
         id: m.id, holder: m.holder, member_contact: m.member_contact, plan_name: m.plan_name,
         starts_on: m.starts_on, ends_on: m.ends_on, site_member_id: m.site_member_id,
       }))
     : [];
 
   // Bundles with units can be booked here too (20261201235000, 20261206090000).
-  const bookingBundles = canBook
-    ? (await listBundles(id, { activeOnly: true })).filter((b) => b.units.length > 0).map(toBookingBundle)
+  const bookingBundles = bundleRows
+    ? bundleRows.filter((b) => b.units.length > 0).map(toBookingBundle)
     : [];
 
   // One lookup instead of scanning every booking for every cell.
@@ -86,7 +93,7 @@ export default async function SiteCalendarPage({
         </nav>
 
         {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
-        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
+        <SiteBanner siteId={access.siteId} name={site.name} brand={brand} />
 
         <header className="mb-6 flex items-end justify-between gap-6 flex-wrap">
           <div>
@@ -117,7 +124,7 @@ export default async function SiteCalendarPage({
                 closingTime={site.closing_time}
                 bundles={bookingBundles}
                 canManualDiscount={hasSitePermission(access.perms, "site.billing")}
-                guests={canBook ? await guestOptions(site.id) : []}
+                guests={guests}
               />
             )}
             {canEvents && (

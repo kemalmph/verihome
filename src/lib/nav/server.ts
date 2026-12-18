@@ -57,6 +57,18 @@ export const getNavContext = cache(async (): Promise<NavContext> => {
   };
 });
 
+/**
+ * Start reading the nav context now, without waiting for it (Next's preload
+ * pattern). The /site and /admin layouts call this once their gate has let
+ * the visitor in, so the sidebar's reads run alongside the page's own instead
+ * of after them; the sidebar then gets the same promise from cache().
+ */
+export function preloadNavContext(): void {
+  getNavContext().catch(() => {
+    // The sidebar awaits the same promise and reports the failure there.
+  });
+}
+
 /** Where to send someone who has just signed in without asking for a particular page. */
 export async function defaultLanding(): Promise<string> {
   return landingPath(await getNavContext());
