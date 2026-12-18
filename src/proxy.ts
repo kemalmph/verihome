@@ -55,10 +55,12 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // Refresh session — do not remove this call
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Refresh session — do not remove this call. getClaims() refreshes an
+  // expired session like getUser() did, then verifies the access token
+  // against the project's public signing key here, without a round trip to
+  // Supabase Auth (src/lib/auth/session.ts has the trade-off).
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? claimsData.claims : null;
 
   const { pathname } = request.nextUrl;
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
