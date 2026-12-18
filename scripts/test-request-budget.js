@@ -60,8 +60,12 @@ const PAGES = ["/site", "/site/{slug}", "/site/{slug}/reception", "/site/{slug}/
 const PEOPLE = ["superadmin", "owner", "front_office"];
 
 /**
- * Upper bounds, per page view, for every person and page above — the numbers
- * after PR #117 plus a little room. Before it, the worst case per page was:
+ * Upper bounds, per page view, for every person and page above. PostgREST
+ * calls are counted exactly — the same fixtures give the same count every
+ * run — so one duplicated read (a cache() dropped) fails; a page that
+ * legitimately needs a new query raises its number here, on purpose. The
+ * chain gets one step of room for timing. Before PR #117, the worst case
+ * per page was:
  *
  *   page                     auth  rest  chain
  *   /site                       9    23     15
@@ -75,7 +79,7 @@ const PEOPLE = ["superadmin", "owner", "front_office"];
  */
 const BUDGET = {
   auth: 1,
-  rest: { "/site": 12, "/site/{slug}": 26, "/site/{slug}/reception": 38, "/site/{slug}/billing": 25, "/admin": 22 },
+  rest: { "/site": 10, "/site/{slug}": 22, "/site/{slug}/reception": 33, "/site/{slug}/billing": 21, "/admin": 19 },
   chain: { "/site": 6, "/site/{slug}": 4, "/site/{slug}/reception": 8, "/site/{slug}/billing": 4, "/admin": 7 },
 };
 
