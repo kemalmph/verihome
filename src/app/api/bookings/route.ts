@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaymentProvider, isBankTransfer } from "@/lib/payment";
 import { validateStayRules, calculatePrice, isRangeAvailable, getBufferDays } from "@/lib/availability";
 import { postCreditRedeemed } from "@/lib/ledger/events";
+import { getSessionUser } from "@/lib/auth/session";
 
 // POST /api/bookings — create a new short-stay booking
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json() as {
@@ -60,7 +59,7 @@ export async function POST(req: NextRequest) {
     reference:   propertyId,
     amount:      cashDue,
     description: `Cosystem stay · ${checkIn} to ${checkOut}`,
-    payerEmail:  user.email,
+    payerEmail:  user.email ?? undefined,
   });
 
   // Only a bank transfer carries a unique code. Under a redirecting provider
@@ -167,8 +166,7 @@ export async function POST(req: NextRequest) {
 
 // GET /api/bookings — list user's own bookings
 export async function GET(req: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NotFoundError } from "@/lib/auth/guards";
 import { isStaffRole, permissionsForRoles, type Permission, type StaffRole } from "@/lib/auth/permissions";
@@ -6,8 +6,10 @@ import {
   globalSitePermissions, hasSitePermission, isSiteRole, sitePermissionsFor,
   type SitePermission, type SiteRelation,
 } from "@/lib/auth/site-permissions";
-import { looksLikeUuid, resolveSiteId } from "@/lib/coworking/resolve";
+import { looksLikeUuid, resolveSiteId, siteExists } from "@/lib/coworking/resolve";
 import { notFound, redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/auth/session";
+import { ownerRowOf, siteStaffRowsOf, staffRowsOf, type SiteRef } from "@/lib/auth/identity";
 
 /**
  * Who may do what on which coworking site (Phase 3).
@@ -21,9 +23,10 @@ import { notFound, redirect } from "next/navigation";
  *   2. If the action also received a site id and it is not the record's
  *      site, the answer is not-found — the same answer as a record that does
  *      not exist, so a refusal never confirms that some other site has it.
- *   3. Everything is re-read on every call: a revoked site role, a revoked
+ *   3. Everything is re-read on every request: a revoked site role, a revoked
  *      owner portal, or a removed staff role stops working on the very next
- *      request, not at the next sign-in.
+ *      request, not at the next sign-in. Within one request the reads are
+ *      shared (React cache, src/lib/auth/identity.ts) — never across requests.
  *
  * SERVER ONLY (service key).
  */
@@ -49,79 +52,69 @@ export interface SiteAccess {
   perms: SitePermission[];
 }
 
-/** The signed-in person, staff or not. Null when nobody is signed in. */
-export async function getSiteActor(): Promise<SiteActor | null> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+/**
+ * The signed-in person, staff or not. Null when nobody is signed in.
+ * Shared within one request (React cache); re-read on the next.
+ */
+export const getSiteActor = cache(async (): Promise<SiteActor | null> => {
+  const user = await getSessionUser();
   if (!user) return null;
 
-  const admin = createAdminClient();
-  const [{ data: profile }, { data: rows }] = await Promise.all([
-    admin.from("users").select("id, email, name").eq("id", user.id).maybeSingle(),
-    admin.from("staff_roles").select("role").eq("user_id", user.id),
-  ]);
-  const staffRoles = (rows ?? []).map((r) => r.role).filter(isStaffRole);
+  const { profile, roles: rows } = await staffRowsOf(user.id);
+  const staffRoles = rows.filter(isStaffRole);
   const permissions = permissionsForRoles(staffRoles);
   return {
     userId: user.id,
-    email: (profile?.email as string) ?? user.email ?? null,
-    name: (profile?.name as string) ?? null,
+    email: profile?.email ?? user.email ?? null,
+    name: profile?.name ?? null,
     staffRoles,
     permissions,
     isSuperadmin: staffRoles.includes("superadmin"),
     global: globalSitePermissions(staffRoles, permissions),
   };
-}
+});
 
 /**
- * Every site this user owns or is staff of, with the relations held there.
+ * Every site this user owns or is staff of: the site (id, slug, name) and the
+ * relations held there, owner first. Two reads side by side, shared within
+ * one request.
  *
  * Ownership needs portal_access = 'active' on the owners row, exactly as the
  * owner portal does: 'invited' was never redeemed, 'revoked' was taken away.
  */
-export async function siteRelationsOf(userId: string): Promise<Map<string, SiteRelation[]>> {
-  const admin = createAdminClient();
-  const [{ data: owners }, { data: staff }] = await Promise.all([
-    admin.from("owners").select("id").eq("user_id", userId).eq("portal_access", "active"),
-    admin.from("site_staff").select("site_id, role").eq("user_id", userId),
-  ]);
+export const relatedSitesOf = cache(async (userId: string): Promise<Map<string, { site: SiteRef; relations: SiteRelation[] }>> => {
+  const [owner, staff] = await Promise.all([ownerRowOf(userId), siteStaffRowsOf(userId)]);
 
-  const out = new Map<string, SiteRelation[]>();
-  const add = (siteId: string, rel: SiteRelation) => {
-    const list = out.get(siteId) ?? [];
-    if (!list.includes(rel)) list.push(rel);
-    out.set(siteId, list);
+  const out = new Map<string, { site: SiteRef; relations: SiteRelation[] }>();
+  const add = (site: SiteRef, rel: SiteRelation) => {
+    const entry = out.get(site.id) ?? { site, relations: [] };
+    if (!entry.relations.includes(rel)) entry.relations.push(rel);
+    out.set(site.id, entry);
   };
 
-  const ownerIds = (owners ?? []).map((o) => o.id as string);
-  if (ownerIds.length) {
-    const { data: owned } = await admin.from("sites").select("id").in("owner_id", ownerIds);
-    for (const s of owned ?? []) add(s.id as string, "owner");
-  }
-  for (const r of staff ?? []) if (isSiteRole(r.role)) add(r.site_id as string, r.role);
+  if (owner && owner.portal_access === "active") for (const s of owner.sites) add(s, "owner");
+  for (const r of staff) if (r.site && isSiteRole(r.role)) add(r.site, r.role);
   return out;
+});
+
+/** Every site this user owns or is staff of, with the relations held there. */
+export async function siteRelationsOf(userId: string): Promise<Map<string, SiteRelation[]>> {
+  const related = await relatedSitesOf(userId);
+  return new Map([...related].map(([id, e]) => [id, [...e.relations]]));
 }
 
-/** This actor's access to one site, or null when the site does not exist or they have none. */
+/**
+ * This actor's access to one site, or null when the site does not exist or
+ * they have none. Whether the site exists and what this user holds anywhere
+ * are read side by side, and both are shared within the request — a page whose
+ * layout, page and data functions each check the same site reads them once.
+ */
 export async function siteAccessFor(actor: SiteActor, siteId: string): Promise<SiteAccess | null> {
   if (!looksLikeUuid(siteId)) return null;
-  const admin = createAdminClient();
+  const [related, exists] = await Promise.all([relatedSitesOf(actor.userId), siteExists(siteId)]);
+  if (!exists) return null;
 
-  const { data: site } = await admin.from("sites").select("id, owner_id").eq("id", siteId).maybeSingle();
-  if (!site) return null;
-
-  const relations: SiteRelation[] = [];
-  if (site.owner_id) {
-    const { data: owner } = await admin
-      .from("owners").select("id")
-      .eq("id", site.owner_id).eq("user_id", actor.userId).eq("portal_access", "active")
-      .maybeSingle();
-    if (owner) relations.push("owner");
-  }
-  const { data: staff } = await admin
-    .from("site_staff").select("role").eq("site_id", siteId).eq("user_id", actor.userId);
-  for (const r of staff ?? []) if (isSiteRole(r.role) && !relations.includes(r.role)) relations.push(r.role);
-
+  const relations = [...(related.get(siteId)?.relations ?? [])];
   const perms = [...new Set([...actor.global, ...sitePermissionsFor(relations)])];
   if (perms.length === 0) return null;
   return { actor, siteId, relations, perms };
@@ -136,9 +129,13 @@ export async function requireSiteAccess(
   siteId: string,
   need: SitePermission | readonly SitePermission[],
 ): Promise<SiteAccess> {
-  const actor = await getSiteActor();
+  const user = await getSessionUser();
+  if (!user) throw new NotFoundError();
+  const id = String(siteId ?? "");
+  // Everything the check needs, started together; each is shared per request.
+  const [actor] = await Promise.all([getSiteActor(), relatedSitesOf(user.id), siteExists(id)]);
   if (!actor) throw new NotFoundError();
-  const access = await siteAccessFor(actor, String(siteId ?? ""));
+  const access = await siteAccessFor(actor, id);
   if (!access || !hasSitePermission(access.perms, need)) throw new NotFoundError();
   return access;
 }
@@ -265,9 +262,11 @@ export async function requireSitePage(
   param: string,
   need: SitePermission | readonly SitePermission[],
 ): Promise<SiteAccess> {
-  const actor = await getSiteActor();
+  const user = await getSessionUser();
+  if (!user) redirect("/admin-login");
+  // Who they are, which site the URL names, and what they hold: side by side.
+  const [actor, siteId] = await Promise.all([getSiteActor(), resolveSiteId(param), relatedSitesOf(user.id)]);
   if (!actor) redirect("/admin-login");
-  const siteId = await resolveSiteId(param);
   const access = siteId ? await siteAccessFor(actor, siteId) : null;
   if (!access || !hasSitePermission(access.perms, need)) notFound();
   return access;

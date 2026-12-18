@@ -2,10 +2,11 @@
 
 import { createClient } from "./server";
 import { revalidatePath } from "next/cache";
+import { getSessionUser } from "@/lib/auth/session";
 
 export async function toggleSave(propertyId: string, currentlySaved: boolean) {
+  const user = await getSessionUser();
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) return { error: "unauthenticated" };
 
@@ -28,8 +29,8 @@ export async function toggleSave(propertyId: string, currentlySaved: boolean) {
 }
 
 export async function getSavedPropertyIds(): Promise<string[]> {
+  const user = await getSessionUser();
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
 
   const { data } = await supabase

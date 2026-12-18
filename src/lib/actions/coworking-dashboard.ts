@@ -153,17 +153,52 @@ export async function getSiteDashboard(siteId: string): Promise<SiteDashboard | 
   const admin = createAdminClient();
   const nowIso = new Date().toISOString();
 
-  const { data: site } = await admin
-    .from("sites")
-    .select("id, name, slug, site_type, status, address")
-    .eq("id", siteId)
-    .maybeSingle();
-  if (!site) return null;
+  // ── this week's bookings (Mon–Sun, Jakarta), read below ──────────────────────────
+  const todayYmd = jakartaDate(new Date());
+  const t0 = new Date(`${todayYmd}T00:00:00Z`);
+  const monday = new Date(t0.getTime() - ((t0.getUTCDay() + 6) % 7) * DAY);
+  const sunday = new Date(monday.getTime() + 6 * DAY);
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  const weekFrom = `${ymd(monday)}T00:00:00+07:00`;
+  const weekTo = `${ymd(new Date(sunday.getTime() + DAY))}T00:00:00+07:00`;
 
-  const { data: unitRows } = await admin
-    .from("lettable_units")
-    .select("id, name, unit_type, letting_mode, status, capacity, size_sqm, price, exclusive_use")
-    .eq("site_id", siteId);
+  // Everything that depends only on the site, read side by side. Reservations
+  // are filtered through their unit's site (an inner join), which is the same
+  // set as "the units of this site" without waiting for the unit list first.
+  const [
+    { data: site }, { data: unitRows }, { data: smRows }, { data: resRows }, { data: weekRows },
+  ] = await Promise.all([
+    admin
+      .from("sites")
+      .select("id, name, slug, site_type, status, address")
+      .eq("id", siteId)
+      .maybeSingle(),
+    admin
+      .from("lettable_units")
+      .select("id, name, unit_type, letting_mode, status, capacity, size_sqm, price, exclusive_use")
+      .eq("site_id", siteId),
+    admin.from("site_members").select("status").eq("site_id", siteId),
+    // Every holding reservation for this site's units, in one read. Filtering
+    // by time in SQL would need two queries (covering now / starting later);
+    // one read and a partition here keeps the two consistent with each other,
+    // which matters when a reservation ends between them.
+    admin
+      .from("unit_reservations")
+      .select("id, unit_id, tenant_name, user_id, contract_ref, starts_at, ends_at, status, payment_status, total_price, unit_price, lettable_units!inner(site_id)")
+      .eq("lettable_units.site_id", siteId)
+      .in("status", HOLDING as unknown as string[])
+      .order("starts_at"),
+    admin
+      .from("unit_reservations")
+      .select("id, reservation_code, unit_id, tenant_name, user_id, starts_at, ends_at, status, payment_status, lettable_units!inner(site_id)")
+      .eq("lettable_units.site_id", siteId)
+      .neq("status", "cancelled")
+      .lt("starts_at", new Date(weekTo).toISOString())
+      .gte("starts_at", new Date(weekFrom).toISOString())
+      .order("starts_at")
+      .limit(200),
+  ]);
+  if (!site) return null;
 
   /**
    * Natural order, not string order.
@@ -177,20 +212,6 @@ export async function getSiteDashboard(siteId: string): Promise<SiteDashboard | 
     a.localeCompare(b, "id", { numeric: true, sensitivity: "base" });
 
   const units = (unitRows ?? []).slice().sort((a, b) => naturally(a.name, b.name));
-  const unitIds = units.map((u) => u.id);
-
-  // Every holding reservation for this site's units, in one read. Filtering
-  // by time in SQL would need two queries (covering now / starting later);
-  // one read and a partition here keeps the two consistent with each other,
-  // which matters when a reservation ends between them.
-  const { data: resRows } = unitIds.length
-    ? await admin
-        .from("unit_reservations")
-        .select("id, unit_id, tenant_name, user_id, contract_ref, starts_at, ends_at, status, payment_status, total_price, unit_price")
-        .in("unit_id", unitIds)
-        .in("status", HOLDING as unknown as string[])
-        .order("starts_at")
-    : { data: [] };
 
   const reservations = resRows ?? [];
   const nameOf = (r: { tenant_name: string | null; user_id: string | null }) =>
@@ -230,7 +251,9 @@ export async function getSiteDashboard(siteId: string): Promise<SiteDashboard | 
 
   // ── instalments ───────────────────────────────────────────────────────────
   const resIds = reservations.map((r) => r.id);
-  const { data: instRows } = resIds.length
+  // Only read for someone who will see them (site.billing); the result is
+  // null for everyone else either way.
+  const { data: instRows } = seeBilling && resIds.length
     ? await admin
         .from("reservation_instalments")
         .select("id, reservation_id, seq, due_date, amount, status, paid_at")
@@ -259,31 +282,12 @@ export async function getSiteDashboard(siteId: string): Promise<SiteDashboard | 
   const due = instalments.filter((i) => i.status === "due");
 
   // ── members ───────────────────────────────────────────────────────────────
-  const { data: smRows } = await admin.from("site_members").select("status").eq("site_id", siteId);
   const members = {
     active: (smRows ?? []).filter((m) => m.status === "active").length,
     inactive: (smRows ?? []).filter((m) => m.status === "inactive").length,
   };
 
-  // ── this week's bookings (Mon–Sun, Jakarta) ────────────────────────────────
-  const todayYmd = jakartaDate(new Date());
-  const t0 = new Date(`${todayYmd}T00:00:00Z`);
-  const monday = new Date(t0.getTime() - ((t0.getUTCDay() + 6) % 7) * DAY);
-  const sunday = new Date(monday.getTime() + 6 * DAY);
-  const ymd = (d: Date) => d.toISOString().slice(0, 10);
-  const weekFrom = `${ymd(monday)}T00:00:00+07:00`;
-  const weekTo = `${ymd(new Date(sunday.getTime() + DAY))}T00:00:00+07:00`;
-  const { data: weekRows } = unitIds.length
-    ? await admin
-        .from("unit_reservations")
-        .select("id, reservation_code, unit_id, tenant_name, user_id, starts_at, ends_at, status, payment_status")
-        .in("unit_id", unitIds)
-        .neq("status", "cancelled")
-        .lt("starts_at", new Date(weekTo).toISOString())
-        .gte("starts_at", new Date(weekFrom).toISOString())
-        .order("starts_at")
-        .limit(200)
-    : { data: [] };
+  // ── this week's bookings (Mon–Sun, Jakarta): read above ───────────────────
   const week_bookings: DashboardWeekBooking[] = (weekRows ?? []).map((r) => ({
     id: r.id,
     code: r.reservation_code,

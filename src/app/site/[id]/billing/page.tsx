@@ -43,15 +43,14 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
   const access = await requireSitePage(param, "site.billing");
   const id = access.siteId;
 
-  const [d, memberships, bookings, sales] = await Promise.all([
+  const [d, memberships, bookings, sales, folios, channels, claims, brand] = await Promise.all([
     getSiteDashboard(id), listMemberships(id), listUnpaidBookings(id), listSiteSales(id, { status: "unpaid", limit: 200 }),
-  ]);
-  const folios = await listFolios(id);
-  const [channels, claims] = await Promise.all([
+    listFolios(id),
     getSitePaymentChannels(id),
     // Payment proof from members (20261230090000); read even while the
     // member side is off, so nothing sent before a switch-off is stranded.
     siteClaimQueue(id),
+    getSiteBrand(id),
   ]);
   const folioOwed = folios.reduce((n, f) => n + f.owed, 0);
   const salesOwed = sales.reduce((n, x) => n + x.total, 0);
@@ -79,7 +78,7 @@ export default async function BillingPage({ params }: { params: Promise<{ id: st
         </nav>
 
         {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
-        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
+        <SiteBanner siteId={access.siteId} name={site.name} brand={brand} />
 
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-ink">Billing</h1>

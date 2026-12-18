@@ -5,6 +5,7 @@ import { Footer } from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/server";
 import { BookingForm } from "./BookingForm";
 import { getAvailableCredit } from "@/lib/actions/book-consultation";
+import { getSessionUser } from "@/lib/auth/session";
 
 interface BookPageProps {
   searchParams: Promise<{ package?: string }>;
@@ -14,10 +15,10 @@ export default async function BookConsultationPage({ searchParams }: BookPagePro
   const { package: pkg } = await searchParams;
   const packageId = pkg === "premium" ? "premium" : "basic";
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
 
   if (!user) redirect("/?login=1");
+  const supabase = await createClient();
 
   // Fetch user's saved properties for the dropdown
   const { data: saved } = await supabase

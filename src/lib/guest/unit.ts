@@ -1,7 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NotFoundError } from "@/lib/auth/guards";
 import { contactWindowOpen } from "@/lib/owner/queries";
+import { getSessionUser } from "@/lib/auth/session";
 
 /**
  * Guest-scoped reads for the unit pages.
@@ -15,8 +15,7 @@ import { contactWindowOpen } from "@/lib/owner/queries";
 const n = (v: unknown) => Math.round(Number(v ?? 0));
 
 async function sessionUserId(): Promise<string> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) throw new NotFoundError("You need to be signed in.");
   return user.id;
 }

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -22,16 +23,33 @@ const UUID =
 
 export const looksLikeUuid = (v: string) => UUID.test(v);
 
-/** The site's id, given either its slug or its id. Null when neither matches. */
-export async function resolveSiteId(param: string): Promise<string | null> {
+/**
+ * Site ids this request has already seen in the database. Per request (a
+ * cache()d factory hands every caller in one request the same Set, and a new
+ * one to the next request), so it can only save a repeat read, never answer
+ * for a site deleted since.
+ */
+const sitesFound = cache(() => new Set<string>());
+
+/** The site's id, given either its slug or its id. Null when neither matches. Shared per request. */
+export const resolveSiteId = cache(async (param: string): Promise<string | null> => {
   const admin = createAdminClient();
   const { data } = await admin
     .from("sites")
     .select("id")
     .eq(looksLikeUuid(param) ? "id" : "slug", param)
     .maybeSingle();
-  return data?.id ?? null;
-}
+  const id = (data?.id as string | undefined) ?? null;
+  if (id) sitesFound().add(id);
+  return id;
+});
+
+/** Whether a site with this id exists. Shared per request. */
+export const siteExists = cache(async (siteId: string): Promise<boolean> => {
+  if (!looksLikeUuid(siteId)) return false;
+  if (sitesFound().has(siteId)) return true;
+  return (await resolveSiteId(siteId)) !== null;
+});
 
 /** The reservation's id, given either its reservation_code or its id. */
 export async function resolveReservationId(param: string): Promise<string | null> {

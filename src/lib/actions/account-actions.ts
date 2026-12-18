@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient as createAnonClient } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { claimUsername } from "@/lib/coworking/member-user";
 import {
@@ -10,6 +9,7 @@ import {
 } from "@/lib/coworking/member-fields";
 import { discardPhoto, discardPhotoIfUnused, storeAccountPhoto } from "@/lib/coworking/member-photos";
 import { verifyTelegramLogin } from "@/lib/telegram/login";
+import { getSessionUser } from "@/lib/auth/session";
 
 /**
  * The signed-in person's own account (/account/profil, 20261216090000 —
@@ -29,8 +29,7 @@ const txt = (fd: FormData, k: string, max = 500) => {
 };
 
 async function sessionUser() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   return user;
 }
 

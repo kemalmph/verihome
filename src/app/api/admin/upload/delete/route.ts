@@ -1,9 +1,9 @@
 import { requirePermission } from "@/lib/auth/guards";
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { deleteFromR2, keyFromUrl } from "@/lib/r2/upload";
 import type { PhotoCategory } from "@/types/property";
+import { getSessionUser } from "@/lib/auth/session";
 
 const CATEGORY_COLUMN: Record<PhotoCategory, string> = {
   exterior:    "photos_exterior",
@@ -14,8 +14,7 @@ const CATEGORY_COLUMN: Record<PhotoCategory, string> = {
 
 export async function DELETE(req: NextRequest) {
   // Auth check
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const admin = createAdminClient();

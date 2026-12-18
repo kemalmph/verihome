@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { photoResponse } from "@/lib/coworking/member-photos";
+import { getSessionUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +12,7 @@ const notFound = () => new Response("Not found.", { status: 404 });
  * from the request — it is always the session's own account.
  */
 export async function GET() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return notFound();
   const { data } = await createAdminClient().from("users").select("photo_key").eq("id", user.id).maybeSingle();
   if (!data?.photo_key) return notFound();

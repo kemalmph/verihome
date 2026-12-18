@@ -55,42 +55,44 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
   const canBook = can("site.reservations");
   const canSellMembership = can("site.members");
 
-  const cal = await getSiteCalendar(id);
-  if (!cal) notFound();
-  const { site, days, units, bookings, events } = cal;
-  const today = days.find((d) => d.is_today) ?? days[0];
-
-  const [members, plans, memberships, catalog, sales, pendingApps] = await Promise.all([
+  const canViewApps = can("site.members.view");
+  // Everything below depends only on the site and the permissions above, so
+  // it is read side by side, in one round, instead of one group after another.
+  const [
+    cal, members, plans, memberships, catalog, sales, pendingApps, bundles,
+    openForms, pendingList, channels, origin, { data: guestForm }, brand, guests,
+  ] = await Promise.all([
+    getSiteCalendar(id),
     can("site.members.view") ? listSiteMembers(id) : Promise.resolve([]),
     canSellMembership ? listPlans(id) : Promise.resolve([]),
     canBook && can("site.members.view") ? listMemberships(id) : Promise.resolve([]),
     canBook ? listItems(id) : Promise.resolve([]),
     canBook ? listSiteSales(id, { limit: 100 }) : Promise.resolve([]),
     can("site.members.view") ? countPendingApplications(id) : Promise.resolve(0),
+    canBook ? listBundles(id, { activeOnly: true }) : Promise.resolve([]),
+    // The membership desk (owner, 11 Dec 2026): a walk-in without an account
+    // registers at the desk or scans the site's signup form; finance can take
+    // the payment on the spot.
+    canSellMembership && canViewApps ? listMemberForms(id) : Promise.resolve([]),
+    canSellMembership && canViewApps ? listPendingApplications(id) : Promise.resolve([]),
+    canSellMembership && can("site.billing") ? getSitePaymentChannels(id) : Promise.resolve([]),
+    publicOrigin(),
+    // The guest QR form (20261227090000), opened from the Tamu counter.
+    createAdminClient().from("sites")
+      .select("guest_form_token, guest_form_open").eq("id", id).maybeSingle(),
+    getSiteBrand(id),
+    canBook ? guestOptions(id) : Promise.resolve([]),
   ]);
-  const bundles = canBook ? await listBundles(id, { activeOnly: true }) : [];
+  if (!cal) notFound();
+  const { site, days, units, bookings, events } = cal;
+  const today = days.find((d) => d.is_today) ?? days[0];
 
-  // The membership desk (owner, 11 Dec 2026): a walk-in without an account
-  // registers at the desk or scans the site's signup form; finance can take
-  // the payment on the spot.
-  const canViewApps = can("site.members.view");
-  const [openForms, pendingList, channels] = canSellMembership
-    ? await Promise.all([
-        canViewApps ? listMemberForms(id) : Promise.resolve([]),
-        canViewApps ? listPendingApplications(id) : Promise.resolve([]),
-        can("site.billing") ? getSitePaymentChannels(id) : Promise.resolve([]),
-      ])
-    : [[], [], []];
-  const origin = await publicOrigin();
   const signupQrs: SignupFormQr[] = await Promise.all(
     openForms.filter((f) => f.status === "open").map(async (f) => {
       const url = `${origin}/daftar/${f.public_token}`;
       return { id: f.id, title: f.title, url, svg: await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 0 }) };
     }),
   );
-  // The guest QR form (20261227090000), opened from the Tamu counter.
-  const { data: guestForm } = await createAdminClient().from("sites")
-    .select("guest_form_token, guest_form_open").eq("id", id).maybeSingle();
   const guestUrl = guestForm?.guest_form_token ? `${origin}/daftar-tamu/${guestForm.guest_form_token}` : null;
   const guestSvg = guestUrl ? await QRCode.toString(guestUrl, { type: "svg", errorCorrectionLevel: "M", margin: 0 }) : null;
   const bookingBundles = bundles.filter((b) => b.units.length > 0).map(toBookingBundle);
@@ -138,7 +140,7 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
         </nav>
 
         {/* The site's header photo with its logo centred; this page's own title below (owner, 6 Dec 2026). */}
-        <SiteBanner siteId={access.siteId} name={site.name} brand={await getSiteBrand(access.siteId)} />
+        <SiteBanner siteId={access.siteId} name={site.name} brand={brand} />
 
         <header className="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
@@ -254,7 +256,7 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
                 closingTime={site.closing_time}
                 bundles={bookingBundles}
                 canManualDiscount={can("site.billing")}
-                guests={canBook ? await guestOptions(id) : []}
+                guests={guests}
                 embedded
               />
             </Counter>

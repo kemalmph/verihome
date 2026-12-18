@@ -2,9 +2,9 @@
 
 import { Resend } from "resend";
 import { EMAIL_FROM } from "@/lib/email/from";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaymentProvider, isBankTransfer } from "@/lib/payment";
+import { getSessionUser } from "@/lib/auth/session";
 
 const PACKAGES = {
   basic: { label: "Basic Consultation", price: 99000, duration: "30 min" },
@@ -15,8 +15,7 @@ type PackageId = keyof typeof PACKAGES;
 
 /** Credit a user can actually spend right now. */
 export async function getAvailableCredit(): Promise<number> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return 0;
 
   const admin = createAdminClient();
@@ -44,8 +43,7 @@ export async function bookConsultation(formData: FormData) {
 
   const resend = new Resend(process.env.RESEND_API_KEY ?? "dummy");
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return { error: "unauthenticated" };
 
   const pkg = PACKAGES[packageId];

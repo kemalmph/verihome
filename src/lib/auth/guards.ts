@@ -1,10 +1,12 @@
-import { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import {
   hasAnyPermission, hasPermission, isStaffRole, permissionsForRoles,
   type Permission, type StaffRole,
 } from "@/lib/auth/permissions";
+import { getSessionUser } from "@/lib/auth/session";
+import { ownerRowOf, staffRowsOf } from "@/lib/auth/identity";
 
 // Authorization guards for server actions and server components.
 //
@@ -25,32 +27,28 @@ export interface Viewer {
 
 /**
  * Resolves the signed-in staff member, or null when they hold no staff role.
- * Roles are re-read from staff_roles on every call, so a revoked role stops
- * working on the very next request.
+ * Roles are re-read from staff_roles on every request, so a revoked role stops
+ * working on the very next request. Within one request the answer is shared
+ * (React cache, see src/lib/auth/identity.ts).
  */
-export async function getViewer(): Promise<Viewer | null> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  const user = await getSessionUser();
   if (!user) return null;
 
-  const admin = createAdminClient();
-  const [{ data: profile }, { data: rows }] = await Promise.all([
-    admin.from("users").select("id, email, name").eq("id", user.id).single(),
-    admin.from("staff_roles").select("role").eq("user_id", user.id),
-  ]);
+  const { profile, roles: rows } = await staffRowsOf(user.id);
   if (!profile) return null;
 
-  const roles = (rows ?? []).map((r) => r.role).filter(isStaffRole);
+  const roles = rows.filter(isStaffRole);
   if (roles.length === 0) return null;
 
   return {
-    id: profile.id as string,
-    email: (profile.email as string) ?? null,
-    name: (profile.name as string) ?? null,
+    id: profile.id,
+    email: profile.email ?? null,
+    name: profile.name ?? null,
     roles,
     permissions: permissionsForRoles(roles),
   };
-}
+});
 
 /** Throws unless the caller holds the permission. Call at the top of every action and route. */
 export async function requirePermission(perm: Permission): Promise<Viewer> {
@@ -168,16 +166,10 @@ export class NotFoundError extends Error {
  * the returned ownerId. Fetching by record id alone is never sufficient.
  */
 export async function requireOwner(): Promise<OwnerViewer> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) throw new NotFoundError("You need to be signed in.");
 
-  const admin = createAdminClient();
-  const { data: owner } = await admin
-    .from("owners")
-    .select("id, name, email, portal_access")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const owner = await ownerRowOf(user.id);
 
   // 'invited' is not access: the token has been issued but never redeemed.
   // 'revoked' and 'none' are refused outright.
@@ -187,9 +179,9 @@ export async function requireOwner(): Promise<OwnerViewer> {
 
   return {
     userId: user.id,
-    ownerId: owner.id as string,
-    ownerName: (owner.name as string) ?? "",
-    email: (owner.email as string) ?? null,
+    ownerId: owner.id,
+    ownerName: owner.name ?? "",
+    email: owner.email ?? null,
   };
 }
 

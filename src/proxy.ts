@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { LAST_SITE_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from "@/lib/sidebar/config";
 import { siteSlugFromPath } from "@/lib/nav/menu";
+import { countingFetch } from "@/lib/supabase/count-fetch";
 
 /**
  * /site holds the coworking operator pages. They are staff-only, like /admin,
@@ -36,6 +37,7 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      ...(countingFetch ? { global: { fetch: countingFetch } } : {}),
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -53,10 +55,12 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // Refresh session — do not remove this call
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Refresh session — do not remove this call. getClaims() refreshes an
+  // expired session like getUser() did, then verifies the access token
+  // against the project's public signing key here, without a round trip to
+  // Supabase Auth (src/lib/auth/session.ts has the trade-off).
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? claimsData.claims : null;
 
   const { pathname } = request.nextUrl;
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));

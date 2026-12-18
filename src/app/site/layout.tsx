@@ -1,4 +1,5 @@
 import { requireSiteAreaOrRedirect } from "@/lib/auth/gate";
+import { preloadNavContext } from "@/lib/nav/server";
 
 /**
  * /site is for staff and, since Phase 3, for site owners and site staff —
@@ -11,5 +12,6 @@ import { requireSiteAreaOrRedirect } from "@/lib/auth/gate";
  */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   await requireSiteAreaOrRedirect();
+  preloadNavContext();
   return <>{children}</>;
 }

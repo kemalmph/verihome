@@ -3,8 +3,8 @@
 import { createHash, randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/guards";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getSessionUser } from "@/lib/auth/session";
 
 const INVITE_DAYS = 7;
 
@@ -155,8 +155,7 @@ const REDEEM_MESSAGES: Record<string, string> = {
  * never had.
  */
 export async function acceptOwnerInvite(token: string) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return { error: "unauthenticated" };
 
   const admin = createAdminClient();
