@@ -56,7 +56,7 @@ function ClaimItem({ siteId, slug, r }: { siteId: string; slug: string; r: Queue
     <li className="px-5 py-4 flex flex-wrap gap-4 items-start justify-between" data-claim-row={r.id}>
       <div className="min-w-0 space-y-0.5">
         <div className="font-semibold text-ink">
-          <a href={`/site/${slug}/members/${r.memberId}`} className="hover:underline">{r.member}</a>
+          <a href={r.memberId ? `/site/${slug}/members/${r.memberId}` : `/site/booking/${r.reservationCode ?? ""}`} className="hover:underline">{r.member}</a>
           <span className="ml-2 tabular-nums">{rupiah(r.amount)}</span>
         </div>
         <div className="text-sm text-ink-2">{r.target} · lewat {r.channel} · dibayar {tanggal(r.paidOn)}</div>

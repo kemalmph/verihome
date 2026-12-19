@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readSiteHouseRules } from "@/lib/coworking/house-rules-read";
 import { planListingProblems, unitListingProblems } from "./listing-gate";
+import { bookableOnline } from "./booking-rules";
 
 /**
  * Everything the public page /p/[slug] shows (Tahap 1, owner 19 Dec 2026).
@@ -23,7 +24,7 @@ export async function getStorefront(slug: string) {
 
   const [{ data: units }, { data: plans }, { data: siteAmen }, { data: forms }, rules] = await Promise.all([
     admin.from("lettable_units")
-      .select("id, name, unit_type, letting_mode, capacity, size_sqm, price, status, notes, public_description")
+      .select("id, name, unit_type, letting_mode, capacity, size_sqm, price, status, notes, public_description, requires_membership")
       .eq("site_id", siteId).eq("listed_publicly", true).order("unit_type").order("name"),
     admin.from("membership_plans")
       .select("id, name, price, period, status, notes, day_passes_per_month, meeting_room_hours_per_month, hot_desk_included, mail_handling, address_use")
@@ -58,6 +59,8 @@ export async function getStorefront(slug: string) {
       size_sqm: u.size_sqm === null ? null : Number(u.size_sqm), price: Number(u.price),
       description: (u.public_description as string).trim(),
       photos: photosOf.get(u.id as string) ?? [],
+      /** Booked straight from the page (Tahap 3): hourly or daily, open to anyone. */
+      bookable: bookableOnline({ letting_mode: u.letting_mode as string, requires_membership: u.requires_membership as boolean | null }),
     }));
 
   const shownPlans = (plans ?? [])

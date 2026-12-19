@@ -3,6 +3,8 @@ import { AccountSidebar } from "@/components/layout/AccountSidebar";
 import { getCurrentUser } from "@/lib/supabase/get-current-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BookingStatus, PaymentStatus } from "@/types/booking";
+import { myMarketplaceBookings } from "@/lib/marketplace/my-bookings";
+import { MarketplaceBookings } from "./MarketplaceBookings";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,9 @@ export default async function AccountBookingsPage() {
     `)
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
+  // Rooms and desks booked on a site's public page (Tahap 3).
+  const spaces = await myMarketplaceBookings(user.id);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 
   return (
     <div className="flex min-h-screen bg-canvas">
@@ -54,6 +59,8 @@ export default async function AccountBookingsPage() {
           <h2 className="text-3xl font-bold text-ink mb-1">My Bookings</h2>
           <p className="text-ink-2">Short-stay bookings you&apos;ve made through Cosystem.</p>
         </header>
+
+        {spaces.length > 0 && <MarketplaceBookings rows={spaces} today={today} />}
 
         {!bookings || bookings.length === 0 ? (
           <div className="text-center py-20">

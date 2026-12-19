@@ -27,6 +27,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { GuestQrDesk } from "./GuestQrDesk";
 import { NewInquiriesNotice } from "@/components/site/NewInquiriesNotice";
 import { countNewInquiries } from "@/lib/actions/inquiry-actions";
+import { AwaitingApprovals } from "@/components/site/AwaitingApprovals";
+import { listAwaitingApprovals } from "@/lib/actions/marketplace-booking-actions";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -62,7 +64,7 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
   // it is read side by side, in one round, instead of one group after another.
   const [
     cal, members, plans, memberships, catalog, sales, pendingApps, bundles,
-    openForms, pendingList, channels, origin, { data: guestForm }, brand, guests, newInquiries,
+    openForms, pendingList, channels, origin, { data: guestForm }, brand, guests, newInquiries, awaiting,
   ] = await Promise.all([
     getSiteCalendar(id),
     can("site.members.view") ? listSiteMembers(id) : Promise.resolve([]),
@@ -86,6 +88,8 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
     canBook ? guestOptions(id) : Promise.resolve([]),
     // Inquiries from the public page (site_inquiries, Tahap 2).
     countNewInquiries(id),
+    // Marketplace bookings waiting for the desk (Tahap 3).
+    canBook ? listAwaitingApprovals(id) : Promise.resolve([]),
   ]);
   if (!cal) notFound();
   const { site, days, units, bookings, events } = cal;
@@ -162,6 +166,7 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
         </header>
 
         <PendingApplicationsNotice siteSlug={site.slug} count={pendingApps} />
+        <AwaitingApprovals rows={awaiting} />
         <NewInquiriesNotice siteSlug={site.slug} count={newInquiries} />
 
         {/* ── today at the desk ───────────────────────────────────────── */}

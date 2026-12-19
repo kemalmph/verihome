@@ -28,10 +28,15 @@ export const SALE_PAYMENT_LABEL: Record<SalePayment, string> = {
   folio: "Di folio", unpaid: "Belum bayar", refunded: "Dikembalikan",
 };
 
+/** Where a sale was made (Tahap 3): the desk, the member panel, or the site's public page. For reports only. */
+export type SaleSource = "desk" | "member" | "marketplace";
+export const SALE_SOURCE_LABEL: Record<SaleSource, string> = { desk: "Meja", member: "Panel member", marketplace: "Marketplace" };
+
 export interface SaleLine { name: string; qty: number; unit: string; price: number; included: boolean }
 
 export interface SaleRow {
   kind: SaleKind;
+  source: SaleSource;
   id: string;
   code: string;
   /** Jakarta date the sale counts on (YYYY-MM-DD). */

@@ -1,5 +1,6 @@
 "use server";
 
+import { sweepMarketplaceHolds } from "@/lib/marketplace/booking-notify";
 import { markInquiryConverted } from "@/lib/marketplace/inquiries";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -419,6 +420,9 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
     }
     const who = guest ? guestTenant(guest) : { tenant_name: null, tenant_contact: null };
 
+    // A marketplace hold past its deadline still counts in the overlap check
+    // until it is lapsed (Tahap 3).
+    await sweepMarketplaceHolds(admin);
     const { data, error } = await admin.rpc("create_unit_reservation_if_available", {
       p_unit_id: unit.id,
       p_user_id: null,

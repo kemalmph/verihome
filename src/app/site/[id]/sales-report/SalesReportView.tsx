@@ -3,11 +3,12 @@ import { paymentMethodLabel } from "@/lib/coworking/payment-methods";
 import { paymentChannelText } from "@/lib/coworking/payment-channels";
 import type { ChannelTotal } from "@/lib/actions/site-finance-actions";
 import {
-  RANGE_OPTIONS, SALE_KINDS, SALE_PAYMENT_LABEL, saleKindLabel, summarize,
+  RANGE_OPTIONS, SALE_KINDS, SALE_PAYMENT_LABEL, SALE_SOURCE_LABEL, saleKindLabel, summarize,
   type DateRange, type SaleKind, type SalePayment, type SaleRow,
 } from "@/lib/reports/site-sales-calc";
 import { PrintButton } from "@/components/print/PrintButton";
 import { PRINT_CSS } from "@/components/print/print.css";
+import { MarketplaceBadge } from "@/components/site/MarketplaceBadge";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const tgl = (d: string) =>
@@ -363,7 +364,7 @@ function Detail({ rows, all, withCost, kindFilter, payFilter, href }: {
           <table className="w-full text-sm min-w-max print:min-w-0 print:text-[10px]">
             <thead className="text-left">
               <tr className="border-b border-line">
-                <Th>Tanggal</Th><Th>Kode</Th><Th>Kategori</Th><Th>Pelanggan</Th><Th>Keterangan</Th>
+                <Th>Tanggal</Th><Th>Kode</Th><Th>Kategori</Th><Th>Sumber</Th><Th>Pelanggan</Th><Th>Keterangan</Th>
                 <Th className="text-right">Bruto</Th><Th className="text-right">Diskon</Th><Th className="text-right">Neto</Th>
                 {withCost && <Th className="text-right">HPP</Th>}
                 <Th>Status</Th>
@@ -375,7 +376,7 @@ function Detail({ rows, all, withCost, kindFilter, payFilter, href }: {
               ))}
               {/* In the body, not a <tfoot>: a printed tfoot repeats on every page. */}
               <tr className="border-t-2 border-line-strong bg-cream-2 font-semibold">
-                <td className="px-3 py-3 text-ink" colSpan={5}>Total ({rows.length} transaksi)</td>
+                <td className="px-3 py-3 text-ink" colSpan={6}>Total ({rows.length} transaksi)</td>
                 <Num>{rupiah(sum.gross)}</Num><Num>{rupiah(sum.discount)}</Num><Num strong>{rupiah(sum.net)}</Num>
                 {withCost && <Num>{rupiah(sum.cost)}</Num>}
                 <td />
@@ -398,6 +399,9 @@ function DetailRow({ r, withCost }: { r: SaleRow; withCost: boolean }) {
           {r.href ? <Link href={r.href} className="text-brand-ink hover:underline">{r.code}</Link> : <span className="text-ink">{r.code}</span>}
         </td>
         <td className="px-3 py-2.5 whitespace-nowrap text-ink-2">{saleKindLabel(r.kind)}</td>
+        <td className="px-3 py-2.5 whitespace-nowrap text-ink-2" data-sale-source={r.source}>
+          {r.source === "marketplace" ? <MarketplaceBadge small /> : SALE_SOURCE_LABEL[r.source]}
+        </td>
         <td className="px-3 py-2.5 text-ink">{r.customer}</td>
         <td className="px-3 py-2.5 text-ink-2 max-w-[28rem] whitespace-normal">{r.kind === "walk_in" ? `${r.lines.length} item` : r.description}</td>
         <Num>{rupiah(r.gross)}</Num>
@@ -408,7 +412,7 @@ function DetailRow({ r, withCost }: { r: SaleRow; withCost: boolean }) {
       </tr>
       {r.lines.map((l, i) => (
         <tr key={i} className="text-xs text-ink-3">
-          <td colSpan={4} />
+          <td colSpan={5} />
           <td className="px-3 pb-1.5">
             ↳ {l.name} × {l.qty.toLocaleString("id-ID")} {l.unit !== "pcs" ? l.unit : ""}
             {l.included ? " · termasuk paket" : ` @ ${rupiah(l.price)}`}

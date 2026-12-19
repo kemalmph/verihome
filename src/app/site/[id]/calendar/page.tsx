@@ -1,6 +1,7 @@
 import { requireSitePage } from "@/lib/auth/site-access";
 import { hasSitePermission } from "@/lib/auth/site-permissions";
 import Link from "next/link";
+import { MarketplaceBadge } from "@/components/site/MarketplaceBadge";
 import { notFound } from "next/navigation";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { getSiteCalendar, type CalBooking } from "@/lib/actions/coworking-calendar";
@@ -246,6 +247,12 @@ export default async function SiteCalendarPage({
                         >
                           {b.who}
                         </Link>
+                        {b.marketplace && (
+                          <div className="mt-0.5 flex items-center gap-1.5">
+                            <MarketplaceBadge small />
+                            {b.awaiting && <span className="text-[11px] font-semibold text-brand-ink">menunggu persetujuan</span>}
+                          </div>
+                        )}
                         <div className="text-xs text-ink-3">
                           {units.find((u) => u.id === b.unit_id)?.name}
                           {" · "}
@@ -337,6 +344,7 @@ function Chip({ b }: { b: CalBooking }) {
       className={`text-[11px] leading-tight px-1.5 py-1 mb-1 rounded border truncate ${tone}`}
       title={`${b.who}${b.time_label ? ` · ${b.time_label}` : ""}`}
     >
+      {b.marketplace && <span aria-label="Marketplace" title="Marketplace" className="material-symbols-outlined text-[11px] align-[-2px] mr-0.5" data-marketplace-chip>storefront</span>}
       {b.time_label && <span className="font-medium">{b.time_label} </span>}
       {b.event_title ?? b.who}
     </div>

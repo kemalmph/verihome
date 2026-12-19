@@ -30,7 +30,7 @@ export async function getSiteSalesRows(
   const [{ data: res }, { data: sales }, { data: periods }] = await Promise.all([
     unitName.size
       ? admin.from("unit_reservations")
-          .select("id, reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, status, payment_status, total_price, discount_amount, cost_total, reservation_items(name, qty, sell_price, cost_price, included)")
+          .select("id, reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, status, payment_status, source, total_price, discount_amount, cost_total, reservation_items(name, qty, sell_price, cost_price, included)")
           .in("unit_id", [...unitName.keys()]).not("status", "in", "(cancelled,expired)")
           .is("event_id", null)
           .gte("starts_at", fromTs).lt("starts_at", toTs)
@@ -80,6 +80,7 @@ export async function getSiteSalesRows(
     const fstatus = folio.get(r.id as string);
     rows.push({
       kind: contract ? "contract" : "booking",
+      source: ((r.source as string | null) ?? "desk") as SaleRow["source"],
       id: r.id as string,
       code: r.reservation_code as string,
       date: start,
@@ -102,6 +103,7 @@ export async function getSiteSalesRows(
     const payment: SalePayment = s.status === "paid" || fstatus === "paid" ? "paid" : "folio";
     rows.push({
       kind: "walk_in",
+      source: "desk",
       id: s.id as string,
       code: s.sale_code as string,
       date: jakartaDate(s.created_at as string),
@@ -133,6 +135,7 @@ export async function getSiteSalesRows(
     const payment: SalePayment = p.paid_at || fstatus === "paid" ? "paid" : fstatus ? "folio" : amount === 0 ? "paid" : "unpaid";
     rows.push({
       kind: "membership",
+      source: "desk",
       id: p.id as string,
       code: Number(p.period_no) > 1 ? `${ms.membership_code} #${p.period_no}` : ms.membership_code,
       date: p.starts_on as string,
