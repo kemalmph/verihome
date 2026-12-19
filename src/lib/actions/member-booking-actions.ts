@@ -8,7 +8,7 @@ import { explainFolioError } from "@/lib/actions/folio-actions";
 import { explainDiscountError, resolveDiscounts } from "@/lib/coworking/discounts";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
 import {
-  bookingWindow, canCancel, passKind, passUnitsFor, payableHere, pickMembership, priceBooking,
+  bookingWindow, canCancel, passKind, passUnitsFor, pickMembership, priceBooking,
   type MembershipOption,
 } from "@/lib/member/booking-rules";
 
@@ -80,7 +80,7 @@ async function prepare(siteId: string, fd: FormData) {
     admin.from("lettable_units")
       .select("id, site_id, name, unit_type, letting_mode, status, price, requires_membership")
       .eq("id", unitId).eq("site_id", access.siteId).maybeSingle(),
-    admin.from("sites").select("id, slug, owner_id, opening_time, closing_time").eq("id", access.siteId).maybeSingle(),
+    admin.from("sites").select("id, slug, opening_time, closing_time").eq("id", access.siteId).maybeSingle(),
   ]);
   // Another site's unit is as unknown as a missing one.
   if (!unit || !site) return { error: "Pilih ruang yang ingin dibooking." } as const;
@@ -136,9 +136,6 @@ async function prepare(siteId: string, fd: FormData) {
     canManual: false,
   });
   if ("error" in disc) return { error: disc.error } as const;
-
-  const refusal = payableHere(disc.net, !!site.owner_id);
-  if (refusal) return { error: refusal } as const;
 
   return { access, admin, unit, site, win, kind, membership, price, disc } as const;
 }

@@ -23,7 +23,7 @@ export function BookingItems({
   canEdit?: boolean;
   /** site.catalog — create a catalog item. */
   canCatalog?: boolean;
-  /** site.revenue — cost prices (HPP). Hidden from every site role until §20.7. */
+  /** site.revenue — cost prices (HPP). Shown to the site owner and global finance. */
   showCost?: boolean;
 }) {
   const router = useRouter();

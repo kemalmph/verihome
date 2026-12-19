@@ -68,7 +68,7 @@ export default async function SiteDashboardPage({ params }: { params: Promise<{ 
   if (!d || !detail) notFound();
 
   // instalments: null without site.billing. committed_monthly: null without
-  // site.revenue (global finance only, §20.7). Tiles are drawn only for what
+  // site.revenue (the site owner, global finance). Tiles are drawn only for what
   // the viewer was given.
   const { site, units, totals, instalments, ending_soon, members, week_bookings, week } = d;
 

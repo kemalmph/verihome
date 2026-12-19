@@ -166,12 +166,6 @@ export async function createSiteSale(siteId: string, fd: FormData) {
         folioGroup = m.group_id as string;
       }
     }
-    if (folio) {
-      // Charging posts revenue at once: refused at a site run for someone
-      // else, like every other payment there (§20.7).
-      const { data: site } = await admin.from("sites").select("owner_id").eq("id", siteId).maybeSingle();
-      if (site?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
-    }
 
     const lines: { item_id?: string; bundle_id?: string; name: string; unit: string; qty: number; sell_price: number; cost_price: number }[] = [
       ...[...wanted].map(([id, qty]) => {
@@ -264,18 +258,14 @@ export async function listSiteSales(
 
 /**
  * Mark a sale paid (the whole total). site.billing, like every other payment.
- * A site run for a third party is refused until the revenue share is decided
- * (§20.7), as bookings are.
+ * At a site run for a third party the entries go to that site's own book
+ * (20270103090000).
  */
 export async function settleSiteSale(saleId: string, channelId: string) {
   return siteGuard(async () => {
     const access = await requireRecordAccess("sale", saleId, "site.billing");
     if (!looksLikeUuid(String(channelId ?? ""))) return { error: "Pilih kanal pembayaran." };
     const admin = createAdminClient();
-    const { data: site } = await admin.from("sites").select("owner_id").eq("id", access.siteId).maybeSingle();
-    if (site?.owner_id) {
-      return { error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
-    }
     const { error } = await admin.rpc("settle_site_sale_payment_via", { p_channel_id: channelId, p_sale_id: saleId, p_actor: access.actor.userId });
     if (error) {
       const m = error.message;

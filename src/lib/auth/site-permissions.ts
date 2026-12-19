@@ -36,7 +36,7 @@ export const SITE_PERMISSIONS = [
   "site.settings",          // site details (never owner_id) and site amenities
   "site.billing",           // payment status, instalments, billing summary
   "site.staff",             // site staff and invites
-  "site.revenue",           // committed rent, item sales, COGS, margin — global finance only (§20.7)
+  "site.revenue",           // committed rent, item sales, COGS, margin, the site's own book — owner and global finance (K9, 19 Dec 2026)
   "site.member_rules",      // which units and site amenities are members-only — superstaff and above (1 Dec 2026)
 ] as const;
 export type SitePermission = (typeof SITE_PERMISSIONS)[number];
@@ -44,8 +44,9 @@ export type SitePermission = (typeof SITE_PERMISSIONS)[number];
 /**
  * What each relation grants inside its site.
  *
- * No site relation holds site.revenue: revenue, ledger and financial reports
- * for a site wait on the revenue-share decision (§20.7). Global finance only.
+ * site.revenue — the site's revenue, margin and its own book (/site/[id]/buku)
+ * — is the site owner's (K9, 19 Dec 2026: "hanya atas site-nya"). Superstaff
+ * and the other roles do not get it; globally it stays with finance.
  *
  * site.member_rules — deciding which units and amenities are members-only —
  * is "superstaff and above" (owner's rule, 1 Dec 2026): owner and superstaff
@@ -53,7 +54,7 @@ export type SitePermission = (typeof SITE_PERMISSIONS)[number];
  * units, does not get it.
  */
 export const SITE_ROLE_PERMISSIONS: Record<SiteRelation, readonly SitePermission[]> = {
-  owner: SITE_PERMISSIONS.filter((p) => p !== "site.revenue"),
+  owner: SITE_PERMISSIONS,
   // Everything the owner has. The one thing a superstaff cannot do — appoint
   // or remove another superstaff — is a rule inside the staff actions, not a
   // missing permission: they do manage the other three roles.

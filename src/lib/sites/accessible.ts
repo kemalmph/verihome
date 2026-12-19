@@ -30,7 +30,7 @@ export const accessibleSites = cache(async (actor: SiteActor | null): Promise<Na
   const [related, all] = await Promise.all([
     relatedSitesOf(actor.userId),
     global
-      ? createAdminClient().from("sites").select("id, slug, name").order("name", { ascending: true })
+      ? createAdminClient().from("sites").select("id, slug, name, owner_id").order("name", { ascending: true })
       : Promise.resolve(null),
   ]);
 
@@ -41,10 +41,20 @@ export const accessibleSites = cache(async (actor: SiteActor | null): Promise<Na
     ? ((all.data ?? []) as SiteRef[])
     : [...related.values()].map((e) => e.site).sort((a, b) => byName.compare(a.name, b.name));
 
+  // Which of them are run for someone else (the Book page is theirs only).
+  const thirdParty = new Set<string>();
+  if (all) {
+    for (const s of (all.data ?? []) as { id: string; owner_id: string | null }[]) if (s.owner_id) thirdParty.add(s.id);
+  } else if (rows.length > 0) {
+    const { data } = await createAdminClient().from("sites").select("id").in("id", rows.map((s) => s.id)).not("owner_id", "is", null);
+    for (const s of data ?? []) thirdParty.add(s.id as string);
+  }
+
   return rows.map((s) => ({
     id: s.id,
     slug: s.slug,
     name: s.name,
+    thirdParty: thirdParty.has(s.id),
     perms: [...new Set([...actor.global, ...sitePermissionsFor(related.get(s.id)?.relations ?? [])])],
   }));
 });

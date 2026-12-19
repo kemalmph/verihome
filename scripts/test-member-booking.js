@@ -82,9 +82,6 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   const p = r.priceBooking(150000, 2.5, 2);
   check(p.gross === 375000 && p.chargeable === 75000, `price: 2.5 h × 150.000 = 375.000, 2 h covered → 75.000 (${p.chargeable})`);
   check(r.priceBooking(75000, 1, 1).chargeable === 0, "a covered day → 0");
-  check(r.payableHere(0, true) === null, "site run for someone else: Rp0 is fine");
-  check(/front office/.test(r.payableHere(1, true)), "site run for someone else: anything to pay goes to the front desk");
-  check(r.payableHere(50000, false) === null, "a site Cosystem runs: paid bookings are fine (folio)");
 
   console.log("1c. cancel");
   const now = new Date("2026-12-13T03:00:00Z");

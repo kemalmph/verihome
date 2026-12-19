@@ -28,10 +28,9 @@ function steps(open: string | null, close: string | null): string[] {
  * and the time. Changing anything drops the price shown, so what is booked is
  * always what was last priced.
  */
-export function MemberBookingForm({ siteId, units, ownerSite, today, lastDay, open, close }: {
+export function MemberBookingForm({ siteId, units, today, lastDay, open, close }: {
   siteId: string;
   units: BookableUnit[];
-  ownerSite: boolean;
   today: string;
   lastDay: string;
   open: string | null;
@@ -72,7 +71,6 @@ export function MemberBookingForm({ siteId, units, ownerSite, today, lastDay, op
   return (
     <form ref={formRef} onSubmit={(e) => { e.preventDefault(); run(quote ? "book" : "quote"); }} onChange={reset}
       className="space-y-4" data-member-book-form>
-      {ownerSite && <p className="text-sm text-ink-3 rounded-2xl bg-canvas px-4 py-3" data-member-book-owner-note>{t("member.book.ownerSite")}</p>}
 
       <label className="block">
         <span className={flow.label}>{t("member.book.unit")}</span>

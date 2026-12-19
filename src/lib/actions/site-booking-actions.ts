@@ -106,8 +106,6 @@ async function resolveFolio(
     if (!sm?.group_id) return { error: "Member ini tidak tergabung dalam team." };
     folioGroup = sm.group_id as string;
   }
-  const { data: own } = await admin.from("sites").select("owner_id").eq("id", siteId).maybeSingle();
-  if (own?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
   return { folioMember, folioGroup };
 }
 
@@ -572,11 +570,9 @@ export async function cancelSiteReservation(reservationId: string) {
  * it ends (completeDueUnitReservations), a contract per contract month
  * (recogniseReservationPeriods) — never ahead of the money.
  *
- * Refused, by design:
- *   - a booking held for an event — it has no price of its own (total 0).
- *   - a site with an owner_id — every rupiah would be recognised as Cosystem's
- *     own coworking revenue, which is wrong for a site run for someone else
- *     until the revenue share is decided (§20.7).
+ * Refused, by design: a booking held for an event — it has no price of its
+ * own (total 0). At a site run for someone else (owner_id) the entries go to
+ * that site's own book, not Cosystem's (ledger_entry_set_book, 20270103090000).
  */
 async function takePayment(
   reservationId: string,
@@ -588,25 +584,20 @@ async function takePayment(
 
   const { data: r } = await admin
     .from("unit_reservations")
-    .select("id, status, event_id, total_price, lettable_units!inner(sites!inner(slug, owner_id))")
+    .select("id, status, event_id, total_price, lettable_units!inner(sites!inner(slug))")
     .eq("id", reservationId)
     .maybeSingle();
   if (!r) return { error: "Not found." };
 
   const units = r.lettable_units as unknown as
-    { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }
-    | { sites: { slug: string; owner_id: string | null } | { slug: string; owner_id: string | null }[] }[];
+    { sites: { slug: string } | { slug: string }[] }
+    | { sites: { slug: string } | { slug: string }[] }[];
   const u = Array.isArray(units) ? units[0] : units;
   const site = Array.isArray(u?.sites) ? u.sites[0] : u?.sites;
 
   if (r.event_id) return { error: "Booking ini milik sebuah event dan tidak punya tagihan sendiri." };
   if (r.status === "cancelled" || r.status === "expired") return { error: "Booking ini sudah tidak aktif." };
   if (Number(r.total_price) <= 0) return { error: "Total booking ini Rp0, tidak ada yang perlu dibayar." };
-  if (site?.owner_id) {
-    return {
-      error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan.",
-    };
-  }
 
   const { error } = await admin.rpc("record_reservation_payment_via", {
     p_channel_id: opts.channelId,

@@ -72,8 +72,8 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   // refund (cancelSiteReservation enforces the same).
   const cancellable = short && can("site.reservations") && !r.event_id && active && r.payment_status === "unpaid";
   // Taking money: any reservation with a price and a balance, short or
-  // contract, still running or (a short one) already used. The server also
-  // refuses a site with an owner_id until the revenue share is decided.
+  // contract, still running or (a short one) already used. On a site run for
+  // someone else the entries go to that site's own book.
   const canTakeMoney = !folioCharge && can("site.billing") && !r.event_id && r.total_price > 0 &&
     (active || (short && r.status === "completed"));
   const payable = canTakeMoney && r.outstanding > 0;
@@ -224,8 +224,8 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             }
           />
           </>)}
-          {/* Item sales, COGS and margin: site.revenue only (global finance)
-              until the revenue-share decision (§20.7). Null otherwise. */}
+          {/* Item sales, COGS and margin: site.revenue only (the site owner
+              and global finance). Null otherwise. */}
           {r.item_sales !== null && <Stat label="Barang terjual" value={rupiah(r.item_sales)} />}
           {r.cogs !== null && <Stat
             label="HPP"

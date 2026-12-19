@@ -244,11 +244,6 @@ export async function createGroupMemberships(siteId: string, groupId: string, fd
     // Pay later on the company folio (owner, 5 Dec 2026): checked before
     // anything is written.
     const toFolio = txt(fd, "folio") === "group";
-    if (toFolio) {
-      const blocked = await folioBlocked(siteId);
-      if (blocked) return { error: blocked };
-    }
-
     const { data: created, error } = await admin.from("memberships").insert(rows).select("id");
     if (error) return { error: error.message };
 
@@ -268,14 +263,6 @@ export async function createGroupMemberships(siteId: string, groupId: string, fd
     revalidatePath(`/site/${siteId}/members`);
     return { success: true as const, created: rows.length, on_folio: toFolio };
   });
-}
-
-/** Folio charging is refused on a third-party site until revenue share is decided (§20.7). */
-async function folioBlocked(siteId: string) {
-  const { data: own } = await createAdminClient().from("sites").select("owner_id").eq("id", siteId).maybeSingle();
-  return own?.owner_id
-    ? "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan."
-    : null;
 }
 
 async function explainGroupFolioError(e: { message: string; details?: string | null }) {
@@ -312,8 +299,6 @@ export async function chargeGroupMembershipsToFolio(siteId: string, groupId: str
       .eq("site_id", siteId).eq("group_id", g.id).in("id", list);
     if ((own?.length ?? 0) !== list.length) return { error: "Not found." };
     if (g.status !== "active") return { error: "Team ini diarsipkan. Folionya tidak menerima tagihan baru." };
-    const blocked = await folioBlocked(siteId);
-    if (blocked) return { error: blocked };
     const { data: n, error } = await admin.rpc("charge_group_memberships_to_folio", {
       p_group_id: g.id, p_membership_ids: list, p_actor: access.actor.userId,
     });

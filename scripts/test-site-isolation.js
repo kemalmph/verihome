@@ -79,7 +79,8 @@ const ALL = [
 ];
 const NO_REVENUE = ALL.filter((p) => p !== "site.revenue");
 const SPEC = {
-  owner: NO_REVENUE,
+  // K9 (owner, 19 Dec 2026): the site owner sees their own book and margins.
+  owner: ALL,
   superstaff: NO_REVENUE,
   front_office: ["site.view", "site.reservations.view", "site.reservations", "site.members.view", "site.members", "site.events"],
   back_office: ["site.view", "site.reservations.view", "site.members.view", "site.units", "site.catalog", "site.documents", "site.settings"],
@@ -530,14 +531,14 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
   const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
-    `/site/${B.slug}/reception`, `/site/${B.slug}/permintaan`, `/site/${B.slug}/facilities`, `/site/${B.slug}/billing`, `/site/${B.slug}/sales-report`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`, `/site/${B.slug}/payment-channels`,
+    `/site/${B.slug}/reception`, `/site/${B.slug}/permintaan`, `/site/${B.slug}/facilities`, `/site/${B.slug}/billing`, `/site/${B.slug}/sales-report`, `/site/${B.slug}/buku`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`, `/site/${B.slug}/payment-channels`,
     `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
     `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
     // House rules sheet and contract annex (owner, 6 Dec 2026).
     `/site/${B.slug}/peraturan`, `/site/${B.slug}/peraturan?reservasi=${B.res}`, `/site/${A.slug}/peraturan?reservasi=${B.res}`,
     `/api/site/${B.slug}/member-photo?member=${B.sm}`, `/api/site/${A.slug}/member-photo?member=${B.sm}`,
-    `/api/site/${B.slug}/photo?photo=${B.photo}`, `/api/site/${A.slug}/photo?photo=${B.photo}`, `/api/site/${B.slug}/photo?brand=logo`, `/api/site/${B.slug}/photo?brand=hero`];
+    `/api/site/${B.slug}/photo?photo=${B.photo}`, `/api/site/${A.slug}/photo?photo=${B.photo}`, `/api/site/${B.slug}/photo?brand=logo`, `/api/site/${B.slug}/photo?brand=hero`, `/api/site/${B.slug}/buku`];
   for (const p of CROSS_PAGES) {
     for (const who of A_SIDE) {
       const r = await page(p, who);
@@ -568,6 +569,13 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // ── 3. matrix on A ──────────────────────────────────────────────────────
   const freshResItem = async () => (await one("insert into reservation_items(reservation_id, name, qty) values ($1,'Tmp',1) returning id", [A.res])).id;
   const freshDoc = async () => (await one("insert into coworking_documents(reservation_id, kind, file_key, file_name, content_type, size_bytes) values ($1,'other',$2,'t.pdf','application/pdf',1) returning id", [A.res, `iso/A/tmp-${crypto.randomUUID()}`])).id;
+  // An unpaid short booking on A at a fresh hour, for actions that record money.
+  const freshShortRes = async () => {
+    const t = Date.UTC(2033, 0, 1) + Math.floor(Math.random() * 1e6) * 3600000;
+    return (await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
+      values ($1,$2,'Tmp', $3, $4, 'hourly', 150000, 150000, true, 'confirmed', 'unpaid') returning id`,
+      [`CW-PAY-${crypto.randomUUID().slice(0, 8)}`.toUpperCase(), A.room, new Date(t).toISOString(), new Date(t + 3600000).toISOString()])).id;
+  };
   const freshInvite = async () => (await one("insert into site_staff_invites(site_id, role, email, token_hash, expires_at) values ($1,'finance',$2,$3, now()+interval '1 day') returning id", [A.id, `tmp-${crypto.randomUUID()}@test.invalid`, crypto.randomUUID()])).id;
   const freshFo2 = async () => { await q("insert into site_staff(site_id, user_id, role) values ($1,$2,'front_office') on conflict do nothing", [A.id, users.fo2.id]); return users.fo2.id; };
 
@@ -630,9 +638,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createEvent", [A.id, F()], ["site.events"]],
     ["bookRoomForEvent", [A.id, A.event, A.retired, T1, T2, 0], ["site.events"]],
     ["setEventStatus", [A.id, A.event, "bogus"], ["site.events"]],
-    // Site A has an owner_id, so an allowed caller gets the revenue-share
-    // refusal after the guard — and nothing is posted.
-    ["markReservationPaid", [A.shortRes], ["site.billing"]],
+    // Site A is run for someone else: since Tahap 0 its money goes to its own
+    // book. A fresh unpaid booking each time, so every allowed caller really
+    // records one (checked below: all of it in A's book).
+    ["markReservationPaid", async () => [await freshShortRes(), A.channel], ["site.billing"]],
     // A's short booking is unpaid: an allowed caller gets "belum lunas" after
     // the guard, and nothing is posted.
     ["cancelPaidReservation", [A.shortRes, F({ refund_amount: "0" })], ["site.billing"]],
@@ -651,8 +660,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["markInquiryContacted", [A.inq], ["site.reservations", "site.members"]],
     ["markInquiryLost", [A.inq, ""], ["site.reservations", "site.members"]],
     ["linkInquiryMembership", [A.inq2, A.mem], ["site.reservations", "site.members"]],
-    // Site A has an owner: allowed callers get the revenue-share refusal.
-    ["recordReservationPayment", [A.shortRes, F({ amount: "1000" })], ["site.billing"]],
+    // Likewise a fresh booking each time; the payment lands in A's book.
+    ["recordReservationPayment", async () => [await freshShortRes(), F({ amount: "1000", payment_channel_id: A.channel })], ["site.billing"]],
     // Missing name: reaches validation after the guard and writes nothing.
     ["createSiteReservation", [A.id, F({ unit_id: A.room, date: "2031-03-01", start_time: "10:00", end_time: "11:00" })], ["site.reservations"]],
     ["cancelSiteReservation", async () => [(await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status)
@@ -669,8 +678,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["listFolios", [A.id], ["site.billing", "site.members"]],
     ["recordFolioPayment", [A.id, F({ holder_kind: "member", holder_id: A.sm, amount: "1000" })], ["site.billing"]],
     ["setCreditLimit", [A.id, F({ holder_kind: "member", holder_id: A.sm, credit_limit: "" })], ["site.billing"]],
-    // No reason: refused after the guard (or the revenue-share sentence, site
-    // A has an owner); nothing written.
+    // No reason: refused after the guard; nothing written.
     ["adjustFolioCharge", [A.id, F({ charge_id: A.charge, kind: "correction", amount: "1000", reason: "" })], ["site.billing"]],
     // Signup forms: no title → validation after the guard; nothing written.
     ["listMemberForms", [A.id], ["site.members.view"]],
@@ -696,7 +704,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["createBundle", [A.id, F({ price: "1" })], ["site.catalog"]],
     ["setBundleStatus", [A.goodsBundle, "bogus"], ["site.catalog"]],
     ["createSiteSale", [A.id, F({ lines: "[]" })], ["site.reservations"]],
-    // Site A has an owner: allowed callers get the revenue-share refusal.
+    // The first allowed caller settles it (into A's book); later ones are told
+    // it is already paid — after the guard.
     ["settleSiteSale", [A.sale], ["site.billing"]],
     // A fresh unpaid sale each time, so each allowed caller really voids one.
     ["voidSiteSale", async () => [(await one("insert into site_sales(site_id, sale_code) values ($1,$2) returning id", [A.id, `PJ-TMP-${crypto.randomUUID().slice(0, 8)}`])).id, F()], ["site.reservations", "site.billing"]],
@@ -705,6 +714,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["revokeSiteStaffRoleForm", async () => [null, F({ site_id: A.id, user_id: await freshFo2(), role: "front_office" })], ["site.staff"]],
   ];
   console.log(`Matrix: ${MATRIX.length} actions × ${PEOPLE.length} people`);
+  const bBookBefore = (await q("select count(*)::int as n from ledger_entries where book_site_id = $1", [B.id]))[0].n;
   for (const [name, argsOrFn, need] of MATRIX) {
     for (const who of PEOPLE) {
       const args = typeof argsOrFn === "function" ? await argsOrFn() : argsOrFn;
@@ -714,15 +724,21 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       check(allowed ? !refused(r) : refused(r), `matrix ${name}: ${who} ${allowed ? "allowed" : "refused"} (HTTP ${r.status})`);
     }
   }
-  // Neither short booking may have reached the ledger: B's was cross-site,
-  // A's sits on a site with an owner (revenue share undecided, §20.7).
+  // B's records never reached the ledger (every call on them was cross-site);
+  // what was recorded on A sits in A's own book, none of it in Cosystem's.
   const resLedger = await q("select count(*)::int as n from ledger_entries where reservation_id = any($1::uuid[])", [[A.shortRes, B.shortRes, A.res, B.res]]);
-  check(resLedger[0].n === 0, `payment and refund actions posted nothing for A or B (${resLedger[0].n} entries)`);
+  check(resLedger[0].n === 0, `nothing posted for A's and B's fixed bookings (${resLedger[0].n} entries)`);
+  const aBook = await q(`select count(*) filter (where l.book_site_id = $1)::int as mine, count(*) filter (where l.book_site_id is distinct from $1)::int as other
+    from ledger_entries l join unit_reservations r on r.id = l.reservation_id join lettable_units u on u.id = r.unit_id where u.site_id = $1`, [A.id]);
+  check(aBook[0].mine > 0 && aBook[0].other === 0, `payments recorded on A sit in A's book only (${aBook[0].mine} in A's, ${aBook[0].other} elsewhere)`);
+  const bBook = await q("select count(*)::int as n from ledger_entries where book_site_id = $1", [B.id]);
+  check(bBook[0].n === bBookBefore, `site B's book is untouched (${bBookBefore} → ${bBook[0].n} entries)`);
   const ROUTES = [
     ["GET", `/api/admin/coworking/documents?id=${A.docContract}`, null, ["site.documents"], "GET contract A"],
     ["GET", `/api/admin/coworking/documents?id=${A.docInvoice}`, null, ["site.documents", "site.documents.view"], "GET invoice A"],
     ["POST", "/api/admin/coworking/documents", { reservation_id: A.res }, ["site.documents"], "POST reservation A (no file)"],
     ["POST", "/api/admin/coworking/documents", { unit_id: A.unit, site_id: A.id }, ["site.documents"], "POST unit A (no file)"],
+    ["GET", `/api/site/${A.slug}/buku`, null, ["site.revenue"], "GET book CSV A"],
   ];
   for (const [method, p, body, need, label] of ROUTES) {
     for (const who of PEOPLE) {
@@ -740,6 +756,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     [`/site/${A.slug}/calendar`, ["site.reservations.view"]],
     [`/site/${A.slug}/billing`, ["site.billing"]],
     [`/site/${A.slug}/sales-report`, ["site.billing"]],
+    [`/site/${A.slug}/buku`, ["site.revenue"]],
     [`/site/${A.slug}/staff`, ["site.staff"]],
     [`/site/${A.slug}/prices`, ["site.units", "site.catalog"]],
     [`/site/${A.slug}/photos`, ["site.settings"]],
@@ -972,7 +989,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["", ["site.view"]], ["/reception", ["site.reservations", "site.members"]], ["/permintaan", ["site.reservations", "site.members"]],
     ["/members", ["site.members.view"]], ["/tamu", ["site.members.view", "site.reservations"]], ["/formulir", ["site.members.view", "site.reservations"]],
     ["/facilities", ["site.view"]], ["/calendar", ["site.reservations.view"]], ["/billing", ["site.billing"]],
-    ["/kontrak", ["site.reservations.view"]], ["/sales-report", ["site.billing"]],
+    ["/kontrak", ["site.reservations.view"]], ["/sales-report", ["site.billing"]], ["/buku", ["site.revenue"]],
     ["/staff", ["site.staff"]], ["/prices", ["site.units", "site.catalog"]],
     ["/photos", ["site.settings"]], ["/payment-channels", ["site.settings"]],
   ];

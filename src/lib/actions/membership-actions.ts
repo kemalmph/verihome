@@ -286,10 +286,6 @@ export async function createMembership(siteId: string, fd: FormData) {
   const folio = txt(fd, "folio");
   if (folio && folio !== "member" && folio !== "group") return { error: "Folio tidak dikenal." };
   if (folio === "group" && !sm.group_id) return { error: "Member ini tidak tergabung dalam team." };
-  if (folio) {
-    const { data: own } = await admin.from("sites").select("owner_id").eq("id", siteId).maybeSingle();
-    if (own?.owner_id) return { error: "Site ini milik pihak lain. Tagihan folio belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
-  }
 
   const { data: created, error } = await admin.from("memberships").insert({
     ...row, discount_amount: disc.discount, discount_note: disc.note, voucher_id: disc.voucherId,

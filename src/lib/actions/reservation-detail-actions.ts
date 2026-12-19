@@ -97,8 +97,7 @@ export interface ReservationDetail {
   documents: ResDocument[];
   /**
    * What the consumables cost, what they brought in, and the margin. Null
-   * unless the viewer holds site.revenue (global finance only): revenue for a
-   * site waits on the revenue-share decision (§20.7).
+   * unless the viewer holds site.revenue (the site owner, global finance).
    */
   cogs: number | null;
   /** The unit's own cost for this booking (HPP, 20261205090000); part of cogs. */
@@ -178,9 +177,11 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
   const fee_kept = legs.length ? sumOf("revenue_coworking") : null;
 
   const [{ data: paidRows }, { data: payRows }, { data: instRows }, { data: periodRows }, { data: channelRows }] = await Promise.all([
-    admin.from("ledger_entries").select("amount")
+    // Net of credits: a book correction (20270103090000) reverses a payment
+    // with a cash credit and posts it again, so debits alone would count it twice.
+    admin.from("ledger_entries").select("amount, direction")
       .eq("reservation_id", reservationId).eq("event_type", "reservation_payment_received")
-      .eq("account", "cash").eq("direction", "debit"),
+      .eq("account", "cash"),
     admin.from("reservation_payments").select("id, amount, paid_on, notes, instalment_id, payment_method, site_payment_channels(label)")
       .eq("reservation_id", reservationId).order("paid_on").order("created_at"),
     admin.from("reservation_instalments").select("id, seq, due_date, amount, status, paid_at")
@@ -189,7 +190,7 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     admin.from("site_payment_channels").select("id, label, method")
       .eq("site_id", site.id).eq("is_active", true).eq("kind", "manual").order("sort_order").order("created_at"),
   ]);
-  const paid_total = (paidRows ?? []).reduce((n, x) => n + Number(x.amount), 0);
+  const paid_total = (paidRows ?? []).reduce((n, x) => n + (x.direction === "debit" ? 1 : -1) * Number(x.amount), 0);
   const instalments = (instRows ?? []).map((i) => ({
     id: i.id as string, seq: Number(i.seq), due_date: i.due_date as string, amount: Number(i.amount),
     status: i.status as string, paid_at: (i.paid_at as string | null) ?? null,
