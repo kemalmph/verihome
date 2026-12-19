@@ -90,8 +90,10 @@ Tahap 1 rencana "Rencana sambungan marketplace dan panel site Cosystem"
 
 - **Migration** `20270101090000_marketplace_storefront.sql`:
   `lettable_units.listed_publicly`, `public_description` (≤1000),
-  `membership_plans.listed_publicly`. Diuji lokal; **belum** diterapkan ke
-  production (lewat `apply_migration` setelah PR disetujui).
+  `membership_plans.listed_publicly`. Diuji lokal; **sudah diterapkan ke
+  production** 19 Des 2026 lewat `apply_migration` (nama `marketplace_storefront`),
+  sebelum PR di-merge, atas izin owner — kolom tambahan dengan default
+  mati, jadi aman untuk kode lama. Belum ada unit/paket yang tayang.
 - **Gerbang tayang** `src/lib/marketplace/listing-gate.ts`: harga ada dan
   `notes` tidak memuat "ESTIMASI", deskripsi publik, foto untuk unit, status
   aktif/tersedia. Dicek di aksi (`setUnitListing`, `setPlanListed`,
