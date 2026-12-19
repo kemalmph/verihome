@@ -415,6 +415,9 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["cancelPaidReservation(shortB)", "cancelPaidReservation", [B.shortRes, F({ refund_amount: "0" })]],
     ["setUnitMembersOnly(roomB)", "setUnitMembersOnly", [B.room, true]],
     ["setSiteAmenityMembersOnly(B)", "setSiteAmenityMembersOnly", [B.id, amen[0], true]],
+    // Tahap 1 storefront: listing a unit or a plan of another site.
+    ["setUnitListing(roomB)", "setUnitListing", [B.room, { listed: false, description: "HACK" }]],
+    ["setPlanListed(planB)", "setPlanListed", [B.plan, false]],
     ["recordReservationPayment(shortB)", "recordReservationPayment", [B.shortRes, F({ amount: "1000" })]],
     ["recordReservationPayment(contractB)", "recordReservationPayment", [B.res, F({ amount: "1000" })]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
@@ -622,6 +625,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // Superstaff and above only: not back_office, which edits units.
     ["setUnitMembersOnly", [A.room, false], ["site.member_rules"]],
     ["setSiteAmenityMembersOnly", [A.id, amen[0], false], ["site.member_rules"]],
+    // Tahap 1 storefront: what a building shows the public is site.settings.
+    // Unlisting always passes the gate, so allowed callers succeed.
+    ["setUnitListing", [A.room, { listed: false, description: "" }], ["site.settings"]],
+    ["setPlanListed", [A.plan, false], ["site.settings"]],
     // Site A has an owner: allowed callers get the revenue-share refusal.
     ["recordReservationPayment", [A.shortRes, F({ amount: "1000" })], ["site.billing"]],
     // Missing name: reaches validation after the guard and writes nothing.

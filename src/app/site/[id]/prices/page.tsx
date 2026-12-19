@@ -10,6 +10,7 @@ import { listPlans, type PlanRow } from "@/lib/actions/membership-actions";
 import { listItems } from "@/lib/actions/reservation-detail-actions";
 import { unitTypeLabel, pricePeriodLabel, membershipPer } from "@/lib/coworking/taxonomy";
 import { NewPlanForm, PlanCard } from "../members/MemberForms";
+import { PlanListingToggle } from "./PlanListingToggle";
 import { NewItemForm } from "./CatalogForm";
 import { listBundles, type BundleRow } from "@/lib/actions/bundle-actions";
 import { NewBundleForm, BundleStatusButton, CostBreakdown } from "./BundleForms";
@@ -127,6 +128,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
             siteId={site.id}
             plans={plans}
             canEdit={can("site.catalog")}
+            canListing={can("site.settings")}
             globalCatalog={access.actor.global.includes("site.catalog")}
           />
         </section>
@@ -332,8 +334,8 @@ function Th({ children, className = "" }: { children?: React.ReactNode; classNam
   return <th className={`px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-3 ${className}`}>{children}</th>;
 }
 
-function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
-  siteId: string; plans: PlanRow[]; canEdit: boolean; globalCatalog: boolean;
+function PlansTab({ siteId, plans, canEdit, canListing, globalCatalog }: {
+  siteId: string; plans: PlanRow[]; canEdit: boolean; canListing: boolean; globalCatalog: boolean;
 }) {
   const ordered = [...plans].sort((a, b) =>
     (a.status === b.status ? 0 : a.status === "active" ? -1 : 1) || a.price - b.price);
@@ -394,6 +396,10 @@ function PlansTab({ siteId, plans, canEdit, globalCatalog }: {
                       ))}
                     </div>
                     {p.notes && <p className="mt-2 text-sm text-ink-3">{p.notes}</p>}
+                    {/* Tahap 1: a plan of this site only; site.settings, like the site's own listing. */}
+                    {canListing && p.site_id !== null
+                      ? <PlanListingToggle planId={p.id} name={p.name} listed={p.listed_publicly} />
+                      : p.listed_publicly && <p className="mt-2 text-xs font-semibold text-brand-ink">Tayang di marketplace</p>}
                 </PlanCard>
               </li>
             );

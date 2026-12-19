@@ -36,6 +36,8 @@ export interface PlanRow {
   notes: string | null;
   /** HPP per period (20261205090000); 0 unless the viewer keeps the catalog. */
   cost_price: number;
+  /** Shown on the site's public page /p/[slug] (Tahap 1, 20270101090000). */
+  listed_publicly: boolean;
 }
 
 export interface MembershipRow {
