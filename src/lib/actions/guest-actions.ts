@@ -37,7 +37,7 @@ export interface SiteGuest {
   /** Answers to the guest form's extra questions (20261228090000). */
   form_answers: { id: string; label: string; value: string }[];
   /** desk: staff or a booking; form: the guest filled the QR form. */
-  source: "desk" | "form";
+  source: "desk" | "form" | "marketplace";
   created_at: string;
   /** Bookings not cancelled or expired. */
   visits: number;

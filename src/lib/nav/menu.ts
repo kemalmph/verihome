@@ -182,6 +182,7 @@ export const SITE_PAGES: readonly {
 }[] = [
   { path: "",              icon: "space_dashboard", label: "Dashboard",          requires: ["site.view"], group: "site" },
   { path: "/reception",    icon: "point_of_sale",   label: "Reception",          requires: ["site.reservations", "site.members"], group: "front" },
+  { path: "/permintaan",   icon: "forum",           label: "Inquiries",          requires: ["site.reservations", "site.members"], group: "front" },
   { path: "/members",      icon: "card_membership", label: "Member",             requires: ["site.members.view"], group: "front" },
   { path: "/tamu",         icon: "person_pin",      label: "Guests",             requires: ["site.members.view", "site.reservations"], group: "front" },
   { path: "/formulir",     icon: "app_registration", label: "Registration form", requires: ["site.members.view", "site.reservations"], group: "front" },

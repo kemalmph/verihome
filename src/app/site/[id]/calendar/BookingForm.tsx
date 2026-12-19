@@ -80,7 +80,19 @@ const daysInclusive = (a: string, b: string) =>
 export function NewBookingForm({
   siteId, siteSlug, units, members, defaultDay, openingTime, closingTime, bundles: allBundles = [], canManualDiscount = false,
   guests = [], embedded = false,
+  initialGuestId = "", initialUnitId = "", initialDate, inquiryId, defaultOpen = false,
 }: {
+  /**
+   * Prefill from a marketplace inquiry (/site/[id]/permintaan): the guest,
+   * unit and day it asked about. inquiryId goes along as a hidden field so
+   * the inquiry is marked converted once the booking is saved.
+   */
+  initialGuestId?: string;
+  initialUnitId?: string;
+  initialDate?: string;
+  inquiryId?: string;
+  /** Start with the form open, not the button. */
+  defaultOpen?: boolean;
   /**
    * Inside a Reception counter (owner, 12 Dec 2026): the same pill button
    * as the counter's other buttons, and the form opens in the counter's own
@@ -104,18 +116,20 @@ export function NewBookingForm({
   closingTime: string | null;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [unitId, setUnitId] = useState(units[0]?.id ?? "");
-  const [date, setDate] = useState(defaultDay);
+  const [unitId, setUnitId] = useState(
+    units.some((u) => u.id === initialUnitId) ? initialUnitId : (units[0]?.id ?? ""),
+  );
+  const [date, setDate] = useState(initialDate || defaultDay);
   const [from, setFrom] = useState("10:00");
   const [to, setTo] = useState("12:00");
-  const [lastDay, setLastDay] = useState(defaultDay);
+  const [lastDay, setLastDay] = useState(initialDate || defaultDay);
   const [seats, setSeats] = useState(1);
   const [memberId, setMemberId] = useState("");
-  const [guestId, setGuestId] = useState("");
+  const [guestId, setGuestId] = useState(initialGuestId);
   // The guest list as loaded with the page; "Muat ulang" fetches it again,
   // for a guest who has just filled the QR form at the desk.
   const [guestList, setGuestList] = useState(guests);
@@ -228,6 +242,7 @@ export function NewBookingForm({
 
   return (
     <form onSubmit={onSubmit} className={box} data-booking-form>
+      {inquiryId && <input type="hidden" name="inquiry_id" value={inquiryId} />}
       {!embedded && <h2 className="text-lg font-semibold text-ink mb-1">Booking baru</h2>}
       <p className="text-sm text-ink-3 mb-5">
         Ruang rapat dan studio per jam, hot desk per hari. Booking tersimpan

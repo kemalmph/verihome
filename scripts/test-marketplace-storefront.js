@@ -5,7 +5,7 @@
  *   1. /p/[slug] shows only units and plans that are ticked AND pass the gate
  *      (a price not marked ESTIMASI, a description, a photo for a unit); a
  *      lease unit and a yearly plan read "mulai dari" with a quote button
- *      that is off; 404 for a site that is not listed or not active;
+ *      that opens the request form (Tahap 2); 404 for a site that is not listed or not active;
  *   2. the photo route opens a listed unit's photo and nothing else: an
  *      unlisted unit, a floor plan, another site's photo, an unknown id;
  *   3. the gate in the actions, through the dashboard as a superadmin: a unit
@@ -120,7 +120,10 @@ const putPhoto = (siteId) => {
   check(!has("HARGA ESTIMASI") && !has("ESTIMASI"), "internal notes never reach the page");
   check(/mulai dari[\s\S]{0,200}3\.500\.000/.test(page1.text), "a lease unit reads 'mulai dari' its price");
   check(/mulai dari[\s\S]{0,200}4\.800\.000/.test(page1.text), "a yearly plan reads 'mulai dari' its price");
-  check(/data-request-quote[^>]*disabled|disabled[^>]*data-request-quote/.test(page1.text), "the quote button is there and off until Tahap 2");
+  check(/<a [^>]*data-request-quote[^>]*>/g.test(page1.text)
+    && (page1.text.match(/<a [^>]*data-request-quote[^>]*>/g) ?? []).some((tag) => tag.includes(`href="/p/${L.slug}?unit=${lease}#permintaan"`)),
+    "the lease unit's quote button opens the request form with the unit picked (Tahap 2)");
+  check(page1.text.includes("data-inquiry-form"), "the request form is on the page");
   check(/150\.000[\s\S]{0,120}jam/.test(page1.text), "an hourly unit shows its price per hour");
   check((await get(`/p/${U.slug}`)).status === 404, "a site that is not listed answers 404");
   check((await get(`/p/${C.slug}`)).status === 404, "a listed site that is not active answers 404");
