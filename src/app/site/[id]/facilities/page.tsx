@@ -113,7 +113,7 @@ export default async function FacilitiesPage({ params }: Props) {
           siteId={site.id} units={units} group={amenities.group} occupancy={occupancy}
           amenities={amenities.all} unitAmenities={amenities.byUnit}
           photos={photos.photos.filter((p) => p.kind === "unit")}
-          canEdit={can("site.units")} canMemberRules={can("site.member_rules")}
+          canEdit={can("site.units")} canMemberRules={can("site.member_rules")} canListing={can("site.settings")}
           costs={can("site.units") ? await getUnitCosts(site.id) : {}}
         />
 

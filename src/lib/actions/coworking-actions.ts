@@ -57,6 +57,10 @@ export interface UnitRow {
   members_only: boolean;
   /** members_only, or a type that is always for members (private_room, hot_desk). Generated. */
   requires_membership: boolean;
+  /** Shown on the site's public page /p/[slug] (Tahap 1, 20270101090000). */
+  listed_publicly: boolean;
+  /** What the public page says about the unit; notes stay internal. */
+  public_description: string | null;
 }
 
 /** name → url-safe slug, with a base-36 suffix so two "Lantai 2" never collide. */
@@ -144,7 +148,7 @@ export async function getSite(siteId: string) {
 
   const { data: units } = await admin
     .from("lettable_units")
-    .select("id, site_id, name, unit_type, letting_mode, capacity, floor, size_sqm, price, status, notes, members_only, requires_membership")
+    .select("id, site_id, name, unit_type, letting_mode, capacity, floor, size_sqm, price, status, notes, members_only, requires_membership, listed_publicly, public_description")
     .eq("site_id", siteId)
     .order("unit_type")
     .order("name");
