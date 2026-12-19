@@ -9,6 +9,7 @@ import { paymentStatusLabel } from "@/lib/coworking/taxonomy";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { NewContractForm } from "./ContractForms";
+import { inquiryPrefill } from "@/lib/actions/inquiry-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -42,17 +43,18 @@ export default async function ContractsPage({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ f?: string; baru?: string; member?: string }>;
+  searchParams: Promise<{ f?: string; baru?: string; member?: string; permintaan?: string }>;
 }) {
   const { id: param } = await params;
   const sp = await searchParams;
   const access = await requireSitePage(param, "site.reservations.view");
   const canCreate = hasSitePermission(access.perms, "site.reservations");
-  const [{ data: site }, brand, contracts, options] = await Promise.all([
+  const [{ data: site }, brand, contracts, options, fromInquiry] = await Promise.all([
     createAdminClient().from("sites").select("id, name, slug").eq("id", access.siteId).maybeSingle(),
     getSiteBrand(access.siteId),
     listSiteContracts(access.siteId),
     canCreate ? contractFormOptions(access.siteId) : Promise.resolve(null),
+    canCreate ? inquiryPrefill(access.siteId, sp.permintaan) : Promise.resolve(null),
   ]);
   if (!site) notFound();
 
@@ -100,7 +102,9 @@ export default async function ContractsPage({
         {canCreate && options && (
           <div className="mb-8" id="baru">
             <NewContractForm siteId={site.id} siteSlug={site.slug} options={options}
-              defaultOpen={sp.baru === "1"} defaultMember={sp.member ?? ""} />
+              defaultOpen={sp.baru === "1" || !!fromInquiry} defaultMember={sp.member ?? ""}
+              inquiryId={fromInquiry?.id} prefill={fromInquiry?.guest}
+              defaultUnit={fromInquiry?.unit_id ?? ""} defaultStarts={fromInquiry?.preferred_date ?? ""} />
           </div>
         )}
 

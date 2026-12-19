@@ -25,6 +25,8 @@ import QRCode from "qrcode";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { GuestQrDesk } from "./GuestQrDesk";
+import { NewInquiriesNotice } from "@/components/site/NewInquiriesNotice";
+import { countNewInquiries } from "@/lib/actions/inquiry-actions";
 
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -60,7 +62,7 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
   // it is read side by side, in one round, instead of one group after another.
   const [
     cal, members, plans, memberships, catalog, sales, pendingApps, bundles,
-    openForms, pendingList, channels, origin, { data: guestForm }, brand, guests,
+    openForms, pendingList, channels, origin, { data: guestForm }, brand, guests, newInquiries,
   ] = await Promise.all([
     getSiteCalendar(id),
     can("site.members.view") ? listSiteMembers(id) : Promise.resolve([]),
@@ -82,6 +84,8 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
       .select("guest_form_token, guest_form_open").eq("id", id).maybeSingle(),
     getSiteBrand(id),
     canBook ? guestOptions(id) : Promise.resolve([]),
+    // Inquiries from the public page (site_inquiries, Tahap 2).
+    countNewInquiries(id),
   ]);
   if (!cal) notFound();
   const { site, days, units, bookings, events } = cal;
@@ -158,6 +162,7 @@ export default async function ReceptionPage({ params }: { params: Promise<{ id: 
         </header>
 
         <PendingApplicationsNotice siteSlug={site.slug} count={pendingApps} />
+        <NewInquiriesNotice siteSlug={site.slug} count={newInquiries} />
 
         {/* ── today at the desk ───────────────────────────────────────── */}
         <h2 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-4">Meja hari ini</h2>

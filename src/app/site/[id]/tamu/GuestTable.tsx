@@ -346,6 +346,7 @@ function GuestRow({ siteId, siteSlug, g, canConvert, canEdit }: { siteId: string
             </dl>
           )}
           {g.source === "form" && <div className="text-xs text-ink-3 mt-1" data-guest-source-form>Diisi sendiri lewat QR</div>}
+          {g.source === "marketplace" && <div className="text-xs text-ink-3 mt-1" data-guest-source-marketplace>Dari permintaan di marketplace</div>}
         </div>
         <div className="text-sm text-ink-2 md:text-right shrink-0 tabular-nums" data-guest-visits={g.visits}>
           <div><span className="font-semibold text-ink">{g.visits}</span> kunjungan · {rupiah(g.spent)}</div>

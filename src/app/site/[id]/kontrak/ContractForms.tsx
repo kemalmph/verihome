@@ -42,12 +42,18 @@ type Mode = "member" | "account" | "name";
  * created — needs site.members), or, for a new contract only, a typed name to
  * be linked to an account later.
  */
+export interface TenantPrefill { name: string; email: string; phone: string | null }
+
 function TenantFields({
-  siteSlug, members, canCreateAccount, allowName, defaultMember = "",
+  siteSlug, members, canCreateAccount, allowName, defaultMember = "", prefill,
 }: {
   siteSlug: string; members: ContractFormOptions["members"]; canCreateAccount: boolean; allowName: boolean; defaultMember?: string;
+  /** From a marketplace inquiry: the person who asked, typed in already. */
+  prefill?: TenantPrefill;
 }) {
-  const [mode, setMode] = useState<Mode>(members.length ? "member" : canCreateAccount ? "account" : "name");
+  const [mode, setMode] = useState<Mode>(
+    prefill && !defaultMember ? (canCreateAccount ? "account" : "name")
+    : members.length ? "member" : canCreateAccount ? "account" : "name");
   const [member, setMember] = useState(defaultMember);
   const modes: { v: Mode; label: string }[] = [
     { v: "member", label: "Member site" },
@@ -74,17 +80,19 @@ function TenantFields({
       )}
       {mode === "account" && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Field label="Nama"><input name="account_name" required className={inputCls} /></Field>
+          <Field label="Nama"><input name="account_name" required defaultValue={prefill?.name} className={inputCls} /></Field>
           <Field label="Email" hint="Akun dicari dari email ini; kalau belum ada, dibuat tanpa password.">
-            <input name="account_email" type="email" required className={inputCls} />
+            <input name="account_email" type="email" required defaultValue={prefill?.email} className={inputCls} />
           </Field>
-          <Field label="WhatsApp"><input name="account_phone" className={inputCls} /></Field>
+          <Field label="WhatsApp"><input name="account_phone" defaultValue={prefill?.phone ?? ""} className={inputCls} /></Field>
         </div>
       )}
       {mode === "name" && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Nama penyewa"><input name="tenant_name" required className={inputCls} /></Field>
-          <Field label="Kontak" hint="Opsional"><input name="tenant_contact" className={inputCls} /></Field>
+          <Field label="Nama penyewa"><input name="tenant_name" required defaultValue={prefill?.name} className={inputCls} /></Field>
+          <Field label="Kontak" hint="Opsional">
+            <input name="tenant_contact" defaultValue={prefill ? [prefill.phone, prefill.email].filter(Boolean).join(" · ") : ""} className={inputCls} />
+          </Field>
         </div>
       )}
       {mode === "member" && !members.length && (
@@ -97,9 +105,14 @@ function TenantFields({
 }
 
 export function NewContractForm({
-  siteId, siteSlug, options, defaultOpen = false, defaultMember = "",
+  siteId, siteSlug, options, defaultOpen = false, defaultMember = "", inquiryId, prefill, defaultUnit = "", defaultStarts = "",
 }: {
   siteId: string; siteSlug: string; options: ContractFormOptions; defaultOpen?: boolean; defaultMember?: string;
+  /** Made from a marketplace inquiry: sent along so the inquiry is marked converted. */
+  inquiryId?: string;
+  prefill?: TenantPrefill;
+  defaultUnit?: string;
+  defaultStarts?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(defaultOpen);
@@ -107,9 +120,11 @@ export function NewContractForm({
   const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
-  const [unitId, setUnitId] = useState(options.units[0]?.id ?? "");
+  const [unitId, setUnitId] = useState(
+    options.units.some((u) => u.id === defaultUnit) ? defaultUnit : (options.units[0]?.id ?? ""),
+  );
   const unit = options.units.find((u) => u.id === unitId) ?? null;
-  const [starts, setStarts] = useState("");
+  const [starts, setStarts] = useState(defaultStarts);
   const [ends, setEnds] = useState("");
   const [rate, setRate] = useState("");
   const [total, setTotal] = useState("");
@@ -162,6 +177,7 @@ export function NewContractForm({
 
   return (
     <form onSubmit={onSubmit} className="bg-white border border-line rounded-3xl p-6 shadow-card" data-contract-form>
+      {inquiryId && <input type="hidden" name="inquiry_id" value={inquiryId} />}
       <h3 className="text-xl font-extrabold tracking-[-0.03em] text-ink mb-1">Kontrak baru</h3>
       <p className="text-sm text-ink-3 mb-5">
         Unit langsung ditahan untuk tanggal ini. Pembayaran dan termin dicatat di halaman kontrak setelah disimpan.
@@ -169,7 +185,7 @@ export function NewContractForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <TenantFields siteSlug={siteSlug} members={options.members} canCreateAccount={options.canCreateAccount}
-          allowName defaultMember={defaultMember} />
+          allowName defaultMember={defaultMember} prefill={prefill} />
 
         <Field label="Unit" className="sm:col-span-2"
           hint={unit?.requires_membership ? "Unit khusus member: penyewanya harus member aktif site ini." : undefined}>

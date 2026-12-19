@@ -1,5 +1,6 @@
 "use server";
 
+import { markInquiryConverted } from "@/lib/marketplace/inquiries";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRecordAccess, siteGuard } from "@/lib/auth/site-access";
@@ -474,6 +475,13 @@ export async function createSiteReservation(siteId: string, fd: FormData) {
         await admin.from("unit_reservations").delete().eq("id", res!.id);
         return { error: await explainFolioError(fe.message) };
       }
+    }
+
+    // Made from an inquiry (Tahap 2): link it. The booking stands either way.
+    const inquiryId = txt(fd, "inquiry_id");
+    if (inquiryId && row?.id) {
+      await markInquiryConverted(admin, access.siteId, inquiryId, "booking", row.id, access.actor.userId);
+      revalidatePath(`/site/${site.slug}/permintaan`);
     }
 
     revalidatePath(`/site/${site.slug}/calendar`);

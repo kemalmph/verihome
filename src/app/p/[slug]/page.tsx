@@ -11,6 +11,7 @@ import { kicker } from "@/components/brand/styles";
 import { initials } from "@/lib/coworking/initials";
 import { siteTypeLabel, UNIT_TYPES } from "@/lib/coworking/taxonomy";
 import { getStorefront, planIsQuoted, unitIsQuoted, type Storefront } from "@/lib/marketplace/storefront";
+import { InquiryForm } from "./InquiryForm";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +19,12 @@ export const dynamic = "force-dynamic";
  * A site's storefront on the marketplace (Tahap 1, owner 19 Dec 2026): the
  * units and membership plans its operator chose to publish, with prices,
  * photos, shared facilities and house rules. It shows; it takes no booking
- * and no money. Lease units and yearly plans read "from" with a quote button
- * that stays off until requests exist (Tahap 2). 404 for a site that is not
- * listed publicly or not active.
+ * and no money. Lease units and yearly plans read "from" with a quote button,
+ * which opens the request form below (Tahap 2) with the card picked. 404 for
+ * a site that is not listed publicly or not active.
  */
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ unit?: string; plan?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -37,8 +38,9 @@ const hhmm = (v: string | null) => (v ? v.slice(0, 5) : "");
 const UNIT_PER: Record<string, StringKey> = { hourly: "p.perHour", daily: "p.perDay", monthly: "p.perMonth", lease: "p.perMonth" };
 const PLAN_PER: Record<string, StringKey> = { daily: "p.perDay", weekly: "p.perWeek", monthly: "p.perMonth", yearly: "p.perYear" };
 
-export default async function StorefrontPage({ params }: Props) {
+export default async function StorefrontPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const sp = (await searchParams) ?? {};
   const [data, lang] = await Promise.all([getStorefront(slug), getLocale()]);
   if (!data) notFound();
   const { site, units, plans, amenities, rules, signupToken } = data;
@@ -84,12 +86,18 @@ export default async function StorefrontPage({ params }: Props) {
                 {t("dir.hours", lang)}: {hours}
               </p>
             </div>
+            <div className="mt-5 flex flex-wrap gap-2">
             {signupToken && (
-              <Link href={`/daftar/${signupToken}`} className="mt-5 inline-flex items-center gap-1 px-5 py-2.5 rounded-full bg-brand text-white text-sm font-semibold hover:bg-brand-strong">
+              <Link href={`/daftar/${signupToken}`} className="inline-flex items-center gap-1 px-5 py-2.5 rounded-full bg-brand text-white text-sm font-semibold hover:bg-brand-strong">
                 {t("p.signup", lang)}
                 <span aria-hidden className="material-symbols-outlined text-base">arrow_forward</span>
               </Link>
             )}
+            <a href="#permintaan" className="inline-flex items-center gap-1 px-5 py-2.5 rounded-full border border-line-strong bg-white text-sm font-semibold text-ink-2 hover:bg-canvas" data-storefront-ask>
+              <span aria-hidden className="material-symbols-outlined text-base">forum</span>
+              {t("p.ask", lang)}
+            </a>
+            </div>
           </div>
         </section>
 
@@ -114,7 +122,7 @@ export default async function StorefrontPage({ params }: Props) {
             <section aria-labelledby="plans">
               <h2 id="plans" className="text-2xl font-extrabold tracking-[-0.03em] text-ink">{t("p.plans", lang)}</h2>
               <ul className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {plans.map((p) => <PlanCard key={p.id} plan={p} lang={lang} />)}
+                {plans.map((p) => <PlanCard key={p.id} plan={p} slug={site.slug} lang={lang} />)}
               </ul>
             </section>
           )}
@@ -132,6 +140,22 @@ export default async function StorefrontPage({ params }: Props) {
               </ul>
             </section>
           )}
+
+          <section aria-labelledby="permintaan-h" id="permintaan" className="scroll-mt-24 max-w-3xl">
+            <h2 id="permintaan-h" className="text-2xl font-extrabold tracking-[-0.03em] text-ink mb-4">{t("p.inq.title", lang)}</h2>
+            <InquiryForm
+              key={`${sp.unit ?? ""}|${sp.plan ?? ""}`}
+              slug={site.slug}
+              lang={lang}
+              today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date())}
+              options={[
+                ...units.map((u) => ({ value: `u:${u.id}`, label: u.name })),
+                ...plans.map((p) => ({ value: `p:${p.id}`, label: p.name })),
+              ]}
+              initialAbout={sp.unit ? `u:${sp.unit}` : sp.plan ? `p:${sp.plan}` : ""}
+              initialKind={sp.unit || sp.plan ? "quote" : "visit"}
+            />
+          </section>
 
           {rules && hasHouseRules(rules) && (
             <section aria-labelledby="rules" data-storefront-rules>
@@ -151,13 +175,13 @@ export default async function StorefrontPage({ params }: Props) {
   );
 }
 
-function QuoteButton({ lang }: { lang: Lang }) {
-  // Requests arrive in Tahap 2; until then the button says so and does nothing.
+function QuoteButton({ href, lang }: { href: string; lang: Lang }) {
+  // To the request form at the bottom, with this card picked (Tahap 2).
   return (
-    <button type="button" disabled title={t("p.requestSoon", lang)} data-request-quote
-      className="mt-3 w-full px-4 py-2 rounded-full border border-line-strong text-sm font-semibold text-ink-3 cursor-not-allowed">
-      {t("p.requestQuote", lang)} · {t("p.requestSoon", lang)}
-    </button>
+    <Link href={href} data-request-quote
+      className="mt-3 w-full inline-flex justify-center px-4 py-2 rounded-full border border-line-strong text-sm font-semibold text-ink-2 hover:bg-canvas">
+      {t("p.requestQuote", lang)}
+    </Link>
   );
 }
 
@@ -182,13 +206,13 @@ function UnitCard({ unit, slug, lang }: { unit: Storefront["units"][number]; slu
           {idr(unit.price)}
           <span className="text-sm font-semibold text-ink-3"> / {t(UNIT_PER[unit.letting_mode] ?? "p.perMonth", lang)}</span>
         </p>
-        {quoted && <QuoteButton lang={lang} />}
+        {quoted && <QuoteButton href={`/p/${slug}?unit=${unit.id}#permintaan`} lang={lang} />}
       </div>
     </li>
   );
 }
 
-function PlanCard({ plan, lang }: { plan: Storefront["plans"][number]; lang: Lang }) {
+function PlanCard({ plan, slug, lang }: { plan: Storefront["plans"][number]; slug: string; lang: Lang }) {
   const quoted = planIsQuoted(plan.period);
   const perks = [
     plan.hot_desk ? t("p.hotDesk", lang) : null,
@@ -211,7 +235,7 @@ function PlanCard({ plan, lang }: { plan: Storefront["plans"][number]; lang: Lan
         </ul>
       )}
       <p className="mt-3 text-sm text-ink-2 whitespace-pre-line">{plan.description}</p>
-      {quoted && <div className="mt-auto"><QuoteButton lang={lang} /></div>}
+      {quoted && <div className="mt-auto"><QuoteButton href={`/p/${slug}?plan=${plan.id}#permintaan`} lang={lang} /></div>}
     </li>
   );
 }
