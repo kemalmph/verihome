@@ -160,6 +160,8 @@ export interface NavSite {
   name: string;
   /** What the viewer may do on this site (global ∪ owner ∪ site_staff). */
   perms: readonly SitePermission[];
+  /** Run for someone else (sites.owner_id): the site keeps its own book. */
+  thirdParty?: boolean;
 }
 
 /** Global staff who see "All sites" regardless of how many sites exist. */
@@ -175,10 +177,12 @@ export const SITE_REQUIRES: readonly Permission[] = ["sites.operate_all", "sites
  * (moved here 13 Dec 2026), Staff, Prices, Photos & Floorplans, Payment
  * Methods (7 Dec 2026; English names 9 Dec 2026). Each with the site
  * permission its page requires (src/app/site/[id]/**: the list passed to
- * requireSitePage). Change both together.
+ * requireSitePage). Change both together. Book (19 Dec 2026, Tahap 0) only
+ * on a site run for someone else: a site Cosystem runs has no book of its own.
  */
 export const SITE_PAGES: readonly {
   path: string; icon: string; label: string; requires: readonly SitePermission[]; group: "site" | "front" | "back";
+  thirdPartyOnly?: true;
 }[] = [
   { path: "",              icon: "space_dashboard", label: "Dashboard",          requires: ["site.view"], group: "site" },
   { path: "/reception",    icon: "point_of_sale",   label: "Reception",          requires: ["site.reservations", "site.members"], group: "front" },
@@ -191,6 +195,7 @@ export const SITE_PAGES: readonly {
   { path: "/billing",      icon: "account_balance_wallet", label: "Billing",     requires: ["site.billing"], group: "front" },
   { path: "/kontrak",      icon: "contract",        label: "Contracts",          requires: ["site.reservations.view"], group: "back" },
   { path: "/sales-report", icon: "bar_chart",       label: "Sales Report",       requires: ["site.billing"], group: "back" },
+  { path: "/buku",         icon: "menu_book",       label: "Book",               requires: ["site.revenue"], group: "back", thirdPartyOnly: true },
   { path: "/staff",        icon: "badge",           label: "Staff",              requires: ["site.staff"], group: "back" },
   { path: "/prices",       icon: "sell",            label: "Prices",             requires: ["site.units", "site.catalog"], group: "back" },
   { path: "/photos",       icon: "photo_library",   label: "Photos & Floorplans",requires: ["site.settings"], group: "back" },
@@ -261,6 +266,9 @@ export function buildMenu(input: MenuInput): NavSection[] {
     sitePerms: s.perms,
   });
 
+  const pagesOf = (s: NavSite, group: "site" | "front" | "back") =>
+    SITE_PAGES.filter((p) => p.group === group && (!p.thirdPartyOnly || s.thirdParty)).map((p) => pageItem(s, p));
+
   const siteSection: NavSection = {
     id: "site",
     heading: "Site Management",
@@ -276,9 +284,9 @@ export function buildMenu(input: MenuInput): NavSection[] {
       },
       ...(active
         ? [
-            { label: active.name, items: SITE_PAGES.filter((p) => p.group === "site").map((p) => pageItem(active, p)) },
-            { label: "Front Office", items: SITE_PAGES.filter((p) => p.group === "front").map((p) => pageItem(active, p)) },
-            { label: "Back office", items: SITE_PAGES.filter((p) => p.group === "back").map((p) => pageItem(active, p)) },
+            { label: active.name, items: pagesOf(active, "site") },
+            { label: "Front Office", items: pagesOf(active, "front") },
+            { label: "Back office", items: pagesOf(active, "back") },
           ]
         : []),
     ],

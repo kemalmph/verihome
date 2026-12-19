@@ -4,7 +4,7 @@ import { MemberChip, MembershipCard, SectionTitle, card, rupiah } from "@/compon
 import { CancelMyBookingButton, MemberBookingForm } from "@/components/member/MemberBookingForm";
 import { requireSiteMember } from "@/lib/auth/member-access";
 import { memberMemberships, memberSiteInfo } from "@/lib/member/account-read";
-import { bookableUnits, myUpcomingBookings, siteHasOwner } from "@/lib/member/booking-read";
+import { bookableUnits, myUpcomingBookings } from "@/lib/member/booking-read";
 import { BOOKING_HORIZON_DAYS, addDays } from "@/lib/member/booking-rules";
 import { MEMBER_FEATURES } from "@/lib/member/features";
 import { fmtEventWhen } from "@/lib/member/format";
@@ -30,13 +30,12 @@ export default async function MemberSiteBooking({ params }: { params: Promise<{ 
   const access = await requireSiteMember(id, { activeOnly: true, next: `/account/site/${id}/booking` });
   const key = { userId: access.userId, siteId: access.siteId, memberId: access.memberId };
 
-  const [lang, info, units, mine, running, ownerSite, { data: hours }] = await Promise.all([
+  const [lang, info, units, mine, running, { data: hours }] = await Promise.all([
     getLocale(),
     memberSiteInfo(access),
     bookableUnits(access.siteId),
     myUpcomingBookings(key),
     memberMemberships(access.userId, [{ siteId: access.siteId, memberId: access.memberId }]),
-    siteHasOwner(access.siteId),
     createAdminClient().from("sites").select("opening_time, closing_time").eq("id", access.siteId).maybeSingle(),
   ]);
   const today = jakartaYmd(new Date());
@@ -60,7 +59,6 @@ export default async function MemberSiteBooking({ params }: { params: Promise<{ 
         <MemberBookingForm
           siteId={access.siteId}
           units={units}
-          ownerSite={ownerSite}
           today={today}
           lastDay={addDays(today, BOOKING_HORIZON_DAYS)}
           open={open && close ? open : null}

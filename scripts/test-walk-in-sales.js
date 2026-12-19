@@ -9,7 +9,8 @@
  *   3. Front office cannot mark it paid; finance can, from the Finance page:
  *      cash debit / revenue_sales credit, once. Settling again posts nothing.
  *   4. An unpaid sale can be voided; a paid one cannot (no refund yet).
- *   5. A site run for a third party (owner_id) refuses payment (§20.7).
+ *   5. A site run for a third party (owner_id) takes payment into its own book
+ *      (Tahap 0, 19 Dec 2026); Cosystem's book is untouched.
  *   6. The tables are not readable by anon / authenticated.
  *
  * Needs the local stack and a built app started with the local Supabase env.
@@ -175,20 +176,28 @@ const check = (ok, what) => { res.push([ok, what]); console.log(ok ? "  ok  " : 
     check(/nothing_to_pay/.test(err3), "an empty sale cannot be settled");
   }
 
-  // ── 5. a site with an owner refuses payment ──────────────────────────────
+  // ── 5. a site with an owner: paid into its own book ──────────────────────
   {
+    // Done on a fresh site: setting owner_id on a site with entries is refused
+    // (site_book_locked).
     const owner = await one("insert into owners(name, email, phone_whatsapp) values ($1,$2,'628000') returning id", [`Pemilik ${RUN}`, `own-${RUN}@test.invalid`]);
-    await db.query("update sites set owner_id=$1 where id=$2", [owner.id, site.id]);
-    const s2 = await one("insert into site_sales(site_id, sale_code, total) values ($1,$2,2000) returning id, sale_code", [site.id, `PJ-O-${RUN}`]);
+    let lockErr = "";
+    try { await db.query("update sites set owner_id=$1 where id=$2", [owner.id, site.id]); } catch (e) { lockErr = e.message; }
+    check(/site_book_locked/.test(lockErr), "a site that already has entries cannot change hands between books");
+    const slug2 = `jual2-${RUN}`;
+    const site2 = await one("insert into sites(name, slug, status, owner_id) values ($1,$2,'active',$3) returning id", [`Jual2 ${RUN}`, slug2, owner.id]);
+    await db.query("insert into site_staff(site_id, user_id, role) values ($1,$2,'finance')", [site2.id, fin.id]);
+    const s2 = await one("insert into site_sales(site_id, sale_code, total) values ($1,$2,2000) returning id, sale_code", [site2.id, `PJ-O-${RUN}`]);
     await db.query("insert into site_sale_items(sale_id, name, qty, sell_price) values ($1,'Cetak',1,2000)", [s2.id]);
-    const { ctx, p } = await open(fin, `/site/${slug}/billing`);
+    const before = await one("select count(*)::int as n from ledger_entries where book_site_id is null");
+    const { ctx, p } = await open(fin, `/site/${slug2}/billing`);
     await p.locator(`[data-sale="${s2.sale_code}"]`).getByRole("button", { name: "Tandai lunas" }).click();
     await p.waitForTimeout(1500);
-    check(/milik pihak lain/.test(await p.textContent(`[data-sale="${s2.sale_code}"]`)), "third-party site: payment refused with the revenue-share sentence");
-    check((await one("select status from site_sales where id=$1", [s2.id])).status === "unpaid", "…and the sale stays unpaid");
-    check((await all("select 1 from ledger_entries where site_sale_id=$1", [s2.id])).length === 0, "…with nothing posted");
+    check((await one("select status from site_sales where id=$1", [s2.id])).status === "paid", "third-party site: the sale is paid");
+    const legs = await all("select book_site_id, account, direction, amount from ledger_entries where site_sale_id=$1", [s2.id]);
+    check(legs.length > 0 && legs.every((l) => l.book_site_id === site2.id), `…every entry in the site's own book (${legs.length})`);
+    check((await one("select count(*)::int as n from ledger_entries where book_site_id is null")).n === before.n, "…and none in Cosystem's book");
     await ctx.close();
-    await db.query("update sites set owner_id=null where id=$1", [site.id]);
   }
 
   // ── 6. not readable from the browser's keys ──────────────────────────────

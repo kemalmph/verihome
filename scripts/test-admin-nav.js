@@ -136,7 +136,7 @@ const PEOPLE = {
   site_owner:     { roles: [], owner: false, siteOwner: true },
 };
 const SITE_OWNER_SLUG = `navsiteowner-${RUN}`;
-const SITE_OWNER_PAGES = ["", "/reception", "/permintaan", "/members", "/facilities", "/calendar", "/billing", "/kontrak", "/sales-report", "/staff", "/prices", "/photos", "/payment-channels"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
+const SITE_OWNER_PAGES = ["", "/reception", "/permintaan", "/members", "/facilities", "/calendar", "/billing", "/kontrak", "/sales-report", "/buku", "/staff", "/prices", "/photos", "/payment-channels"].map((p) => `/site/${SITE_OWNER_SLUG}${p}`);
 const LANDING = {
   superadmin: "/admin", admin_general: "/admin", admin_listings: "/admin", admin_finance: "/admin",
   surveyor: "/survey", owner: "/owner", owner_finance: "/admin", guest: "/account", invited_owner: "/account",

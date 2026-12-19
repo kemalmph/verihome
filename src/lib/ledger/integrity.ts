@@ -37,12 +37,14 @@ export async function runIntegrityChecks(client?: AdminClient): Promise<{
     { data: totals }, { data: bookings }, { data: viewings },
     { data: credits }, { data: consultations }, { data: ledgerEvents },
   ] = await Promise.all([
-    admin.from("ledger_entries").select("direction, amount"),
+    // Cosystem's book only (book_site_id NULL, 20270103090000); each site
+    // book is checked on its own below.
+    admin.from("ledger_entries").select("direction, amount").is("book_site_id", null),
     admin.from("bookings").select("id, booking_code, status, payment_status, total_price, security_deposit, credit_applied, property_id"),
     admin.from("viewings").select("id, deposit_amount, deposit_paid, deposit_refunded, credit_issued, status"),
     admin.from("user_credits").select("id, amount, redeemed_at, expires_at"),
     admin.from("consultations").select("id, status, payment_status, price, final_price, credit_applied"),
-    admin.from("ledger_entries").select("event_type, account, direction, amount, booking_id"),
+    admin.from("ledger_entries").select("event_type, account, direction, amount, booking_id").is("book_site_id", null),
   ]);
 
   const checks: IntegrityCheck[] = [];
@@ -53,7 +55,7 @@ export async function runIntegrityChecks(client?: AdminClient): Promise<{
   const credits_ = (totals ?? []).filter((e) => e.direction === "credit").reduce((s, e) => s + n(e.amount), 0);
   checks.push({
     id: "balance",
-    label: "Seluruh jurnal seimbang",
+    label: "Buku Cosystem seimbang",
     passed: debits === credits_,
     ledger: debits, expected: credits_, difference: debits - credits_,
     offenders: [],
@@ -165,6 +167,58 @@ export async function runIntegrityChecks(client?: AdminClient): Promise<{
     explanation: "Saldo ini harus sama dengan uang yang sudah diterima untuk menginap atau sesi yang belum terjadi.",
   });
 
+  checks.push(...await siteBookChecks(admin));
+
   const failedCount = checks.filter((c) => !c.passed).length;
   return { checks, allPassed: failedCount === 0, failedCount };
+}
+
+/**
+ * The books of third-party sites (20270103090000, owner 19 Dec 2026: K2).
+ * Per book: debits equal credits; and its unearned revenue and receivables
+ * equal those of every entry naming the site's records, whichever book —
+ * a difference means an entry of this site landed in another book, or the
+ * reverse. Cosystem's own book is checked above.
+ */
+async function siteBookChecks(admin: AdminClient): Promise<IntegrityCheck[]> {
+  const { data: sites } = await admin.from("sites").select("id, name").not("owner_id", "is", null).order("name");
+  const out: IntegrityCheck[] = [];
+  for (const site of sites ?? []) {
+    const { data, error } = await admin.rpc("ledger_site_book_checks", { p_site_id: site.id });
+    if (error) throw new Error(`ledger_site_book_checks ${site.name}: ${error.message}`);
+    const row = (id: string) => {
+      const r = ((data ?? []) as { check_id: string; ledger: number; expected: number }[]).find((x) => x.check_id === id);
+      return { ledger: n(r?.ledger), expected: n(r?.expected) };
+    };
+    const balance = row("balance");
+    const unearned = row("unearned");
+    const receivable = row("receivable");
+    out.push(
+      {
+        id: `site_balance:${site.id}`,
+        label: `Buku ${site.name} seimbang`,
+        passed: balance.ledger === balance.expected,
+        ledger: balance.ledger, expected: balance.expected, difference: balance.ledger - balance.expected,
+        offenders: [],
+        explanation: "Total debit buku site harus sama dengan total kreditnya.",
+      },
+      {
+        id: `site_unearned:${site.id}`,
+        label: `Buku ${site.name}: pendapatan diterima di muka`,
+        passed: unearned.ledger === unearned.expected,
+        ledger: unearned.ledger, expected: unearned.expected, difference: unearned.ledger - unearned.expected,
+        offenders: [],
+        explanation: "Saldo di buku site harus sama dengan saldo semua entri booking dan membership site ini. Selisih berarti ada entri site ini di buku lain.",
+      },
+      {
+        id: `site_receivable:${site.id}`,
+        label: `Buku ${site.name}: piutang folio`,
+        passed: receivable.ledger === receivable.expected,
+        ledger: receivable.ledger, expected: receivable.expected, difference: receivable.ledger - receivable.expected,
+        offenders: [],
+        explanation: "Piutang di buku site harus sama dengan saldo semua entri folio site ini.",
+      },
+    );
+  }
+  return out;
 }

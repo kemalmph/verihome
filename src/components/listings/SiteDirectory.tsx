@@ -32,7 +32,7 @@ export type SiteFilters = ReturnType<typeof parseSiteFilters>;
  * house-rule filters: type (workspace / residence / a site type), occupants
  * (putra / putri / campur), married couples, pets. Only sites whose operator
  * ticked "Tampilkan di direktori publik" and that are active. It lists; it
- * does not take bookings or money (§20.7) — the way in is the site's open
+ * does not take bookings or money itself — the way in is the site's open
  * signup form, and its storefront /p/[slug] (Tahap 1, 19 Dec 2026). Was the page /search-site; merged into /listings (7 Dec 2026).
  *
  * Read on the server with the service role, selecting only what is shown.

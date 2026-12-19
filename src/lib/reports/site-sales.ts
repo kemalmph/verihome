@@ -13,7 +13,7 @@ import {
  * count and on which day — is in site-sales-calc.ts.
  *
  * site.billing, like the Billing page. Cost (HPP) is filled only for a
- * reader holding site.revenue (§20.7); for anyone else it is 0 and the page
+ * reader holding site.revenue (owner, finance); for anyone else it is 0 and the page
  * hides the column.
  */
 export async function getSiteSalesRows(

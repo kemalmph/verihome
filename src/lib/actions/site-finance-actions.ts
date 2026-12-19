@@ -54,11 +54,16 @@ export async function listUnpaidBookings(siteId: string): Promise<UnpaidBooking[
   if (list.length === 0) return [];
 
   const { data: pays } = await admin
-    .from("ledger_entries").select("reservation_id, amount")
+    .from("ledger_entries").select("reservation_id, amount, direction")
     .in("reservation_id", list.map((r) => r.id))
-    .eq("event_type", "reservation_payment_received").eq("account", "cash").eq("direction", "debit");
+    .eq("event_type", "reservation_payment_received").eq("account", "cash");
+  // Net of credits, as reservation_paid_total: a book correction reverses a
+  // payment and posts it again (20270103090000).
   const paidBy = new Map<string, number>();
-  for (const p of pays ?? []) paidBy.set(p.reservation_id as string, (paidBy.get(p.reservation_id as string) ?? 0) + Number(p.amount));
+  for (const p of pays ?? []) {
+    const v = (p.direction === "debit" ? 1 : -1) * Number(p.amount);
+    paidBy.set(p.reservation_id as string, (paidBy.get(p.reservation_id as string) ?? 0) + v);
+  }
 
   return list.map((r) => {
     const total = Number(r.total_price);

@@ -105,10 +105,7 @@ export async function recordFolioPayment(siteId: string, fd: FormData) {
     const holder = parseHolder(fd);
     if (!holder || !(await holderInfo(siteId, holder))) return { error: "Not found." };
     const admin = createAdminClient();
-    const { data: site } = await admin.from("sites").select("owner_id, slug").eq("id", siteId).maybeSingle();
-    if (site?.owner_id) {
-      return { error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
-    }
+    const { data: site } = await admin.from("sites").select("slug").eq("id", siteId).maybeSingle();
     const raw = String(fd.get("amount") ?? "").replace(/[^\d]/g, "");
     if (!raw) return { error: "Isi jumlah yang dibayar." };
     const paidOn = String(fd.get("paid_on") ?? "").trim() || null;
@@ -162,10 +159,7 @@ export async function adjustFolioCharge(siteId: string, fd: FormData) {
       ? await admin.from("folio_charges").select("id, site_id").eq("id", chargeId).maybeSingle()
       : { data: null };
     if (!c || c.site_id !== siteId) return { error: "Not found." };
-    const { data: site } = await admin.from("sites").select("owner_id, slug").eq("id", siteId).maybeSingle();
-    if (site?.owner_id) {
-      return { error: "Site ini milik pihak lain. Koreksi belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
-    }
+    const { data: site } = await admin.from("sites").select("slug").eq("id", siteId).maybeSingle();
     const kind = String(fd.get("kind") ?? "");
     if (kind !== "correction" && kind !== "refund") return { error: "Jenis tidak dikenal." };
     const raw = String(fd.get("amount") ?? "").replace(/[^\d]/g, "");

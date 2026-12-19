@@ -10,7 +10,7 @@ import { SALE_PAYMENT_LABEL, saleKindLabel, summarize, type DateRange, type Sale
  *   Item        one row per line: walk-in items and items on bookings
  * Amounts are numbers with a #,##0 format, dates are real dates, so the
  * sheet sums and sorts. HPP and margin only when withCost (site.revenue,
- * §20.7), as on the page. Pure: the route reads, this lays out.
+ * owner and finance), as on the page. Pure: the route reads, this lays out.
  */
 export interface ChannelLine { label: string; payments: number; amount: number }
 

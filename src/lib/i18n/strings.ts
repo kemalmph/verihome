@@ -992,7 +992,6 @@ export const STRINGS = {
   "member.book.onFolio":       { id: "Ditagihkan ke folio Anda. Bayar lewat kanal di halaman Tagihan.", en: "Charged to your folio. Pay through the channels on the Bills page." },
   "member.book.free":          { id: "Tidak ada yang perlu dibayar.", en: "Nothing to pay." },
   "member.book.done":          { id: "Booking dibuat",            en: "Booked" },
-  "member.book.ownerSite":     { id: "Dari sini Anda bisa booking yang ditanggung membership. Booking berbayar dilakukan di meja front office site.", en: "From here you can book what your membership covers. Paid bookings are made at the site's front desk." },
   "member.book.none":          { id: "Belum ada ruang yang bisa dibooking dari sini.", en: "No spaces can be booked from here yet." },
   "member.book.mine":          { id: "Booking saya yang akan datang", en: "My upcoming bookings" },
   "member.book.mineNone":      { id: "Belum ada booking.",        en: "No bookings yet." },

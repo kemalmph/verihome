@@ -14,13 +14,10 @@
  * off the rest; then a voucher. No manual discount: that is staff work.
  *
  * How the rest is paid (owner, 13 Dec 2026: "pembayaran manual"):
- *   - a site Cosystem runs: the booking is charged to the member's own folio
- *     and paid through the site's payment channels (Tagihan › Cara membayar);
- *     staff record the money as for any folio.
- *   - a site run for someone else (owner_id): nothing can be charged or
- *     recorded there until the revenue share is decided (§20.7), so the panel
- *     books only what comes to Rp0 — a day or hours the membership covers.
- *     Anything to pay is booked at the front desk.
+ *   - the booking is charged to the member's own folio and paid through the
+ *     site's payment channels (Tagihan › Cara membayar); staff record the
+ *     money as for any folio. On a site run for someone else the entries go
+ *     to that site's own book (docs/rencana-buku-per-site.md).
  */
 
 /** What a membership's quota covers on a unit (the Flex rule, 5 Dec 2026). */
@@ -172,14 +169,6 @@ export function priceBooking(rate: number, length: number, passUnits: number): B
   const gross = Math.round(rate * length);
   const chargeable = Math.max(0, gross - Math.round(rate * passUnits));
   return { gross, passUnits, chargeable };
-}
-
-/** Whether the rest can be booked from the panel; null when it can. */
-export function payableHere(net: number, siteHasOwner: boolean): string | null {
-  if (net > 0 && siteHasOwner) {
-    return "Booking berbayar di site ini dilakukan di meja front office. Dari sini hanya bisa booking yang ditanggung membership Anda.";
-  }
-  return null;
 }
 
 /** A booking the member may cancel themselves. */

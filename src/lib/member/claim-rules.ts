@@ -72,18 +72,6 @@ export function readClaim(
   return { amount, paidOn, note: note || null };
 }
 
-/**
- * Whether the site can take this claim at all. A site run for someone else
- * records no folio or contract payment until the revenue share is decided
- * (§20.7) — a claim it could never accept is refused up front.
- */
-export function claimableAtSite(kind: ClaimTargetKind, siteHasOwner: boolean): string | null {
-  if (siteHasOwner && kind !== "membership") {
-    return "Pembayaran ini belum bisa dikonfirmasi lewat aplikasi di site ini. Tunjukkan bukti bayarnya langsung ke site.";
-  }
-  return null;
-}
-
 /** The target the browser named, among the member's own — or null. */
 export function claimTargetFor(token: unknown, targets: ClaimTarget[]): ClaimTarget | null {
   const t = String(token ?? "");

@@ -86,8 +86,7 @@ export interface SiteDashboard {
      * may be below list; summing the price list would report revenue nobody
      * promised.
      *
-     * Null without site.revenue (global finance only) — site revenue waits on
-     * the revenue-share decision (§20.7).
+     * Null without site.revenue (the site owner, global finance).
      */
     committed_monthly: number | null;
   };

@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
  * which also saves PDF.
  *
  * site.billing, like Billing (owner's choice); cost (HPP) and margin only
- * for site.revenue (§20.7). Reads only; posts nothing.
+ * for site.revenue (owner, finance). Reads only; posts nothing.
  */
 export default async function SalesReportPage({ params, searchParams }: {
   params: Promise<{ id: string }>;

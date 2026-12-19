@@ -7,7 +7,7 @@ import { siteMembership } from "@/lib/auth/member-access";
 import { MEMBER_FEATURES } from "@/lib/member/features";
 import { memberClaimTargets } from "@/lib/member/bills-read";
 import { proofChannels } from "@/lib/member/claims-read";
-import { claimableAtSite, claimTargetFor, readClaim, readRejectReason } from "@/lib/member/claim-rules";
+import { claimTargetFor, readClaim, readRejectReason } from "@/lib/member/claim-rules";
 import { readPhoto, storeImage, discardPhoto } from "@/lib/coworking/member-photos";
 import { explainPaymentChannelError } from "@/lib/coworking/payment-channels";
 import { looksLikeUuid } from "@/lib/coworking/resolve";
@@ -56,9 +56,7 @@ export async function submitPaymentClaim(siteId: string, fd: FormData): Promise<
 
   const target = claimTargetFor(fd.get("target"), await memberClaimTargets(key));
   if (!target) return { error: "Pilih tagihan yang Anda bayar." };
-  const { data: site } = await admin.from("sites").select("owner_id, name, email").eq("id", access.siteId).maybeSingle();
-  const refusal = claimableAtSite(target.kind, !!site?.owner_id);
-  if (refusal) return { error: refusal };
+  const { data: site } = await admin.from("sites").select("name, email").eq("id", access.siteId).maybeSingle();
 
   const input = readClaim({ amount: fd.get("amount"), paidOn: fd.get("paid_on"), note: fd.get("note") }, target, jakartaToday());
   if ("error" in input) return { error: input.error };
@@ -131,11 +129,7 @@ export async function acceptPaymentClaim(siteId: string, claimId: string) {
       .select("id, target_kind, status").eq("id", claimId).eq("site_id", access.siteId).maybeSingle();
     if (!claim) return { error: "Not found." };
     if (claim.status !== "submitted") return { error: "Bukti bayar ini sudah dicek." };
-    // The same rule as recording it by hand (recordFolioPayment, takePayment).
-    const { data: site } = await admin.from("sites").select("owner_id, slug").eq("id", access.siteId).maybeSingle();
-    if (site?.owner_id && claim.target_kind !== "membership") {
-      return { error: "Site ini milik pihak lain. Pembayaran belum bisa dicatat sampai aturan bagi hasilnya diputuskan." };
-    }
+    const { data: site } = await admin.from("sites").select("slug").eq("id", access.siteId).maybeSingle();
     const { error } = await admin.rpc("accept_payment_claim", { p_claim_id: claim.id, p_actor: access.actor.userId });
     if (error) return { error: explainAccept(error.message) };
     revalidatePath(`/site/${site?.slug ?? access.siteId}/billing`);

@@ -16,7 +16,7 @@ const notFound = () => new Response("Not found.", { status: 404 });
  * The Sales Report as an .xlsx download (owner, 13 Dec 2026): the whole
  * period of ?range=&from=&to=, the same rows as the page, unfiltered.
  * site.billing like the page — getSiteSalesRows and paymentsByChannel each
- * check it — and HPP/margin only for site.revenue (§20.7). A refusal is
+ * check it — and HPP/margin only for site.revenue (owner, finance). A refusal is
  * not-found, never forbidden.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

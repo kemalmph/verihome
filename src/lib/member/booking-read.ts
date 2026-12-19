@@ -96,9 +96,3 @@ export async function myUpcomingBookings(k: MemberKey, now = new Date()): Promis
     } satisfies MyBooking;
   });
 }
-
-/** Whether the site is run for someone else (no folio, no payments recorded there yet: §20.7). */
-export async function siteHasOwner(siteId: string): Promise<boolean> {
-  const { data } = await createAdminClient().from("sites").select("owner_id").eq("id", siteId).maybeSingle();
-  return !!data?.owner_id;
-}

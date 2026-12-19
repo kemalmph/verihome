@@ -52,9 +52,6 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   check(/tanggal/.test(c("1000", "13/12/2026").error), "a malformed date is refused");
   check(c("1000", today, "  transfer   pagi ").note === "transfer pagi" && c("1000").note === null, "note tidied; empty → null");
   check(/500/.test(c("1000", today, "x".repeat(501)).error), "note at most 500");
-  check(r.claimableAtSite("membership", true) === null, "site run for someone else: membership proof is fine");
-  check(r.claimableAtSite("folio", true) !== null && r.claimableAtSite("reservation", true) !== null, "…folio and contract proof are refused up front");
-  check(r.claimableAtSite("folio", false) === null, "a site Cosystem runs takes all three");
   const ts = [{ token: "folio" }, { token: "ms:1" }];
   check(r.claimTargetFor("ms:1", ts) === ts[1] && r.claimTargetFor("ms:2", ts) === null && r.claimTargetFor(null, ts) === null, "token → one of the member's own bills, or nothing");
   check(typeof r.readRejectReason("dana belum masuk") === "string" && r.readRejectReason(" x ").error, "rejection needs a reason");
@@ -71,14 +68,14 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   check(/siteMembership\(siteId\)/.test(submit) && /memberId: access\.memberId/.test(submit), "submit: the session's own member row");
   check(/claimTargetFor\(fd\.get\("target"\), await memberClaimTargets\(key\)\)/.test(submit), "submit: the bill is one of the member's own, resolved on the server");
   check(/proofChannels\(access\.siteId\)/.test(submit), "submit: the channel is one of this site's proof channels");
-  check(/claimableAtSite\(/.test(submit) && /readClaim\(/.test(submit) && /readPhoto\(/.test(submit), "submit: site rule, typed fields and photo bytes checked");
+  check(!/claimableAtSite/.test(submit) && /readClaim\(/.test(submit) && /readPhoto\(/.test(submit), "submit: no third-party refusal; typed fields and photo bytes checked");
   check(/MAX_OPEN_CLAIMS/.test(submit), "submit: a cap on claims waiting");
   check(!/fd\.get\("(site_member_id|reservation_id|membership_id|instalment_id|site_id|user_id)"\)/.test(act), "no record id is read from the form");
   for (const name of ["acceptPaymentClaim", "rejectPaymentClaim"]) {
     const f = fn(name);
     check(/requireSiteAccess\(siteId, "site\.billing"\)/.test(f) && /\.eq\("site_id", access\.siteId\)/.test(f), `${name}: site.billing, and the claim must be this site's`);
   }
-  check(/owner_id && claim\.target_kind !== "membership"/.test(fn("acceptPaymentClaim")), "accept: a site run for someone else records membership proof only");
+  check(!/owner_id/.test(fn("acceptPaymentClaim")), "accept: a site run for someone else records every kind of proof (its own book)");
   check(/\.eq\("status", "submitted"\)/.test(fn("rejectPaymentClaim")), "reject: only a waiting claim");
   const page = read("src/app/account/site/[id]/tagihan/page.tsx");
   check(/const proof = MEMBER_FEATURES\.paymentProof/.test(page) && /\{proof && \(/.test(page), "Tagihan: the proof section is behind the switch");

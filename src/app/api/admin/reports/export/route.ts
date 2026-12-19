@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/auth/guards";
 import { getSessionUser } from "@/lib/auth/session";
+import { csv } from "@/lib/reports/csv";
 
 // CSV exports for an accountant. Headers in Indonesian; amounts as plain
 // integers with no thousands separators, currency symbol or parentheses —
@@ -9,14 +10,16 @@ import { getSessionUser } from "@/lib/auth/session";
 
 const n = (v: unknown) => Math.round(Number(v ?? 0));
 
-function csv(rows: (string | number | null)[][]): string {
-  const cell = (v: string | number | null) => {
-    if (v === null || v === undefined) return "";
-    const s = String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  // BOM so Excel opens UTF-8 correctly — without it Indonesian text mangles.
-  return "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n");
+
+/**
+ * Whose book an entry is in (20270103090000): "Cosystem", or the name of the
+ * third-party site whose own book it is. The ledger and transaction exports
+ * carry every book, so the accountant can tell them apart.
+ */
+async function bookNames(admin: ReturnType<typeof createAdminClient>) {
+  const { data } = await admin.from("sites").select("id, name").not("owner_id", "is", null);
+  const names = new Map((data ?? []).map((s) => [s.id as string, s.name as string]));
+  return (id: string | null) => (id ? `Site: ${names.get(id) ?? id}` : "Cosystem");
 }
 
 function download(body: string, filename: string) {
@@ -77,18 +80,20 @@ export async function GET(req: NextRequest) {
     case "ledger": {
       let q = admin
         .from("ledger_entries")
-        .select("entry_date, event_type, account, direction, amount, description, booking_id, viewing_id, consultation_id, property_id, user_id, owner_id, id")
+        .select("entry_date, event_type, account, direction, amount, description, booking_id, viewing_id, consultation_id, property_id, user_id, owner_id, id, book_site_id")
         .order("entry_date", { ascending: true });
       if (from) q = q.gte("entry_date", from);
       if (to) q = q.lt("entry_date", to);
       const { data } = await q;
+      const bookName = await bookNames(admin);
 
       return download(
         csv([
-          ["Tanggal", "Peristiwa", "Akun", "Arah", "Jumlah", "Keterangan",
+          ["Tanggal", "Buku", "Peristiwa", "Akun", "Arah", "Jumlah", "Keterangan",
            "ID Pemesanan", "ID Kunjungan", "ID Konsultasi", "ID Properti", "ID Pengguna", "ID Pemilik", "ID Entri"],
           ...(data ?? []).map((e) => [
             String(e.entry_date).slice(0, 19).replace("T", " "),
+            bookName(e.book_site_id as string | null),
             e.event_type, e.account, e.direction, n(e.amount), e.description,
             e.booking_id, e.viewing_id, e.consultation_id, e.property_id, e.user_id, e.owner_id, e.id,
           ]),
@@ -152,18 +157,19 @@ export async function GET(req: NextRequest) {
     case "transactions": {
       let q = admin
         .from("ledger_entries")
-        .select("entry_date, event_type, account, direction, amount, booking_id, viewing_id, consultation_id")
+        .select("entry_date, event_type, account, direction, amount, booking_id, viewing_id, consultation_id, book_site_id")
         .order("entry_date", { ascending: true });
       if (from) q = q.gte("entry_date", from);
       if (to) q = q.lt("entry_date", to);
       const { data: entries } = await q;
+      const bookName = await bookNames(admin);
 
       const { data: bookings } = await admin.from("bookings").select("id, booking_code, check_in_date, check_out_date");
       const codeOf = new Map((bookings ?? []).map((b) => [b.id, b.booking_code]));
 
       return download(
         csv([
-          ["Tanggal", "Transaksi", "Referensi", "Peristiwa", "Akun", "Arah", "Jumlah"],
+          ["Tanggal", "Buku", "Transaksi", "Referensi", "Peristiwa", "Akun", "Arah", "Jumlah"],
           ...(entries ?? []).map((e) => {
             const kind = e.booking_id ? "Pemesanan" : e.viewing_id ? "Kunjungan"
                        : e.consultation_id ? "Konsultasi" : "Lainnya";
@@ -171,6 +177,7 @@ export async function GET(req: NextRequest) {
                       : (e.viewing_id ?? e.consultation_id ?? "");
             return [
               String(e.entry_date).slice(0, 19).replace("T", " "),
+              bookName(e.book_site_id as string | null),
               kind, ref, e.event_type, e.account, e.direction, n(e.amount),
             ];
           }),
