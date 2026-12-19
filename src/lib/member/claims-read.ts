@@ -90,13 +90,16 @@ export async function myOpenClaimCount(k: MemberKey): Promise<number> {
 
 export interface QueueRow extends ClaimRow {
   member: string;
-  memberId: string;
+  /** Null for a marketplace guest's proof on their booking (Tahap 3): not a member. */
+  memberId: string | null;
+  /** The booking, for a marketplace guest's proof. */
+  reservationCode: string | null;
 }
 
 /** Claims waiting at a site, oldest first. The caller has checked site.billing. */
 export async function siteClaimQueue(siteId: string): Promise<QueueRow[]> {
   const { data } = await createAdminClient().from("site_payment_claims")
-    .select(`${CLAIM_COLUMNS}, site_member_id, site_members(users!site_members_user_id_fkey(name, email))`)
+    .select(`${CLAIM_COLUMNS}, site_member_id, site_members(users!site_members_user_id_fkey(name, email)), guest:unit_reservations(tenant_name, reservation_code)`)
     .eq("site_id", siteId)
     .eq("status", "submitted")
     .order("created_at", { ascending: true })
@@ -104,6 +107,13 @@ export async function siteClaimQueue(siteId: string): Promise<QueueRow[]> {
   return ((data ?? []) as unknown as RawClaim[]).map((c) => {
     const sm = one(c.site_members as { users: { name: string | null; email: string | null } | { name: string | null; email: string | null }[] | null } | null);
     const u = one(sm?.users);
-    return { ...toRow(c), member: u?.name || u?.email || "—", memberId: c.site_member_id as string };
+    const g = one(c.guest as { tenant_name: string | null; reservation_code: string } | null);
+    const memberId = (c.site_member_id as string | null) ?? null;
+    return {
+      ...toRow(c),
+      member: memberId ? (u?.name || u?.email || "—") : `${g?.tenant_name || "Tamu"} (tamu marketplace)`,
+      memberId,
+      reservationCode: memberId ? null : g?.reservation_code ?? null,
+    };
   });
 }

@@ -1,5 +1,5 @@
 import type { Cell, Sheet } from "@/lib/xlsx/write";
-import { SALE_PAYMENT_LABEL, saleKindLabel, summarize, type DateRange, type SaleRow } from "@/lib/reports/site-sales-calc";
+import { SALE_PAYMENT_LABEL, SALE_SOURCE_LABEL, saleKindLabel, summarize, type DateRange, type SaleRow } from "@/lib/reports/site-sales-calc";
 
 /**
  * The Sales Report as an Excel workbook (owner, 13 Dec 2026): the same rows
@@ -82,16 +82,16 @@ export function salesWorkbook(input: {
 
   // ── Transaksi ────────────────────────────────────────────────────────────
   const tx: Cell[][] = [...head];
-  const txHeader = ["Tanggal", "Kode", "Kategori", "Pelanggan", "Keterangan", "Bruto", "Diskon", "Neto", ...(withCost ? ["HPP"] : []), "Status"];
+  const txHeader = ["Tanggal", "Kode", "Kategori", "Sumber", "Pelanggan", "Keterangan", "Bruto", "Diskon", "Neto", ...(withCost ? ["HPP"] : []), "Status"];
   tx.push(txHeader.map(h));
   const txHeaderRow = tx.length;
   for (const r of rows) {
-    tx.push([d(r.date), r.code, saleKindLabel(r.kind), r.customer, r.description,
+    tx.push([d(r.date), r.code, saleKindLabel(r.kind), SALE_SOURCE_LABEL[r.source], r.customer, r.description,
       m(r.gross), m(r.discount), m(r.net), ...(withCost ? [m(r.cost)] : []), SALE_PAYMENT_LABEL[r.payment]]);
   }
   const txLast = tx.length;
   tx.push([]);
-  tx.push([b(`Total (${rows.length} transaksi)`), "", "", "", "", mb(t.gross), mb(t.discount), mb(t.net), ...(withCost ? [mb(t.cost)] : []), ""]);
+  tx.push([b(`Total (${rows.length} transaksi)`), "", "", "", "", "", mb(t.gross), mb(t.discount), mb(t.net), ...(withCost ? [mb(t.cost)] : []), ""]);
 
   // ── Item ─────────────────────────────────────────────────────────────────
   const it: Cell[][] = [...head];
@@ -110,7 +110,7 @@ export function salesWorkbook(input: {
     {
       // The filter covers the transactions only, not the total under them.
       name: "Transaksi", rows: tx, headerRow: txHeaderRow, filterColumns: txHeader.length, filterLastRow: txLast,
-      widths: [13, 22, 22, 26, 48, 14, 12, 14, ...(withCost ? [14] : []), 18],
+      widths: [13, 22, 22, 14, 26, 48, 14, 12, 14, ...(withCost ? [14] : []), 18],
     },
     {
       name: "Item", rows: it, headerRow: itHeaderRow, filterColumns: 10, filterLastRow: itLast,

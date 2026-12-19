@@ -1,5 +1,6 @@
 "use server";
 
+import { sweepMarketplaceHolds } from "@/lib/marketplace/booking-notify";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteMembership } from "@/lib/auth/member-access";
@@ -170,6 +171,9 @@ export async function bookMyUnit(siteId: string, fd: FormData): Promise<Result> 
   const { data: me } = await admin.from("users").select("name, email, phone_whatsapp").eq("id", access.userId).maybeSingle();
   const note = txt(fd, "notes");
 
+  // A marketplace hold past its deadline still counts in the overlap check
+  // until it is lapsed (Tahap 3).
+  await sweepMarketplaceHolds(admin);
   const { data, error } = await admin.rpc("create_unit_reservation_if_available", {
     p_unit_id: unit.id,
     p_user_id: access.userId,
@@ -191,8 +195,10 @@ export async function bookMyUnit(siteId: string, fd: FormData): Promise<Result> 
   // What the price was made of. The quota and the voucher are checked again
   // under locks (membership_pass_guard, voucher_use_guard); a refusal takes
   // the booking back out — unpaid and new, it posted nothing.
-  if (price.passUnits > 0 || disc.discount > 0) {
+  // Always: the row says it came from the member panel (source, for reports).
+  {
     const { error: pe } = await admin.from("unit_reservations").update({
+      source: "member",
       pass_units: price.passUnits,
       discount_amount: disc.discount,
       discount_note: disc.note,

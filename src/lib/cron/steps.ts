@@ -392,10 +392,39 @@ export async function expireLapsedCredits(): Promise<StepResult> {
   return r;
 }
 
+// ── Marketplace bookings nobody approved in time (Tahap 3) ─────────────────
+// The same sweep also runs before availability is read and before any booking
+// is made, because this cron runs once a day. One UPDATE lapses every due row
+// at once (status pending → expired, so the unit is free); each guest is then
+// emailed once (reservation_notices).
+export async function expireMarketplaceHolds(): Promise<StepResult> {
+  const admin = createAdminClient();
+  const r = empty("expire-marketplace-holds");
+  const { data, error } = await admin.rpc("expire_due_marketplace_bookings");
+  if (error) {
+    r.failed = 1;
+    r.errors.push({ id: "-", error: error.message });
+    return r;
+  }
+  const ids = ((data ?? []) as unknown[]).map((x) => (typeof x === "string" ? x : (x as { expire_due_marketplace_bookings: string }).expire_due_marketplace_bookings));
+  r.candidates = ids.length;
+  r.succeeded = ids.length;
+  const { notifyGuest } = await import("@/lib/marketplace/booking-notify");
+  let mailed = 0;
+  for (const id of ids) {
+    const n = await notifyGuest(admin, id, "guest_expired");
+    if (n.sent) mailed++;
+    else if (n.error) r.errors.push({ id, error: `guest email: ${n.error}` });
+  }
+  r.notes = { mailed };
+  return r;
+}
+
 export const DAILY_STEPS = [
   // Order matters: expire before reminding, so nobody is reminded about a
   // booking that is already dead.
   expireStaleBookings,
+  expireMarketplaceHolds,
   completeDueBookings,
   completeDueUnitReservations,
   recogniseReservationPeriods,

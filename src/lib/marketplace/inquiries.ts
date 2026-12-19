@@ -28,8 +28,13 @@ export async function markInquiryConverted(
   if (!belongs) return { error: "Not found." };
   const { data, error } = await admin.from("site_inquiries")
     .update({ status: "converted", converted_kind: kind, converted_id: recordId, handled_by: actorId })
-    .eq("id", inquiryId).eq("site_id", siteId).in("status", ["new", "contacted"]).select("id");
+    .eq("id", inquiryId).eq("site_id", siteId).in("status", ["new", "contacted"]).select("id, source");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Permintaan ini sudah selesai." };
+  // A booking or contract made from a marketplace inquiry counts as the
+  // marketplace's in the reports (unit_reservations.source, Tahap 3).
+  if (kind !== "membership" && data[0].source === "marketplace") {
+    await admin.from("unit_reservations").update({ source: "marketplace" }).eq("id", recordId).eq("source", "desk");
+  }
   return { ok: true };
 }

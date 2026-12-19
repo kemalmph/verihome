@@ -18,6 +18,8 @@ import { resolveReservationId } from "@/lib/coworking/resolve";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { contractFormOptions } from "@/lib/actions/contract-actions";
 import { LinkAccountForm } from "../../[id]/kontrak/ContractForms";
+import { MarketplaceApproval } from "@/components/site/MarketplaceApproval";
+import { MarketplaceBadge } from "@/components/site/MarketplaceBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +76,10 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   // Taking money: any reservation with a price and a balance, short or
   // contract, still running or (a short one) already used. On a site run for
   // someone else the entries go to that site's own book.
-  const canTakeMoney = !folioCharge && can("site.billing") && !r.event_id && r.total_price > 0 &&
+  // A marketplace booking still waiting for the desk takes no money until
+  // approved (the database refuses it too: marketplace_approval_guard).
+  const awaiting = r.approval === "awaiting" && r.status === "pending";
+  const canTakeMoney = !awaiting && !folioCharge && can("site.billing") && !r.event_id && r.total_price > 0 &&
     (active || (short && r.status === "completed"));
   const payable = canTakeMoney && r.outstanding > 0;
   // Money in on a booking that has not happened yet: finance can cancel it
@@ -98,7 +103,10 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 
         <header className="mb-8 flex items-start justify-between gap-6 flex-wrap">
           <div className="min-w-0">
-          <h1 className="text-3xl font-bold text-ink">{r.who}</h1>
+          <h1 className="text-3xl font-bold text-ink flex flex-wrap items-center gap-3">
+            {r.who}
+            {r.source === "marketplace" && <MarketplaceBadge />}
+          </h1>
           <p className="text-ink-2 mt-1">
             {r.unit_name} · {unitTypeLabel(r.unit_type)} · {waktu(r.starts_at)} – {waktu(r.ends_at)}
           </p>
@@ -186,6 +194,27 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             </div>
           )}
         </header>
+
+        {r.source === "marketplace" && r.approval && (
+          <section className={`mb-8 rounded-2xl border p-5 ${awaiting ? "border-brand-light bg-brand-soft" : "border-line bg-white shadow-card"}`} data-approval-state={r.approval}>
+            {awaiting ? (
+              <>
+                <p className="font-semibold text-ink">Menunggu persetujuan</p>
+                <p className="text-sm text-ink-2 mt-1 mb-4">
+                  Dibooking tamu lewat halaman publik site. Jawab sebelum {r.expires_at ? waktu(r.expires_at) : "—"} WIB;
+                  setelah itu booking batal sendiri dan unitnya dilepas. Tamu diberi tahu lewat email.
+                </p>
+                {can("site.reservations") && <MarketplaceApproval reservationId={r.id} code={r.reservation_code} />}
+              </>
+            ) : r.approval === "approved" ? (
+              <p className="text-sm text-ink-2"><span className="font-semibold text-success-ink">Disetujui</span>{r.approval_at ? ` ${waktu(r.approval_at)}` : ""}. Dibayar di site atau lewat transfer dengan bukti dari tamu.</p>
+            ) : r.approval === "rejected" ? (
+              <p className="text-sm text-ink-2"><span className="font-semibold text-red-700">Ditolak</span>{r.approval_at ? ` ${waktu(r.approval_at)}` : ""}{r.reject_reason ? ` — ${r.reject_reason}` : ""}</p>
+            ) : (
+              <p className="text-sm text-ink-2">{r.status === "expired" ? "Batal sendiri: tidak disetujui sebelum batas waktunya." : "Dibatalkan sebelum disetujui."}</p>
+            )}
+          </section>
+        )}
 
         {/* ── the money ───────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">

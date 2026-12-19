@@ -62,6 +62,12 @@ export interface ReservationDetail {
   tenant_contact: string | null;
   notes: string | null;
   event_id: string | null;
+  /** Where it was booked (desk, member panel, marketplace), and a marketplace booking's approval (Tahap 3). */
+  source: "desk" | "member" | "marketplace";
+  approval: "awaiting" | "approved" | "rejected" | null;
+  approval_at: string | null;
+  expires_at: string | null;
+  reject_reason: string | null;
   /** From the ledger, when a paid booking was cancelled: what went back, what was kept. */
   refunded: number | null;
   fee_kept: number | null;
@@ -121,6 +127,7 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
       id, reservation_code, unit_id, tenant_name, tenant_contact, notes, user_id, contract_ref,
       letting_mode, seats, starts_at, ends_at, status, payment_status, total_price, unit_price, utilities_included,
       event_id, membership_id, discount_amount, discount_note, pass_units, cost_total, bundle_group_id,
+      source, approval, approval_at, expires_at, reject_reason,
       site_bundles(name),
       lettable_units!inner(name, unit_type, site_id, price, sites!inner(id, name, slug)),
       events(title),
@@ -250,6 +257,11 @@ export async function getReservationDetail(reservationId: string): Promise<Reser
     tenant_contact: r.tenant_contact ?? null,
     notes: r.notes ?? null,
     event_id: r.event_id ?? null,
+    source: (r.source ?? "desk") as "desk" | "member" | "marketplace",
+    approval: (r.approval ?? null) as "awaiting" | "approved" | "rejected" | null,
+    approval_at: r.approval_at ?? null,
+    expires_at: r.expires_at ?? null,
+    reject_reason: r.reject_reason ?? null,
     refunded,
     fee_kept,
     paid_total,

@@ -2,6 +2,7 @@
 
 import { requireSiteAccess } from "@/lib/auth/site-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sweepMarketplaceHolds } from "@/lib/marketplace/booking-notify";
 
 /**
  * The week a site is having.
@@ -65,6 +66,9 @@ export interface CalBooking {
   event_id: string | null;
   event_title: string | null;
   membership_id: string | null;
+  /** Booked on the site's public page (Tahap 3), and whether it still waits for approval. */
+  marketplace: boolean;
+  awaiting: boolean;
   /** Jakarta days this booking touches within the week, as YYYY-MM-DD. */
   days: string[];
   /** HH:MM–HH:MM in Jakarta, or null when it spans whole days. */
@@ -125,6 +129,9 @@ export async function getSiteCalendar(siteId: string, weekParam?: string): Promi
   const { data: site } = await admin
     .from("sites").select("id, name, slug, opening_time, closing_time").eq("id", siteId).maybeSingle();
   if (!site) return null;
+  // Marketplace bookings past their approval deadline lapse first, so the
+  // week never shows a unit held by one (Tahap 3; the cron runs once a day).
+  await sweepMarketplaceHolds(admin);
 
   const { data: unitRows } = await admin
     .from("lettable_units")
@@ -150,7 +157,7 @@ export async function getSiteCalendar(siteId: string, weekParam?: string): Promi
   const { data: resRows } = unitIds.length
     ? await admin
         .from("unit_reservations")
-        .select("id, reservation_code, unit_id, starts_at, ends_at, status, payment_status, tenant_name, user_id, contract_ref, event_id, membership_id")
+        .select("id, reservation_code, unit_id, starts_at, ends_at, status, payment_status, tenant_name, user_id, contract_ref, event_id, membership_id, source, approval")
         .in("unit_id", unitIds)
         .in("status", ["pending", "confirmed", "completed"])
         .lt("starts_at", toTs)
@@ -197,6 +204,8 @@ export async function getSiteCalendar(siteId: string, weekParam?: string): Promi
       event_id: r.event_id,
       event_title: r.event_id ? (eventTitleById.get(r.event_id) ?? null) : null,
       membership_id: r.membership_id,
+      marketplace: r.source === "marketplace",
+      awaiting: r.approval === "awaiting" && r.status === "pending",
       days,
       time_label: spansDays ? null : `${hhmm(r.starts_at)}–${hhmm(r.ends_at)}`,
     });

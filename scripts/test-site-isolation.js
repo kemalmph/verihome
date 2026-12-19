@@ -200,6 +200,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     S.guest = (await one("insert into site_guests(site_id, full_name, email, source) values ($1,$2,$3,'marketplace') returning id", [S.id, `Penanya ${tag}`, `penanya-${tag.toLowerCase()}-${RUN}@example.test`])).id;
     S.inq = (await one("insert into site_inquiries(site_id, guest_id, kind, source) values ($1,$2,'visit','marketplace') returning id", [S.id, S.guest])).id;
     S.inq2 = (await one("insert into site_inquiries(site_id, guest_id, kind, source) values ($1,$2,'quote','marketplace') returning id", [S.id, S.guest])).id;
+    // A marketplace booking waiting for the desk (Tahap 3, 20270104090000).
+    S.mkt = (await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status, source, approval, expires_at)
+      values ($1,$2,'Tamu marketplace', '2031-06-01T09:00:00+07','2031-06-01T10:00:00+07','hourly',150000,150000,true,'pending','unpaid','marketplace','awaiting', now() + interval '1 day') returning id`,
+      [`CW-MKT${tag}-${RUN}`, S.room])).id;
     S.event = (await one("insert into events(site_id, title, starts_at, ends_at) values ($1,$2, now() + interval '5 days', now() + interval '5 days 2 hours') returning id", [S.id, `Acara ${tag}`])).id;
     S.docContract = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'contract',$2,$3,'k.pdf','application/pdf',10) returning id", [S.res, `KONTRAK-${tag}-${RUN}`, `iso/${tag}/c-${RUN}`])).id;
     S.docInvoice = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'invoice',$2,$3,'i.pdf','application/pdf',10) returning id", [S.res, `INVOICE-${tag}-${RUN}`, `iso/${tag}/i-${RUN}`])).id;
@@ -428,6 +432,10 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["setPlanListed(planB)", "setPlanListed", [B.plan, false]],
     // Tahap 2 inquiries: another site's inquiry, list, or membership.
     ["listInquiries(B)", "listInquiries", [B.id]],
+    // Tahap 3 marketplace bookings: another site's queue, approval, rejection.
+    ["listAwaitingApprovals(B)", "listAwaitingApprovals", [B.id]],
+    ["approveMarketplaceBooking(mktB)", "approveMarketplaceBooking", [B.mkt]],
+    ["rejectMarketplaceBooking(mktB)", "rejectMarketplaceBooking", [B.mkt, "HACK"]],
     ["membershipOptionsForInquiry(B)", "membershipOptionsForInquiry", [B.id]],
     ["markInquiryContacted(inqB)", "markInquiryContacted", [B.inq]],
     ["markInquiryLost(inqB)", "markInquiryLost", [B.inq, "HACK"]],
@@ -656,6 +664,14 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // allowed caller after the first finds the inquiry handled — an error
     // after the guard, not a refusal; an empty reason is refused after it.
     ["listInquiries", [A.id], ["site.reservations", "site.members"]],
+    // Tahap 3: the desk (site.reservations) answers marketplace bookings. A
+    // fresh waiting booking for each approval; an empty reason is refused
+    // after the guard.
+    ["listAwaitingApprovals", [A.id], ["site.reservations"]],
+    ["approveMarketplaceBooking", async () => [(await one(`insert into unit_reservations(reservation_code, unit_id, tenant_name, starts_at, ends_at, letting_mode, unit_price, total_price, exclusive_use, status, payment_status, source, approval, expires_at)
+      values ($1,$2,'Tamu', $3, $4, 'hourly', 150000, 150000, true, 'pending', 'unpaid', 'marketplace', 'awaiting', now() + interval '1 day') returning id`,
+      [`CW-MKA-${crypto.randomUUID().slice(0, 8)}`.toUpperCase(), A.room, ...(() => { const h = Math.floor(Math.random() * 1e6); const t = Date.UTC(2034, 0, 1) + h * 3600000; return [new Date(t).toISOString(), new Date(t + 3600000).toISOString()]; })()])).id], ["site.reservations"]],
+    ["rejectMarketplaceBooking", [A.mkt, ""], ["site.reservations"]],
     ["membershipOptionsForInquiry", [A.id], ["site.reservations", "site.members"]],
     ["markInquiryContacted", [A.inq], ["site.reservations", "site.members"]],
     ["markInquiryLost", [A.inq, ""], ["site.reservations", "site.members"]],

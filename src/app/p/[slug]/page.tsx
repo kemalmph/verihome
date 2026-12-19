@@ -12,19 +12,22 @@ import { initials } from "@/lib/coworking/initials";
 import { siteTypeLabel, UNIT_TYPES } from "@/lib/coworking/taxonomy";
 import { getStorefront, planIsQuoted, unitIsQuoted, type Storefront } from "@/lib/marketplace/storefront";
 import { InquiryForm } from "./InquiryForm";
+import { BookingForm } from "./BookingForm";
+import { getSessionUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 /**
  * A site's storefront on the marketplace (Tahap 1, owner 19 Dec 2026): the
  * units and membership plans its operator chose to publish, with prices,
- * photos, shared facilities and house rules. It shows; it takes no booking
- * and no money. Lease units and yearly plans read "from" with a quote button,
+ * photos, shared facilities and house rules. Units let by the hour or the day
+ * are booked here directly (Tahap 3), waiting for the site's approval; no
+ * money is taken online. Lease units and yearly plans read "from" with a quote button,
  * which opens the request form below (Tahap 2) with the card picked. 404 for
  * a site that is not listed publicly or not active.
  */
 
-type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ unit?: string; plan?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ unit?: string; plan?: string; book?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -41,13 +44,17 @@ const PLAN_PER: Record<string, StringKey> = { daily: "p.perDay", weekly: "p.perW
 export default async function StorefrontPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = (await searchParams) ?? {};
-  const [data, lang] = await Promise.all([getStorefront(slug), getLocale()]);
+  const [data, lang, me] = await Promise.all([getStorefront(slug), getLocale(), getSessionUser()]);
   if (!data) notFound();
   const { site, units, plans, amenities, rules, signupToken } = data;
 
   const hours = site.opening_time && site.closing_time
     ? `${hhmm(site.opening_time)} – ${hhmm(site.closing_time)}`
     : t("dir.open24", lang);
+  const bookable = units.filter((u) => u.bookable);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const bookUnit = bookable.some((u) => u.id === sp.book) ? sp.book! : "";
+  const loginHref = `/auth/login?next=${encodeURIComponent(`/p/${site.slug}${bookUnit ? `?book=${bookUnit}` : ""}#booking`)}`;
   const groups = UNIT_TYPES
     .map((ut) => ({ type: ut.value, rows: units.filter((u) => u.unit_type === ut.value) }))
     .filter((g) => g.rows.length > 0);
@@ -118,6 +125,24 @@ export default async function StorefrontPage({ params, searchParams }: Props) {
             ))}
           </section>
 
+          {bookable.length > 0 && (
+            <section aria-labelledby="booking-h" id="booking" className="scroll-mt-24 max-w-3xl">
+              <h2 id="booking-h" className="text-2xl font-extrabold tracking-[-0.03em] text-ink mb-4">{t("p.book.title", lang)}</h2>
+              <BookingForm
+                key={bookUnit}
+                slug={site.slug}
+                lang={lang}
+                units={bookable.map((u) => ({ id: u.id, name: u.name, letting_mode: u.letting_mode, price: u.price }))}
+                initialUnit={bookUnit}
+                signedIn={!!me}
+                loginHref={loginHref}
+                today={today}
+                open={site.opening_time ? hhmm(site.opening_time) : null}
+                close={site.closing_time ? hhmm(site.closing_time) : null}
+              />
+            </section>
+          )}
+
           {plans.length > 0 && (
             <section aria-labelledby="plans">
               <h2 id="plans" className="text-2xl font-extrabold tracking-[-0.03em] text-ink">{t("p.plans", lang)}</h2>
@@ -147,7 +172,7 @@ export default async function StorefrontPage({ params, searchParams }: Props) {
               key={`${sp.unit ?? ""}|${sp.plan ?? ""}`}
               slug={site.slug}
               lang={lang}
-              today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date())}
+              today={today}
               options={[
                 ...units.map((u) => ({ value: `u:${u.id}`, label: u.name })),
                 ...plans.map((p) => ({ value: `p:${p.id}`, label: p.name })),
@@ -207,6 +232,13 @@ function UnitCard({ unit, slug, lang }: { unit: Storefront["units"][number]; slu
           <span className="text-sm font-semibold text-ink-3"> / {t(UNIT_PER[unit.letting_mode] ?? "p.perMonth", lang)}</span>
         </p>
         {quoted && <QuoteButton href={`/p/${slug}?unit=${unit.id}#permintaan`} lang={lang} />}
+        {unit.bookable && (
+          <Link href={`/p/${slug}?book=${unit.id}#booking`} data-book-unit
+            className="mt-3 w-full inline-flex justify-center items-center gap-1 px-4 py-2 rounded-full bg-brand text-white text-sm font-semibold hover:bg-brand-strong">
+            <span aria-hidden className="material-symbols-outlined text-base">event_available</span>
+            {t("p.book", lang)}
+          </Link>
+        )}
       </div>
     </li>
   );
