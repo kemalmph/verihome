@@ -1,5 +1,6 @@
 "use server";
 
+import { markInquiryConverted } from "@/lib/marketplace/inquiries";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRecordAccess, requireSiteAccess, siteGuard } from "@/lib/auth/site-access";
@@ -280,6 +281,14 @@ export async function createSiteContract(siteId: string, fd: FormData) {
     });
     if (error) return { error: explain(error.message, unit.name as string) };
     const row = (Array.isArray(data) ? data[0] : data) as { reservation_code: string } | null;
+
+    // Made from an inquiry (Tahap 2): link it. The contract stands either way.
+    const inquiryId = txt(fd, "inquiry_id");
+    if (inquiryId && row?.reservation_code) {
+      const { data: made } = await admin.from("unit_reservations").select("id").eq("reservation_code", row.reservation_code).maybeSingle();
+      if (made) await markInquiryConverted(admin, access.siteId, inquiryId, "contract", made.id as string, access.actor.userId);
+      revalidatePath(`/site/${access.siteId}/permintaan`);
+    }
 
     revalidatePath(`/site/${access.siteId}/kontrak`);
     return { success: true as const, code: row?.reservation_code ?? null };

@@ -67,6 +67,8 @@ const GUEST_COLUMNS = "id, full_name, email, nickname, company, profession, phon
  */
 export async function resolveBookingGuest(
   admin: Admin, siteId: string, fd: FormData, actorId: string | null,
+  /** Where a NEW guest came from (an existing one keeps its own): the desk, or an inquiry from the marketplace (Tahap 2). */
+  source: "desk" | "marketplace" = "desk",
 ): Promise<{ guest: GuestRow } | { error: string }> {
   const picked = String(fd.get("guest_id") ?? "").trim();
   if (picked) {
@@ -96,7 +98,7 @@ export async function resolveBookingGuest(
   }
 
   const { data: made, error } = await admin.from("site_guests")
-    .insert({ site_id: siteId, ...f, created_by: actorId, source: "desk" })
+    .insert({ site_id: siteId, ...f, created_by: actorId, source })
     .select(GUEST_COLUMNS).single();
   if (error) {
     // Two desks typing the same new guest at once: the other one won.

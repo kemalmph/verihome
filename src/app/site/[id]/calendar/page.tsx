@@ -13,6 +13,7 @@ import { listBundles } from "@/lib/actions/bundle-actions";
 import { toBookingBundle } from "@/lib/coworking/bundle-cost";
 import { SiteBanner } from "@/components/site/SiteBanner";
 import { getSiteBrand } from "@/lib/actions/site-photo-actions";
+import { inquiryPrefill } from "@/lib/actions/inquiry-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function SiteCalendarPage({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ week?: string }>;
+  searchParams: Promise<{ week?: string; permintaan?: string }>;
 }) {
   const { id: param } = await params;
   // Reading the calendar: site.reservations.view. Changing events: site.events.
@@ -38,15 +39,17 @@ export default async function SiteCalendarPage({
   // Taking a booking at the desk: site.reservations (ROADMAP §7).
   const canBook = hasSitePermission(access.perms, "site.reservations");
 
-  const { week } = await searchParams;
+  const { week, permintaan } = await searchParams;
 
   // The calendar, and what the booking form needs, side by side.
-  const [cal, memberRows, bundleRows, guests, brand] = await Promise.all([
+  const [cal, memberRows, bundleRows, guests, brand, fromInquiry] = await Promise.all([
     getSiteCalendar(id, week),
     canBook && hasSitePermission(access.perms, "site.members.view") ? listMemberships(id) : Promise.resolve(null),
     canBook ? listBundles(id, { activeOnly: true }) : Promise.resolve(null),
     canBook ? guestOptions(id) : Promise.resolve([]),
     getSiteBrand(id),
+    // From /permintaan: the booking form opens with the inquiry's guest, unit and day.
+    canBook ? inquiryPrefill(id, permintaan) : Promise.resolve(null),
   ]);
   if (!cal) notFound();
 
@@ -125,6 +128,11 @@ export default async function SiteCalendarPage({
                 bundles={bookingBundles}
                 canManualDiscount={hasSitePermission(access.perms, "site.billing")}
                 guests={guests}
+                inquiryId={fromInquiry?.id}
+                initialGuestId={fromInquiry?.guest.id}
+                initialUnitId={fromInquiry?.unit_id ?? undefined}
+                initialDate={fromInquiry?.preferred_date ?? undefined}
+                defaultOpen={!!fromInquiry}
               />
             )}
             {canEvents && (

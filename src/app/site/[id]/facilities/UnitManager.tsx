@@ -6,6 +6,8 @@ import {
   createUnit, updateUnit, type UnitRow,
 } from "@/lib/actions/coworking-actions";
 import { setUnitMembersOnly } from "@/lib/actions/member-rules-actions";
+import { setUnitListing } from "@/lib/actions/marketplace-listing-actions";
+import { DESCRIPTION_MAX } from "@/lib/marketplace/listing-gate";
 import { setUnitAmenities, type Amenity } from "@/lib/actions/amenity-actions";
 import { AmenityPicker } from "./AmenityPicker";
 import type { SitePhotoRow } from "@/lib/actions/site-photo-actions";
@@ -30,7 +32,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "inactive", label: "Perbaikan / tidak aktif" },
 ];
 
-export function UnitManager({ siteId, units, group = "workspace", canEdit = true, canMemberRules = false, costs = {}, photos = [], amenities = [], unitAmenities = {}, occupancy = {} }: {
+export function UnitManager({ siteId, units, group = "workspace", canEdit = true, canMemberRules = false, canListing = false, costs = {}, photos = [], amenities = [], unitAmenities = {}, occupancy = {} }: {
   siteId: string; units: UnitRow[];
   /** Who holds each unit right now, by unit id (owner, 14 Dec 2026). */
   occupancy?: Record<string, UnitOccupancy>;
@@ -47,10 +49,13 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
   canEdit?: boolean;
   /** site.member_rules — superstaff and above may tick a unit members-only. */
   canMemberRules?: boolean;
+  /** site.settings — may show a unit on the marketplace (Tahap 1). */
+  canListing?: boolean;
 }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [listingId, setListingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [, startTransition] = useTransition();
@@ -195,8 +200,8 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                   // actions. Side by side from sm up. On one line at phone width
                   // the name column was squeezed to nothing (text folded and
                   // overlapped) and the actions ran off the card.
+                  <div key={u.id}>
                   <div
-                    key={u.id}
                     data-unit-row={u.name}
                     className="px-6 py-3 border-t border-[#e8e3e0] flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 hover:bg-[#faf9f8]"
                   >
@@ -243,6 +248,19 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                         </span>
                       )}
 
+                      {canListing ? (
+                        <button type="button" data-unit-listing-toggle={u.name}
+                          onClick={() => setListingId(listingId === u.id ? null : u.id)}
+                          className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${u.listed_publicly
+                            ? "bg-brand-soft text-brand-ink border-brand-light" : "bg-white text-ink-3 border-line-strong hover:bg-canvas"}`}>
+                          {u.listed_publicly ? "Tayang di marketplace" : "Tidak tayang"}
+                        </button>
+                      ) : u.listed_publicly && (
+                        <span className="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap bg-brand-soft text-brand-ink border-brand-light">
+                          Tayang di marketplace
+                        </span>
+                      )}
+
                       {canEdit && <div className="flex gap-2">
                         <button
                           onClick={() => { setEditingId(u.id); setAdding(false); setError(""); }}
@@ -252,6 +270,11 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                         </button>
                       </div>}
                     </div>
+                  </div>
+                  {listingId === u.id && canListing && (
+                    <UnitListingPanel unit={u} photoCount={photosOf(u.id).length}
+                      onClose={() => setListingId(null)} onDone={() => { setListingId(null); refresh(); }} />
+                  )}
                   </div>
                 )
               )}
@@ -295,6 +318,60 @@ function UnitThumb({ siteId, list, name, onAdd }: { siteId: string; list: SitePh
       </button>
       {open && <PhotoLightbox siteId={siteId} list={list} start={0} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/**
+ * "Tayang di marketplace" for one unit (Tahap 1): the public description and
+ * the flag. The server refuses with every reason the gate finds — price,
+ * ESTIMASI, description, photo — and they are listed here as they come back.
+ */
+function UnitListingPanel({ unit, photoCount, onClose, onDone }: {
+  unit: UnitRow; photoCount: number; onClose: () => void; onDone: () => void;
+}) {
+  const [listed, setListed] = useState(unit.listed_publicly);
+  const [description, setDescription] = useState(unit.public_description ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [problems, setProblems] = useState<string[]>([]);
+  return (
+    <form className="px-6 py-4 bg-[#faf9f8] border-t border-[#e8e3e0]" data-unit-listing={unit.name}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true); setError(""); setProblems([]);
+        const res = await setUnitListing(unit.id, { listed, description });
+        setBusy(false);
+        if ("error" in res) { setError(res.error); setProblems(("problems" in res && res.problems) || []); return; }
+        onDone();
+      }}>
+      <p className="text-sm font-semibold text-ink">Marketplace · {unit.name}</p>
+      <p className="text-xs text-ink-3 mt-0.5">
+        Tampil di halaman publik site bila harganya bukan ESTIMASI, ada deskripsi, dan ada minimal satu foto ({photoCount} foto sekarang).
+      </p>
+      <label className="block mt-3 text-sm text-ink-2">
+        Deskripsi untuk publik
+        <textarea name="public_description" value={description} maxLength={DESCRIPTION_MAX} rows={3}
+          onChange={(e) => setDescription(e.target.value)}
+          className="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm text-ink" />
+        <span className="block text-xs text-ink-3 text-right tabular-nums">{description.length}/{DESCRIPTION_MAX}</span>
+      </label>
+      <label className="mt-2 inline-flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" name="listed" checked={listed} onChange={(e) => setListed(e.target.checked)} className="rounded border-line-strong" />
+        Tayang di marketplace
+      </label>
+      {error && (
+        <div className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2" data-listing-error>
+          {error}
+          {problems.length > 0 && <ul className="list-disc ml-5 mt-1">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+        </div>
+      )}
+      <div className="mt-3 flex gap-2">
+        <button type="submit" disabled={busy} className="px-3 py-1.5 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-strong disabled:opacity-60">
+          {busy ? "Menyimpan…" : "Simpan"}
+        </button>
+        <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg border border-line-strong text-sm text-ink-2 hover:bg-canvas">Batal</button>
+      </div>
+    </form>
   );
 }
 

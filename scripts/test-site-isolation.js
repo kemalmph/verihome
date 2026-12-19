@@ -194,6 +194,11 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       values ($1,$2,$3,$4,'Member grup ${tag}', current_date, current_date + 30, 300000, 'monthly', 'pending', 'unpaid') returning id`, [`MB-ISOG${tag}-${RUN}`, S.id, S.sm, S.group])).id;
     S.mem = (await one(`insert into memberships(membership_code, site_id, plan_id, member_name, starts_on, ends_on, price, period, status, payment_status)
       values ($1,$2,$3,'Member ${tag}', current_date, current_date + 30, 300000, 'monthly', 'pending', 'unpaid') returning id`, [`MB-ISO${tag}-${RUN}`, S.id, S.plan])).id;
+    // Marketplace inquiries (Tahap 2, 20270102090000): a guest who asked,
+    // and two open inquiries — one to mark, one to link to a membership.
+    S.guest = (await one("insert into site_guests(site_id, full_name, email, source) values ($1,$2,$3,'marketplace') returning id", [S.id, `Penanya ${tag}`, `penanya-${tag.toLowerCase()}-${RUN}@example.test`])).id;
+    S.inq = (await one("insert into site_inquiries(site_id, guest_id, kind, source) values ($1,$2,'visit','marketplace') returning id", [S.id, S.guest])).id;
+    S.inq2 = (await one("insert into site_inquiries(site_id, guest_id, kind, source) values ($1,$2,'quote','marketplace') returning id", [S.id, S.guest])).id;
     S.event = (await one("insert into events(site_id, title, starts_at, ends_at) values ($1,$2, now() + interval '5 days', now() + interval '5 days 2 hours') returning id", [S.id, `Acara ${tag}`])).id;
     S.docContract = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'contract',$2,$3,'k.pdf','application/pdf',10) returning id", [S.res, `KONTRAK-${tag}-${RUN}`, `iso/${tag}/c-${RUN}`])).id;
     S.docInvoice = (await one("insert into coworking_documents(reservation_id, kind, title, file_key, file_name, content_type, size_bytes) values ($1,'invoice',$2,$3,'i.pdf','application/pdf',10) returning id", [S.res, `INVOICE-${tag}-${RUN}`, `iso/${tag}/i-${RUN}`])).id;
@@ -318,6 +323,8 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
       q("select id, label, category from house_rules where site_id=$1 order by id", [B.id]),
       q("select * from site_house_rules where site_id=$1 order by rule_id", [B.id]),
       q("select * from site_payment_channels where site_id=$1 order by id", [B.id]),
+      q("select * from site_inquiries where site_id=$1 order by id", [B.id]),
+      q("select * from site_guests where site_id=$1 order by id", [B.id]),
       // The member's account profile (20261216090000): shared by A and B, so
       // shown at B — nothing aimed at B may change it.
       q("select id, name, phone_whatsapp, username, nickname, gender, profession, birth_year, social_media, telegram, telegram_id, photo_key, profile_updated_at from users where id=$1", [users.nobody.id]),
@@ -415,6 +422,16 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     ["cancelPaidReservation(shortB)", "cancelPaidReservation", [B.shortRes, F({ refund_amount: "0" })]],
     ["setUnitMembersOnly(roomB)", "setUnitMembersOnly", [B.room, true]],
     ["setSiteAmenityMembersOnly(B)", "setSiteAmenityMembersOnly", [B.id, amen[0], true]],
+    // Tahap 1 storefront: listing a unit or a plan of another site.
+    ["setUnitListing(roomB)", "setUnitListing", [B.room, { listed: false, description: "HACK" }]],
+    ["setPlanListed(planB)", "setPlanListed", [B.plan, false]],
+    // Tahap 2 inquiries: another site's inquiry, list, or membership.
+    ["listInquiries(B)", "listInquiries", [B.id]],
+    ["membershipOptionsForInquiry(B)", "membershipOptionsForInquiry", [B.id]],
+    ["markInquiryContacted(inqB)", "markInquiryContacted", [B.inq]],
+    ["markInquiryLost(inqB)", "markInquiryLost", [B.inq, "HACK"]],
+    ["linkInquiryMembership(inqB, memB)", "linkInquiryMembership", [B.inq2, B.mem]],
+    ["linkInquiryMembership(inqA, memB)", "linkInquiryMembership", [A.inq2, B.mem]],
     ["recordReservationPayment(shortB)", "recordReservationPayment", [B.shortRes, F({ amount: "1000" })]],
     ["recordReservationPayment(contractB)", "recordReservationPayment", [B.res, F({ amount: "1000" })]],
     ["setEventStatus(A, eB)", "setEventStatus", [A.id, B.event, "cancelled"]],
@@ -513,7 +530,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   check(await route("POST", "/api/admin/coworking/documents", "back_office", fdBody({ reservation_id: A.res, site_id: B.id })) === 404,
     "route POST reservation A claiming site B: back_office → 404");
   const CROSS_PAGES = [`/site/${B.slug}`, `/site/${B.slug}/dashboard`, `/site/${B.slug}/members`, `/site/${B.slug}/members/${B.sm}`, `/site/${A.slug}/members/${B.sm}`, `/site/${B.slug}/members/grup/${B.group}`, `/site/${A.slug}/members/grup/${B.group}`, `/site/${B.slug}/calendar`, `/site/${B.slug}/staff`, `/site/booking/${B.code}`, `/site/${B.id}`,
-    `/site/${B.slug}/reception`, `/site/${B.slug}/facilities`, `/site/${B.slug}/billing`, `/site/${B.slug}/sales-report`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`, `/site/${B.slug}/payment-channels`,
+    `/site/${B.slug}/reception`, `/site/${B.slug}/permintaan`, `/site/${B.slug}/facilities`, `/site/${B.slug}/billing`, `/site/${B.slug}/sales-report`, `/site/${B.slug}/prices`, `/site/${B.slug}/photos`, `/site/${B.slug}/payment-channels`,
     `/site/${B.slug}/folio`, `/site/${B.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/m-${B.sm}`, `/site/${A.slug}/folio/g-${B.group}`,
     `/site/${B.slug}/folio/m-${B.sm}/tagihan`, `/site/${A.slug}/folio/m-${B.sm}/tagihan`,
     `/site/${B.slug}/members/formulir/${B.form}/qr`, `/site/${A.slug}/members/formulir/${B.form}/qr`,
@@ -622,6 +639,18 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
     // Superstaff and above only: not back_office, which edits units.
     ["setUnitMembersOnly", [A.room, false], ["site.member_rules"]],
     ["setSiteAmenityMembersOnly", [A.id, amen[0], false], ["site.member_rules"]],
+    // Tahap 1 storefront: what a building shows the public is site.settings.
+    // Unlisting always passes the gate, so allowed callers succeed.
+    ["setUnitListing", [A.room, { listed: false, description: "" }], ["site.settings"]],
+    ["setPlanListed", [A.plan, false], ["site.settings"]],
+    // Tahap 2 inquiries: the desk, site.reservations or site.members. An
+    // allowed caller after the first finds the inquiry handled — an error
+    // after the guard, not a refusal; an empty reason is refused after it.
+    ["listInquiries", [A.id], ["site.reservations", "site.members"]],
+    ["membershipOptionsForInquiry", [A.id], ["site.reservations", "site.members"]],
+    ["markInquiryContacted", [A.inq], ["site.reservations", "site.members"]],
+    ["markInquiryLost", [A.inq, ""], ["site.reservations", "site.members"]],
+    ["linkInquiryMembership", [A.inq2, A.mem], ["site.reservations", "site.members"]],
     // Site A has an owner: allowed callers get the revenue-share refusal.
     ["recordReservationPayment", [A.shortRes, F({ amount: "1000" })], ["site.billing"]],
     // Missing name: reaches validation after the guard and writes nothing.
@@ -705,6 +734,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   const PAGES = [
     [`/site/${A.slug}`, ["site.view"]],
     [`/site/${A.slug}/reception`, ["site.reservations", "site.members"]],
+    [`/site/${A.slug}/permintaan`, ["site.reservations", "site.members"]],
     [`/site/${A.slug}/members`, ["site.members.view"]],
     [`/site/${A.slug}/facilities`, ["site.view"]],
     [`/site/${A.slug}/calendar`, ["site.reservations.view"]],
@@ -939,7 +969,7 @@ const canOnA = (who, anyOf) => anyOf.some((p) => permsOnA(who).includes(p));
   // active site's pages. The switcher entry for A is /site/A, the same href
   // as A's dashboard.
   const SITE_PAGES = [
-    ["", ["site.view"]], ["/reception", ["site.reservations", "site.members"]],
+    ["", ["site.view"]], ["/reception", ["site.reservations", "site.members"]], ["/permintaan", ["site.reservations", "site.members"]],
     ["/members", ["site.members.view"]], ["/tamu", ["site.members.view", "site.reservations"]], ["/formulir", ["site.members.view", "site.reservations"]],
     ["/facilities", ["site.view"]], ["/calendar", ["site.reservations.view"]], ["/billing", ["site.billing"]],
     ["/kontrak", ["site.reservations.view"]], ["/sales-report", ["site.billing"]],

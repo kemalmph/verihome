@@ -33,7 +33,7 @@ export type SiteFilters = ReturnType<typeof parseSiteFilters>;
  * (putra / putri / campur), married couples, pets. Only sites whose operator
  * ticked "Tampilkan di direktori publik" and that are active. It lists; it
  * does not take bookings or money (§20.7) — the way in is the site's open
- * signup form. Was the page /search-site; merged into /listings (7 Dec 2026).
+ * signup form, and its storefront /p/[slug] (Tahap 1, 19 Dec 2026). Was the page /search-site; merged into /listings (7 Dec 2026).
  *
  * Read on the server with the service role, selecting only what is shown.
  * Filters are exact: "Putri" lists putri sites, not campur ones. Occupants and
@@ -135,14 +135,18 @@ export function SiteCards({ data, lang }: { data: Awaited<ReturnType<typeof getD
                           <div className="mt-2"><HouseRulesView data={{ ...r, occupantGender: null, couplesAllowed: null, petsPolicy: null }} lang={lang} heading={false} compact /></div>
                         </details>
                       )}
+                      <div className="mt-auto pt-4 flex flex-wrap gap-2">
+                        {/* The site's storefront: its listed units, plans and prices (Tahap 1). */}
+                        <Link href={`/p/${s.slug}`} className="inline-flex items-center gap-1 px-4 py-2 rounded-full border border-line-strong text-ink text-sm font-semibold hover:bg-canvas" data-directory-storefront>
+                          {t("dir.storefront", lang)}
+                        </Link>
                       {form && (
-                        <div className="mt-auto pt-4">
                           <Link href={`/daftar/${form}`} className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-brand text-white text-sm font-semibold hover:bg-brand-strong" data-directory-signup>
                             {t("dir.signup", lang)}
                             <span aria-hidden className="material-symbols-outlined text-base">arrow_forward</span>
                           </Link>
-                        </div>
                       )}
+                      </div>
                     </div>
                   </li>
                 );
