@@ -66,8 +66,9 @@ Keputusan owner 19 Des: K4, K5, K6.
 
 - **Migration** `20270102090000_site_inquiries.sql`: `site_inquiries`
   (FK komposit dengan `site_id` ke tamu/unit/paket, RLS aktif tanpa grant),
-  `site_guests.source` + `'marketplace'`. Diuji lokal; **belum** diterapkan
-  ke production.
+  `site_guests.source` + `'marketplace'`. Diuji lokal; **sudah diterapkan ke
+  production** 19 Des 2026 lewat `apply_migration` (nama `site_inquiries`),
+  sebelum PR di-merge, atas izin owner. Tabel masih kosong.
 - **Publik:** `submitInquiry` — tanpa akun, honeypot `website`, 60/jam/site,
   unit/paket harus tayang; tamu lewat `resolveBookingGuest(..., "marketplace")`.
 - **Notifikasi** `src/lib/marketplace/inquiry-notify.ts`: `notified_at`
