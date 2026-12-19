@@ -152,7 +152,7 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
           </p>
         </div>
       ) : (
-        <div className="border-t border-[#e8e3e0]">
+        <div className="border-t border-[#e8e3e0] @container">
           {/* Free or taken right now (owner, 14 Dec 2026). */}
           {units.length > 0 && (
             <div className="px-6 py-3 flex flex-wrap gap-2" role="group" aria-label="Saring unit" data-unit-filter>
@@ -196,16 +196,18 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                     />
                   </div>
                 ) : (
-                  // Phone: two lines — what the unit is, then price, status and
-                  // actions. Side by side from sm up. On one line at phone width
-                  // the name column was squeezed to nothing (text folded and
-                  // overlapped) and the actions ran off the card.
+                  // Narrow: two lines — what the unit is, then price, status and
+                  // actions. Side by side once the list itself is 48rem wide
+                  // (container query, not a screen breakpoint): the sidebar eats
+                  // part of the screen, so on an iPad in portrait the list was
+                  // past `sm` yet too narrow — the name column was squeezed to a
+                  // word per line and the price overlapped the facility chips.
                   <div key={u.id}>
                   <div
                     data-unit-row={u.name}
-                    className="px-6 py-3 border-t border-[#e8e3e0] flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 hover:bg-[#faf9f8]"
+                    className="px-6 py-3 border-t border-[#e8e3e0] flex flex-col gap-2 @3xl:flex-row @3xl:items-center @3xl:gap-4 hover:bg-[#faf9f8]"
                   >
-                    <div className="flex gap-3 sm:gap-4 sm:flex-1 min-w-0">
+                    <div className="flex gap-3 @3xl:gap-4 @3xl:flex-1 min-w-0">
                     <UnitThumb siteId={siteId} list={photosOf(u.id)} name={u.name}
                       onAdd={canEdit ? () => { setEditingId(u.id); setAdding(false); setError(""); } : undefined} />
                     <div className="flex-1 min-w-0 self-center">
@@ -228,7 +230,7 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
                     </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @3xl:shrink-0">
                       <div className="text-sm tabular-nums text-ink-2 whitespace-nowrap">
                         {u.price === null
                           ? <span className="text-ink-3">belum ada harga</span>
@@ -293,7 +295,7 @@ export function UnitManager({ siteId, units, group = "workspace", canEdit = true
  */
 function UnitThumb({ siteId, list, name, onAdd }: { siteId: string; list: SitePhotoRow[]; name: string; onAdd?: () => void }) {
   const [open, setOpen] = useState(false);
-  const tile = "relative shrink-0 w-16 h-16 self-start sm:self-center";
+  const tile = "relative shrink-0 w-16 h-16 self-start @3xl:self-center";
   if (!list.length) {
     const empty = "w-16 h-16 rounded-xl border border-dashed border-line-strong bg-canvas flex items-center justify-center text-ink-3";
     return onAdd
